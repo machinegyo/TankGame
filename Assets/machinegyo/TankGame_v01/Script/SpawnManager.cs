@@ -1,0 +1,95 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+
+public class SpawnManager : MonoBehaviour
+{
+    public GameObject enemyPrefab;  // 敵のプレハブ
+    public List<Transform> spawnPoints;  // スポーンポイントのリスト
+    public int maxEnemies = 128;  // 最大湧き数
+    public int currentMaxEnemies = 16;   // 現在の最大湧き数
+    private int currentEnemies = 0;  // 現在の敵数
+    public float spawnInterval = 1.0f;  // スポーン間隔
+    public float minDistance = 10.0f;  // 周辺に敵がいる場合でも湧くことが可能な距離
+
+    private void Start()
+    {
+        // 敵の総数を取得する
+        UpdateEnemyCount();
+
+        // スポーンを開始
+        StartCoroutine(SpawnEnemies());
+    }
+
+    // 敵の総数を取得する
+    private void UpdateEnemyCount()
+    {
+        GameObject[] enemies = GameObject.FindGameObjectsWithTag("Enemy");
+        currentEnemies = enemies.Length;
+    }
+
+    private IEnumerator SpawnEnemies()
+    {
+        while (true) // 無限ループ
+        {
+            yield return new WaitForSeconds(spawnInterval);
+            yield return null; // 1フレーム待機
+
+            UpdateEnemyCount(); // コルーチン内で参照する前にcurrentEnemiesの値を取得！
+
+            if (currentEnemies < currentMaxEnemies)
+            {
+                // スポーンポイントをランダムに選択
+                Transform spawnPoint = GetRandomSpawnPoint();
+
+                // スポーンポイントの周囲に他の敵がいないか確認
+                if (!IsOtherEnemyNearby(spawnPoint.position))
+                {
+                    // 敵の生成
+                    GameObject enemy = Instantiate(enemyPrefab, spawnPoint.position, spawnPoint.rotation);
+                    UpdateEnemyCount(); // 敵追加時に総数を再カウント
+                    // Debug.Log("!!!Spawn!!!" + currentEnemies);
+                    
+                }
+            }
+        }
+    }
+
+    public void EnemyDestroyed()
+    {
+        // 敵撃破時に総数を再カウント
+        UpdateEnemyCount();
+        currentEnemies--;
+    }
+
+    // スポーンポイントをランダムに選択
+    private Transform GetRandomSpawnPoint()
+    {
+        // ランダムなインデックスを選択
+        int randomIndex = Random.Range(0, spawnPoints.Count);
+
+        // 選択したインデックスのスポーンポイントを返す
+        return spawnPoints[randomIndex];
+    }
+
+    // スポーンポイントの周囲に他の敵がいないか確認
+    private bool IsOtherEnemyNearby(Vector3 spawnPosition)
+    {
+        // すべての敵の位置を取得
+        GameObject[] enemies = GameObject.FindGameObjectsWithTag("Enemy");
+
+        foreach (GameObject enemy in enemies)
+        {
+            // スポーンポイントと他の敵の距離を計算
+            float distance = Vector3.Distance(spawnPosition, enemy.transform.position);
+
+            // 一定範囲内に他の敵がいる場合はtrueを返す
+            if (distance < minDistance)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}

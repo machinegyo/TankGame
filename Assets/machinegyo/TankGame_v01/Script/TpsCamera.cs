@@ -1,0 +1,88 @@
+﻿using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+
+// 球面座標系TPSカメラ
+public class TpsCamera : MonoBehaviour
+{
+    public static TpsCamera tpsCamera;
+    public Transform target;    // 基準となるオブジェクト
+    public Vector3 centerPosOffset = new Vector3(0.0f, 10.0f, 0.0f); // 基準となるオブジェクトから回転中心までのオフセット
+    public float distance = 1.0f;  // 中心からの距離
+    public float spinSpeed = 10.0f;  // 回転速度
+
+    Vector3 nowPos;
+    Vector3 pos = Vector3.zero;
+    public Vector2 mouse = Vector2.zero;
+    Vector3 lastPos;
+
+    private void Awake()
+    {
+        tpsCamera = this;
+    }
+
+    // Start is called before the first frame update
+    void Start()
+    {
+        // 初期位置の取得
+        nowPos = transform.position;
+    }
+
+    // Update is called once per frame
+    void Update()
+    {
+        // マウスカーソルを削除する
+	    Cursor.visible = false;  
+	    // マウスカーソルを画面内にロックする
+    	Cursor.lockState = CursorLockMode.Locked;
+
+        // マウスの移動の取得
+        mouse += new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y")) * Time.deltaTime * spinSpeed;
+
+        mouse.y = Mathf.Clamp(mouse.y, -0.3f + 0.5f, 0.3f + 0.5f);
+
+        // 球面座標系変換
+        pos.x = distance * Mathf.Sin(mouse.y * Mathf.PI) * Mathf.Cos(mouse.x * Mathf.PI);
+        pos.y = -distance * Mathf.Cos(mouse.y * Mathf.PI);
+        pos.z = -distance * Mathf.Sin(mouse.y * Mathf.PI) * Mathf.Sin(mouse.x * Mathf.PI);
+
+        pos *= nowPos.z;
+
+        pos.y += nowPos.y;
+
+        // 目標が存在しない場合の座標
+        if (target == null)
+        {
+            if (nowPos != Vector3.zero)
+            {
+                transform.position = pos + lastPos + centerPosOffset;
+                transform.LookAt(lastPos + centerPosOffset);
+            }
+        }
+        else
+        {
+            transform.position = pos + target.position + centerPosOffset;
+            transform.LookAt(target.position + centerPosOffset);
+            lastPos = target.position;
+        }
+    }
+
+    // 視点の先にあるオブジェクトとの衝突位置を取得
+    public Vector3 GetLookAtPos(float sphereCastRadius, float maxDistance)
+    {
+        Vector3 collisionPoint = Vector3.zero;
+
+        RaycastHit hit;
+        if (Physics.SphereCast(transform.position, sphereCastRadius, transform.forward, out hit, maxDistance))
+        {
+            collisionPoint = hit.point;
+        }
+        else
+        {
+            //衝突点が得られなかった場合、maxDistance分離れた座標を返す。
+            collisionPoint = transform.position + transform.forward * maxDistance;
+        }
+
+        return collisionPoint;
+    }
+}

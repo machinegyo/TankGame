@@ -1,0 +1,86 @@
+﻿using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+
+public class MoveTurret : MonoBehaviour
+{
+    // 共通
+    private bool isPlayer; // プレイヤーオブジェクトかどうかのフラグ
+    public float speed = 100.0f;
+    Vector3 lastKnownPosition = Vector3.zero;
+    Quaternion lookAtRotation;
+
+    // プレイヤー用
+    public float sphereCastRadius = 0.1f;
+    public float maxDistance = 3000.0f;
+
+    // NPC用
+    private Transform target = null;
+
+    void Start()
+    {
+        isPlayer = transform.root.CompareTag("Player"); // 一番親のタグでプレイヤーオブジェクトかどうかを判定
+
+        // NPCのターゲットとなるオブジェクトを取得し設定
+        GameObject playerObject = GameObject.FindGameObjectWithTag("Player");
+        SetTarget(playerObject);
+    }
+
+    // Update is called once per frame
+    void FixedUpdate()
+    {
+        if (isPlayer)
+        {
+            HandlePlayerTurretMovement();
+        }
+        else
+        {
+            HandleEnemyTurretMovement();
+        }
+    }
+
+    protected virtual void HandlePlayerTurretMovement()
+    {
+        Vector3 lookAtPos = TpsCamera.tpsCamera.GetLookAtPos(sphereCastRadius, maxDistance);
+        lookAtRotation = Quaternion.LookRotation(lookAtPos - transform.position, Vector3.up);
+
+        if (transform.rotation != lookAtRotation)
+        {
+            transform.rotation = Quaternion.RotateTowards(transform.rotation, lookAtRotation, speed * Time.deltaTime);
+
+            // Y軸のみ回転
+            transform.localEulerAngles = new Vector3(0, transform.localEulerAngles.y, 0);
+        }
+    }
+
+    protected virtual void HandleEnemyTurretMovement()
+    {
+        if (target != null)
+        {
+            lastKnownPosition = target.transform.position;
+            lookAtRotation = Quaternion.LookRotation(lastKnownPosition - transform.position, Vector3.up);
+            
+            if (transform.rotation != lookAtRotation)
+            {
+                transform.rotation = Quaternion.RotateTowards(transform.rotation, lookAtRotation, speed * Time.deltaTime);
+
+                // Y軸のみ回転
+                transform.localEulerAngles = new Vector3(0, transform.localEulerAngles.y, 0);
+            }
+        }
+    }
+
+    // 移動目標を設定
+    public void SetTarget(GameObject newTarget)
+    {
+        if (newTarget == null)
+        {
+            target = null;
+            Debug.LogWarning("Invalid target. Target must have the 'Player' tag.");
+        }
+        else if (newTarget.CompareTag("Player"))
+        {
+            target = newTarget.transform;
+        }
+    }
+}
