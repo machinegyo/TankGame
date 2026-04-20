@@ -219,13 +219,85 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 753379507450336737, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 753379507450336737, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 753379507450336737, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 832607204145263907, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 832607204145263907, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 832607204145263907, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1372793796537180288, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1372793796537180288, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1372793796537180288, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 6270032785049276220, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
       propertyPath: m_Name
       value: M4_Sherman
       objectReference: {fileID: 0}
+    - target: {fileID: 6273715860299552106, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6273715860299552106, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6273715860299552106, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6396596417780462662, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6396596417780462662, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6396596417780462662, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6740996233635400277, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6740996233635400277, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6740996233635400277, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 9064909055076653838, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 10
+      value: 5
       objectReference: {fileID: 0}
     - target: {fileID: 9064909055076653838, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
       propertyPath: m_LocalPosition.y
@@ -266,8 +338,43 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 6270032785049276220, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 795452902}
   m_SourcePrefab: {fileID: 100100000, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
+--- !u!1 &795452900 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 6270032785049276220, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
+  m_PrefabInstance: {fileID: 795452899}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &795452901 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 2620026648530056216, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
+  m_PrefabInstance: {fileID: 795452899}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &795452902
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 795452900}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1cc235b5c6297c94db1a230d2ee97060, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TankController
+  bulletPrefab: {fileID: 6752003465226529013, guid: 8731e8ea10d2ec64fae01e4b32b94453, type: 3}
+  firePoint: {fileID: 795452901}
+  particleObject: {fileID: 0}
+  tankSpeed: 15
+  tankRotateSpeed: 80
+  hitPoint: 100
+  sphearCastRadius: 0.2
+  huggingRotateSpeed: 0.1
+  hoverHeight: 0.1
+  spawnManager: {fileID: 0}
 --- !u!1 &1220239822
 GameObject:
   m_ObjectHideFlags: 0
@@ -388,6 +495,14 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 3928183902103438468, guid: a58f381a2da181d4f9ba35cd16137502, type: 3}
+      propertyPath: firePoint
+      value: 
+      objectReference: {fileID: 1877675140}
+    - target: {fileID: 3928183902103438468, guid: a58f381a2da181d4f9ba35cd16137502, type: 3}
+      propertyPath: bulletPrefab
+      value: 
+      objectReference: {fileID: 6752003465226529013, guid: 8731e8ea10d2ec64fae01e4b32b94453, type: 3}
     - target: {fileID: 5270155261142075851, guid: a58f381a2da181d4f9ba35cd16137502, type: 3}
       propertyPath: m_Name
       value: PzKpfw_VI_Tiger_E
@@ -437,6 +552,11 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: a58f381a2da181d4f9ba35cd16137502, type: 3}
+--- !u!1 &1877675140 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 8341771191815495071, guid: a58f381a2da181d4f9ba35cd16137502, type: 3}
+  m_PrefabInstance: {fileID: 1877675139}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &1957200900
 PrefabInstance:
   m_ObjectHideFlags: 0
