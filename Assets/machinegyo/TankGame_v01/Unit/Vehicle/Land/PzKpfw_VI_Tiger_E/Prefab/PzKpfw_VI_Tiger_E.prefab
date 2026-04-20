@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 6028181054933012390}
   - component: {fileID: 8094112285884078577}
   - component: {fileID: 4950564794235240444}
+  - component: {fileID: 6109446454140447508}
   m_Layer: 0
   m_Name: '[Imported] crawler'
   m_TagString: Untagged
@@ -90,6 +91,28 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!64 &6109446454140447508
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 35106386819998175}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 0
+  m_CookingOptions: 30
+  m_Mesh: {fileID: -8494516253212894617, guid: 6948003101c6f054d856546af7ee36a5, type: 3}
 --- !u!1 &3251740130283263414
 GameObject:
   m_ObjectHideFlags: 0
@@ -101,6 +124,7 @@ GameObject:
   - component: {fileID: 3172082715603025001}
   - component: {fileID: 5523184935809228904}
   - component: {fileID: 2248515650290707817}
+  - component: {fileID: 362586810257636211}
   m_Layer: 0
   m_Name: '[Imported] turret'
   m_TagString: Untagged
@@ -180,6 +204,28 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!64 &362586810257636211
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3251740130283263414}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 0
+  m_CookingOptions: 30
+  m_Mesh: {fileID: 555176221206284311, guid: 6948003101c6f054d856546af7ee36a5, type: 3}
 --- !u!1 &3276119721994664073
 GameObject:
   m_ObjectHideFlags: 0
@@ -224,6 +270,7 @@ GameObject:
   - component: {fileID: 7261277575495464489}
   - component: {fileID: 7263254811227942789}
   - component: {fileID: 8430935413914863712}
+  - component: {fileID: 5589023721189883914}
   m_Layer: 0
   m_Name: '[Imported] body'
   m_TagString: Untagged
@@ -303,6 +350,28 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!64 &5589023721189883914
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3426585337398233995}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 0
+  m_CookingOptions: 30
+  m_Mesh: {fileID: 26689547726074466, guid: 6948003101c6f054d856546af7ee36a5, type: 3}
 --- !u!1 &3957690106050257291
 GameObject:
   m_ObjectHideFlags: 0
@@ -314,6 +383,7 @@ GameObject:
   - component: {fileID: 135015795265191641}
   - component: {fileID: 5888009519281808050}
   - component: {fileID: 5380401693883025071}
+  - component: {fileID: 8437981005951449528}
   m_Layer: 0
   m_Name: '[Imported] shield'
   m_TagString: Untagged
@@ -393,6 +463,28 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!64 &8437981005951449528
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3957690106050257291}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 0
+  m_CookingOptions: 30
+  m_Mesh: {fileID: 6901777838474565719, guid: 6948003101c6f054d856546af7ee36a5, type: 3}
 --- !u!1 &5270155261142075851
 GameObject:
   m_ObjectHideFlags: 0
@@ -466,8 +558,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1cc235b5c6297c94db1a230d2ee97060, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TankController
-  bulletPrefab: {fileID: 0}
-  firePoint: {fileID: 0}
+  bulletPrefab: {fileID: 6752003465226529013, guid: 8731e8ea10d2ec64fae01e4b32b94453, type: 3}
+  firePoint: {fileID: 8341771191815495071}
   particleObject: {fileID: 0}
   tankSpeed: 15
   tankRotateSpeed: 80
@@ -556,6 +648,7 @@ GameObject:
   - component: {fileID: 1107182449991930984}
   - component: {fileID: 1512259913842477589}
   - component: {fileID: 9195928241667500044}
+  - component: {fileID: 369459261943093385}
   m_Layer: 0
   m_Name: '[Imported] barrel'
   m_TagString: Untagged
@@ -635,6 +728,28 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!64 &369459261943093385
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7120738675529527363}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 0
+  m_CookingOptions: 30
+  m_Mesh: {fileID: 9148699690713231121, guid: 6948003101c6f054d856546af7ee36a5, type: 3}
 --- !u!1 &8150582767006132099
 GameObject:
   m_ObjectHideFlags: 0
@@ -646,6 +761,7 @@ GameObject:
   - component: {fileID: 4667761533810535166}
   - component: {fileID: 4860533941498596364}
   - component: {fileID: 6970977929160040461}
+  - component: {fileID: 8926656136480967624}
   m_Layer: 0
   m_Name: '[Imported] muzzle'
   m_TagString: Untagged
@@ -725,6 +841,28 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!64 &8926656136480967624
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8150582767006132099}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 0
+  m_CookingOptions: 30
+  m_Mesh: {fileID: 7684473205118451096, guid: 6948003101c6f054d856546af7ee36a5, type: 3}
 --- !u!1 &8341771191815495071
 GameObject:
   m_ObjectHideFlags: 0
