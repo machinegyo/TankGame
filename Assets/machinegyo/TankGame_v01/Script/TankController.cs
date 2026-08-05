@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 public class TankController : MonoBehaviour
 {
@@ -36,6 +37,15 @@ public class TankController : MonoBehaviour
     // プレイヤー用
     private bool isFiringButton = false;  // フラグ
 
+    // Input System用
+    //private PlayerInput controls;
+    private Vector2 moveInput = Vector2.zero;
+    private UnityEngine.InputSystem.PlayerInput playerInput;
+    private void Awake()
+    {
+        // PlayerInput コンポーネントは同 GameObject にアタッチしておく
+        playerInput = GetComponent<UnityEngine.InputSystem.PlayerInput>();
+    }
     void Start()
     {
         barrel = GetComponentInChildren<MoveBarrel>();
@@ -46,9 +56,47 @@ public class TankController : MonoBehaviour
         lastTargetPosition = transform.position;
         isPlayer = CompareTag("Player"); // タグでプレイヤーオブジェクトかどうかを判定
 
+
+        // コールバック登録（プレイヤーのみ）
+        if (isPlayer && playerInput != null)
+        {
+            // Action Maps の "Player" を有効化
+            playerInput.actions.FindActionMap("Player").Enable();
+
+            // Fire：押した瞬間 / 離した瞬間
+            playerInput.actions["Fire"].performed += OnFirePerformed;
+            playerInput.actions["Fire"].canceled += OnFireCanceled;
+
+            // Move：値が変化するたびに呼ばれる
+            playerInput.actions["Move"].performed += OnMovePerformed;
+            playerInput.actions["Move"].canceled += OnMoveCanceled;
+        }
+
         // NPCのターゲットとなるオブジェクトを取得し設定
         GameObject playerObject = GameObject.FindGameObjectWithTag("Player");
         SetTarget(playerObject);
+
+        //controls = new PlayerInput();
+    }
+
+    private void OnFirePerformed(InputAction.CallbackContext context)
+    {
+        isFiringButton = true;
+    }
+
+    private void OnFireCanceled(InputAction.CallbackContext context)
+    {
+        isFiringButton = false;
+    }
+
+    private void OnMovePerformed(InputAction.CallbackContext context)
+    {
+        moveInput = context.ReadValue<Vector2>();
+    }
+
+    private void OnMoveCanceled(InputAction.CallbackContext context)
+    {
+        moveInput = Vector2.zero;
     }
 
     void FixedUpdate()
@@ -65,22 +113,24 @@ public class TankController : MonoBehaviour
 
     void Update()
     {
-        // 射撃
-        if (Input.GetMouseButtonDown(0))
-        {
-            isFiringButton = true;
-        }
-        if (Input.GetMouseButtonUp(0))
-        {
-            isFiringButton = false;
-        }
+        //// 射撃
+        //if (Input.GetMouseButtonDown(0))
+        //{
+        //    isFiringButton = true;
+        //}
+        //if (Input.GetMouseButtonUp(0))
+        //{
+        //    isFiringButton = false;
+        //}
     }
 
     
     protected virtual void HandlePlayerMovement()
     {
-        float x = Input.GetAxis("Horizontal");
-        float z = Input.GetAxis("Vertical");
+        //float x = Input.GetAxis("Horizontal");
+        //float z = Input.GetAxis("Vertical");
+        float x = moveInput.x;   // 旋回 (A/D)
+        float z = moveInput.y;   // 前後 (W/S)
 
         if (isFiringButton)
         {

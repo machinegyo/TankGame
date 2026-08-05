@@ -1,6 +1,7 @@
 ﻿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 // 球面座標系TPSカメラ
 public class TpsCamera : MonoBehaviour
@@ -37,7 +38,8 @@ public class TpsCamera : MonoBehaviour
     	Cursor.lockState = CursorLockMode.Locked;
 
         // マウスの移動の取得
-        mouse += new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y")) * Time.deltaTime * spinSpeed;
+        //mouse += new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y")) * Time.deltaTime * spinSpeed;
+        mouse += new Vector2(Mouse.current.delta.x.ReadValue(), Mouse.current.delta.y.ReadValue()) * Time.deltaTime * spinSpeed;
 
         mouse.y = Mathf.Clamp(mouse.y, -0.3f + 0.5f, 0.3f + 0.5f);
 

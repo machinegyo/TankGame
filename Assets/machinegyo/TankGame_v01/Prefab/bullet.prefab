@@ -158,4 +158,4 @@ MonoBehaviour:
   lifeTime: 3000
   damage: 40
   gravity: 9.8
-  particleObject: {fileID: 0}
+  particleObject: {fileID: 3558900739651054054, guid: a4bd60bd62bab8341a60828cd38e8de9, type: 3}

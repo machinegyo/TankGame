@@ -35,10 +35,10 @@ public class Shooter
         bulletTypes = new Dictionary<string, BulletType>();
         
         // 弾種設定
-        AddBulletType("Initialbullet", Resources.Load<GameObject>("bullet"), 1.0f, 1.0f);
-        AddBulletType("75mm", Resources.Load<GameObject>("bullet"), 300.0f, 12.0f);
-        AddBulletType("88mm", Resources.Load<GameObject>("bullet"), 800.0f, 1.0f);
-        AddBulletType("test", Resources.Load<GameObject>("bullet"), 100.0f, 1.0f);
+        AddBulletType("Initialbullet", bulletPrefab, 1.0f, 1.0f);
+        AddBulletType("75mm", bulletPrefab, 300.0f, 12.0f);
+        AddBulletType("88mm", bulletPrefab, 800.0f, 1.0f);
+        AddBulletType("test", bulletPrefab, 100.0f, 1.0f);
 
         // 初期の弾種を設定
         //SetBulletType("Initialbullet");
