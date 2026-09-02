@@ -22,6 +22,11 @@ public class TankController : MonoBehaviour
     public float huggingRotateSpeed = 0.1f;     // 地形追従時の回転速度
     public float hoverHeight = 0.1f;
 
+    public float suspensionRestDistance = 0.5f;    // サスペンションの自然長（メートル）
+    public float springStrength = 40000f;      // バネの硬さ
+    public float springDamper = 0.1f;         // 減衰の強さ
+    private Rigidbody carRigidbody;
+
     // NPC用
     private MoveBarrel barrel;
     public SpawnManager spawnManager;       // スポーンマネージャーに敵の破壊を教えるため
@@ -77,6 +82,8 @@ public class TankController : MonoBehaviour
         SetTarget(playerObject);
 
         //controls = new PlayerInput();
+
+        carRigidbody = GetComponent<Rigidbody>();
     }
 
     private void OnFirePerformed(InputAction.CallbackContext context)
@@ -141,20 +148,64 @@ public class TankController : MonoBehaviour
         // 前後移動
         Vector3 wantedPosition = transform.position + (transform.forward * z * tankSpeed * Time.deltaTime);
 
-        // 地形の高さに合わせる
-        wantedPosition.y = Terrain.activeTerrain.SampleHeight(transform.position) + hoverHeight;    // 地形から一定の高さを確保
+        //// 地形の高さに合わせる
+        //wantedPosition.y = Terrain.activeTerrain.SampleHeight(transform.position) + hoverHeight;    // 地形から一定の高さを確保
         rb.MovePosition(wantedPosition);
 
         // 旋回
         Quaternion TurnedRotation = transform.rotation * Quaternion.Euler(Vector3.up * x * tankRotateSpeed * Time.deltaTime);
 
-        // 地形の法線に合わせる
-        // RaycastHit hitvalue;
-        // bool isHit = Physics.SphereCast(transform.position, sphearCastRadius, -Vector3.up, out hitvalue, Mathf.Infinity);
-        // Quaternion huggedRotation = Quaternion.LookRotation(transform.forward, hitvalue.normal);
-        // Quaternion finalRotation = Quaternion.Lerp(TurnedRotation, huggedRotation, huggingRotateSpeed);
-        // rb.MoveRotation(finalRotation);
-        rb.MoveRotation(TurnedRotation);
+        //// 地形の法線に合わせる
+        //RaycastHit hitvalue;
+        //bool isHit = Physics.SphereCast(transform.position, sphearCastRadius, -Vector3.up, out hitvalue, Mathf.Infinity);
+        //Quaternion huggedRotation = Quaternion.LookRotation(transform.forward, hitvalue.normal);
+        //Quaternion finalRotation = Quaternion.Lerp(TurnedRotation, huggedRotation, huggingRotateSpeed);
+        //rb.MoveRotation(finalRotation);
+
+        //rb.MoveRotation(TurnedRotation);
+
+        //RaycastHit hitvalue;
+        //if (Physics.SphereCast(transform.position + Vector3.up * 2f, sphearCastRadius, Vector3.down, out hitvalue, 10f))
+        //{
+        //    Quaternion huggedRotation = Quaternion.LookRotation(transform.forward, hitvalue.normal);
+        //    Quaternion finalRotation = Quaternion.Slerp(TurnedRotation, huggedRotation, huggingRotateSpeed);
+        //    rb.MoveRotation(finalRotation);
+        //}
+        //else
+        //{
+        //    rb.MoveRotation(TurnedRotation);
+        //}
+
+        //Quaternion finalRotation = GetComponent<TerrainAligner>().GetAlignedRotation(TurnedRotation);
+        //rb.MoveRotation(finalRotation);
+
+        RaycastHit tireRay;
+        bool rayDidHit = Physics.SphereCast(transform.position, sphearCastRadius, -Vector3.up, out tireRay, Mathf.Infinity);
+        Transform tireTransform = transform;
+        
+        // サスペンションのバネ力
+        if (rayDidHit)
+        {
+            // バネの力のベクトル（ワールド空間）
+            Vector3 springDir = tireTransform.up;
+
+            // このタイヤの速度（ワールド空間）
+            Vector3 tireWorldVel = carRigidbody.GetPointVelocity(tireTransform.position);
+
+            // レイキャストからのオフセットを計算する。サスペンションの自然長（理想の長さ）- 現在の長さ
+            // 地面が近い（車体が沈んでいる）とき tireRay.distance が短くなるので offset がプラスになって押し返す力が生まれます。
+            float offset = suspensionRestDistance - tireRay.distance;
+
+            // バネの方向に沿った速度を計算する
+            // springDirは単位ベクトルであるため、これはtireWorldVelをspringDirに投影した際の大きさを返します。
+            float vel = Vector3.Dot (springDir, tireWorldVel);
+
+            // 減衰・ばねの力の大きさを計算
+            float force = (offset * springStrength) - (vel * springDamper);
+
+            // このタイヤの位置に、サスペンションの方向に力を加える
+            carRigidbody.AddForceAtPosition(springDir * force, tireTransform.position);
+        }
     }
 
     protected virtual void HandleEnemyMovement()
