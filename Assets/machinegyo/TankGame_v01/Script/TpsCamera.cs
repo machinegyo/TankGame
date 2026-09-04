@@ -27,15 +27,29 @@ public class TpsCamera : MonoBehaviour
     {
         // 初期位置の取得
         nowPos = transform.position;
+
+        // 現在のシーンがGameシーンのときだけカーソルをロック
+        if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "Game")
+        {
+
+            Cursor.visible = false;    // マウスカーソルを削除する
+            Cursor.lockState = CursorLockMode.Locked;    // マウスカーソルを画面内にロックする
+        }
+        else
+        {
+            Cursor.visible = true;
+            Cursor.lockState = CursorLockMode.None;
+            return;
+        }
     }
 
     // Update is called once per frame
-    void Update()
+    void LateUpdate()
     {
-        // マウスカーソルを削除する
-	    Cursor.visible = false;  
-	    // マウスカーソルを画面内にロックする
-    	Cursor.lockState = CursorLockMode.Locked;
+        if (!isActiveAndEnabled)
+        {
+            return;
+        }
 
         // マウスの移動の取得
         //mouse += new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y")) * Time.deltaTime * spinSpeed;

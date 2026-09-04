@@ -390,8 +390,12 @@ public class TankController : MonoBehaviour
             Destroy(gameObject);
             Instantiate(particleObject, this.transform.position, Quaternion.identity);
 
-            // プレイヤーではなかったらスポーンマネージャーに敵の破壊を通知する
-            if(isPlayer == false)
+
+            if (isPlayer)
+            {
+                GameManager.instance.Defeat();
+            }
+            else    // プレイヤーではなかったらスポーンマネージャーに敵の破壊を通知する
             {
                 if (spawnManager != null)
                 {
@@ -399,6 +403,18 @@ public class TankController : MonoBehaviour
                 }
             }
 
+        }
+    }
+
+    void OnDestroy()
+    {
+        if (isPlayer && playerInput != null)
+        {
+            playerInput.actions["Fire"].performed -= OnFirePerformed;
+            playerInput.actions["Fire"].canceled -= OnFireCanceled;
+            playerInput.actions["Move"].performed -= OnMovePerformed;
+            playerInput.actions["Move"].canceled -= OnMoveCanceled;
+            playerInput.actions.Disable();
         }
     }
 

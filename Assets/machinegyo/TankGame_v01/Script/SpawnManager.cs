@@ -48,7 +48,7 @@ public class SpawnManager : MonoBehaviour
                     // 敵の生成
                     GameObject enemy = Instantiate(enemyPrefab, spawnPoint.position, spawnPoint.rotation);
                     UpdateEnemyCount(); // 敵追加時に総数を再カウント
-                    // Debug.Log("!!!Spawn!!!" + currentEnemies);
+                    Debug.Log("!!!Spawn!!!" + currentEnemies);
                     
                 }
             }
@@ -60,6 +60,12 @@ public class SpawnManager : MonoBehaviour
         // 敵撃破時に総数を再カウント
         UpdateEnemyCount();
         currentEnemies--;
+        Debug.Log("currentEnemies: " + currentEnemies);
+
+        if (currentEnemies <= 0)
+        {
+            GameManager.instance.Victory();
+        }
     }
 
     // スポーンポイントをランダムに選択

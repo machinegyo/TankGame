@@ -12,7 +12,7 @@ GameObject:
   - component: {fileID: 8094112285884078577}
   - component: {fileID: 4950564794235240444}
   - component: {fileID: 6109446454140447508}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: '[Imported] crawler'
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -110,7 +110,7 @@ MeshCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 5
-  m_Convex: 0
+  m_Convex: 1
   m_CookingOptions: 30
   m_Mesh: {fileID: -8494516253212894617, guid: 6948003101c6f054d856546af7ee36a5, type: 3}
 --- !u!1 &3251740130283263414
@@ -125,7 +125,7 @@ GameObject:
   - component: {fileID: 5523184935809228904}
   - component: {fileID: 2248515650290707817}
   - component: {fileID: 362586810257636211}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: '[Imported] turret'
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -223,7 +223,7 @@ MeshCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 5
-  m_Convex: 0
+  m_Convex: 1
   m_CookingOptions: 30
   m_Mesh: {fileID: 555176221206284311, guid: 6948003101c6f054d856546af7ee36a5, type: 3}
 --- !u!1 &3276119721994664073
@@ -235,7 +235,8 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 6111368711563520460}
-  m_Layer: 0
+  - component: {fileID: 2420983855466093936}
+  m_Layer: 6
   m_Name: GameObject
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -259,6 +260,21 @@ Transform:
   - {fileID: 6224583617280116434}
   m_Father: {fileID: 1092651212118452896}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2420983855466093936
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3276119721994664073}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 844fb1431f59a5c44957eace8e6f1fc9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MoveTurret
+  speed: 100
+  sphereCastRadius: 0.1
+  maxDistance: 3000
 --- !u!1 &3426585337398233995
 GameObject:
   m_ObjectHideFlags: 0
@@ -271,7 +287,7 @@ GameObject:
   - component: {fileID: 7263254811227942789}
   - component: {fileID: 8430935413914863712}
   - component: {fileID: 5589023721189883914}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: '[Imported] body'
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -369,7 +385,7 @@ MeshCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 5
-  m_Convex: 0
+  m_Convex: 1
   m_CookingOptions: 30
   m_Mesh: {fileID: 26689547726074466, guid: 6948003101c6f054d856546af7ee36a5, type: 3}
 --- !u!1 &3957690106050257291
@@ -384,7 +400,7 @@ GameObject:
   - component: {fileID: 5888009519281808050}
   - component: {fileID: 5380401693883025071}
   - component: {fileID: 8437981005951449528}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: '[Imported] shield'
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -482,7 +498,7 @@ MeshCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 5
-  m_Convex: 0
+  m_Convex: 1
   m_CookingOptions: 30
   m_Mesh: {fileID: 6901777838474565719, guid: 6948003101c6f054d856546af7ee36a5, type: 3}
 --- !u!1 &5270155261142075851
@@ -496,9 +512,11 @@ GameObject:
   - component: {fileID: 7768608159890310553}
   - component: {fileID: 8814780237498442940}
   - component: {fileID: 3928183902103438468}
-  m_Layer: 0
+  - component: {fileID: 6709178060459584843}
+  - component: {fileID: 5846932563394733755}
+  m_Layer: 6
   m_Name: PzKpfw_VI_Tiger_E
-  m_TagString: Untagged
+  m_TagString: Player
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -541,8 +559,8 @@ Rigidbody:
     m_Bits: 0
   m_ImplicitCom: 1
   m_ImplicitTensor: 1
-  m_UseGravity: 1
-  m_IsKinematic: 0
+  m_UseGravity: 0
+  m_IsKinematic: 1
   m_Interpolate: 0
   m_Constraints: 0
   m_CollisionDetection: 0
@@ -560,7 +578,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TankController
   bulletPrefab: {fileID: 6752003465226529013, guid: 8731e8ea10d2ec64fae01e4b32b94453, type: 3}
   firePoint: {fileID: 8341771191815495071}
-  particleObject: {fileID: 0}
+  particleObject: {fileID: 3558900739651054054, guid: a4bd60bd62bab8341a60828cd38e8de9, type: 3}
   tankSpeed: 15
   tankRotateSpeed: 80
   hitPoint: 100
@@ -568,6 +586,62 @@ MonoBehaviour:
   huggingRotateSpeed: 0.1
   hoverHeight: 0.1
   spawnManager: {fileID: 0}
+--- !u!114 &6709178060459584843
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5270155261142075851}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 62899f850307741f2a39c98a8b639597, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.InputSystem::UnityEngine.InputSystem.PlayerInput
+  m_Actions: {fileID: -944628639613478452, guid: 4b4c70c60e61cdf41b443a06537d73a4, type: 3}
+  m_NotificationBehavior: 0
+  m_UIInputModule: {fileID: 0}
+  m_DeviceLostEvent:
+    m_PersistentCalls:
+      m_Calls: []
+  m_DeviceRegainedEvent:
+    m_PersistentCalls:
+      m_Calls: []
+  m_ControlsChangedEvent:
+    m_PersistentCalls:
+      m_Calls: []
+  m_ActionEvents:
+  - m_PersistentCalls:
+      m_Calls: []
+    m_ActionId: 7680e5f7-579a-4cc2-bee0-d811e7c2837a
+    m_ActionName: 'Player/MOVE[/Keyboard/w,/Keyboard/s,/Keyboard/a,/Keyboard/d]'
+  - m_PersistentCalls:
+      m_Calls: []
+    m_ActionId: 55cfd1cd-8f86-4ade-8459-be1b4641599e
+    m_ActionName: 'Player/Fire[/Mouse/leftButton]'
+  m_NeverAutoSwitchControlSchemes: 0
+  m_DefaultControlScheme: 
+  m_DefaultActionMap: Player
+  m_SplitScreenIndex: -1
+  m_Camera: {fileID: 0}
+--- !u!114 &5846932563394733755
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5270155261142075851}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 57431b6f18dea534f8a8c739e8c4f685, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TerrainAligner
+  halfLength: 2.5
+  halfWidth: 1.5
+  castStartHeight: 3
+  castMaxDist: 8
+  castRadius: 0.2
+  alignSpeed: 5
 --- !u!1 &5475441457491587669
 GameObject:
   m_ObjectHideFlags: 0
@@ -577,7 +651,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1092651212118452896}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: GameObject
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -611,7 +685,8 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 6224583617280116434}
-  m_Layer: 0
+  - component: {fileID: 3063601935273204015}
+  m_Layer: 6
   m_Name: GameObject
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -637,6 +712,21 @@ Transform:
   - {fileID: 4449122221246160289}
   m_Father: {fileID: 6111368711563520460}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &3063601935273204015
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7059428538377796973}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 96bf4de364becf0468af152b1a09e487, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MoveBarrel
+  speed: 100
+  sphereCastRadius: 0.1
+  maxDistance: 3000
 --- !u!1 &7120738675529527363
 GameObject:
   m_ObjectHideFlags: 0
@@ -649,7 +739,7 @@ GameObject:
   - component: {fileID: 1512259913842477589}
   - component: {fileID: 9195928241667500044}
   - component: {fileID: 369459261943093385}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: '[Imported] barrel'
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -747,7 +837,7 @@ MeshCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 5
-  m_Convex: 0
+  m_Convex: 1
   m_CookingOptions: 30
   m_Mesh: {fileID: 9148699690713231121, guid: 6948003101c6f054d856546af7ee36a5, type: 3}
 --- !u!1 &8150582767006132099
@@ -762,7 +852,7 @@ GameObject:
   - component: {fileID: 4860533941498596364}
   - component: {fileID: 6970977929160040461}
   - component: {fileID: 8926656136480967624}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: '[Imported] muzzle'
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -860,7 +950,7 @@ MeshCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 5
-  m_Convex: 0
+  m_Convex: 1
   m_CookingOptions: 30
   m_Mesh: {fileID: 7684473205118451096, guid: 6948003101c6f054d856546af7ee36a5, type: 3}
 --- !u!1 &8341771191815495071
@@ -872,7 +962,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 4449122221246160289}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: firepoint
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -888,7 +978,7 @@ Transform:
   m_GameObject: {fileID: 8341771191815495071}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 2.18, z: 5.13}
+  m_LocalPosition: {x: 0, y: 2.18, z: 6}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
