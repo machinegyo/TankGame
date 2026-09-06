@@ -36,9 +36,9 @@ public class Shooter
         
         // 弾種設定
         AddBulletType("Initialbullet", bulletPrefab, 1.0f, 1.0f);
-        AddBulletType("75mm", bulletPrefab, 300.0f, 12.0f);
+        AddBulletType("75mm", bulletPrefab, 619.0f, 12.0f);
         AddBulletType("88mm", bulletPrefab, 800.0f, 1.0f);
-        AddBulletType("test", bulletPrefab, 100.0f, 1.0f);
+        AddBulletType("test", bulletPrefab, 60.0f, 1.0f);
 
         // 初期の弾種を設定
         //SetBulletType("Initialbullet");
@@ -87,6 +87,7 @@ public class Shooter
                 );
                 Rigidbody rb = bullet.GetComponent<Rigidbody>();
                 rb.AddForce(firePoint.transform.forward * currentBulletParameters.speed, ForceMode.VelocityChange);
+
                 // 装填時間リセット
                 StartReload(currentBulletParameters.reloadTime);
             }

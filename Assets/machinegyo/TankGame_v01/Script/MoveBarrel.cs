@@ -9,6 +9,8 @@ public class MoveBarrel : MonoBehaviour
     public float speed = 100.0f;
     Vector3 lastKnownPosition = Vector3.zero;
     Quaternion lookAtRotation;
+    public float maxElevation = 25.0f;   // 仰角上限（度）
+    public float maxDepression = 10.0f;  // 俯角下限（度）
 
     // プレイヤー用
     public float sphereCastRadius = 0.1f;
@@ -40,16 +42,32 @@ public class MoveBarrel : MonoBehaviour
 
     protected virtual void HandlePlayerBarrelMovement()
     {
-        Vector3 lookAtPos = TpsCamera.tpsCamera.GetLookAtPos(sphereCastRadius, maxDistance);
-        lookAtRotation = Quaternion.LookRotation(lookAtPos - transform.position, Vector3.up);
+        //// TPSカメラに追従
+        //Vector3 lookAtPos = TpsCamera.tpsCamera.GetLookAtPos(sphereCastRadius, maxDistance);
+        //lookAtRotation = Quaternion.LookRotation(lookAtPos - transform.position, Vector3.up);
 
-        if (transform.rotation != lookAtRotation)
+        //if (transform.rotation != lookAtRotation)
+        //{
+        //    transform.rotation = Quaternion.RotateTowards(transform.rotation, lookAtRotation, speed * Time.deltaTime);
+
+        //    // X軸のみ回転
+        //    transform.localEulerAngles = new Vector3(transform.localEulerAngles.x, 0, 0);
+        //}
+
+        if (targetPosition != null)
         {
-            transform.rotation = Quaternion.RotateTowards(transform.rotation, lookAtRotation, speed * Time.deltaTime);
+            lastKnownPosition = targetPosition;
+            lookAtRotation = Quaternion.LookRotation(lastKnownPosition - transform.position, Vector3.up);
 
-            // X軸のみ回転
-            transform.localEulerAngles = new Vector3(transform.localEulerAngles.x, 0, 0);
+            if (transform.rotation != lookAtRotation)
+            {
+                transform.rotation = Quaternion.RotateTowards(transform.rotation, lookAtRotation, speed * Time.deltaTime);
+
+                // X軸のみ回転
+                transform.localEulerAngles = new Vector3(transform.localEulerAngles.x, 0, 0);
+            }
         }
+        ClampBarrelAngle();
     }
 
     protected virtual void HandleEnemyBarrelMovement()
@@ -79,5 +97,17 @@ public class MoveBarrel : MonoBehaviour
     public Quaternion GetBarrelRotation()
     {
         return transform.rotation;
+    }
+
+    //仰角・俯角制限
+    private void ClampBarrelAngle()
+    {
+        float x = transform.localEulerAngles.x;
+        if (x > 180f) x -= 360f;          // 350° → -10° に変換
+
+        // 仰角（上）は -maxElevation、俯角（下）は +maxDepression
+        x = Mathf.Clamp(x, -maxElevation, maxDepression);
+
+        transform.localEulerAngles = new Vector3(x, 0, 0);
     }
 }
