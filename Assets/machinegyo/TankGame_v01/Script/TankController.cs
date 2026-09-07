@@ -465,4 +465,8 @@ public class TankController : MonoBehaviour
             target = newTarget.transform;
         }
     }
+    public Shooter GetShooter()
+    {
+        return shooter;
+    }
 }

@@ -110,17 +110,29 @@ public class Shooter
             }
         }
     }
-    
+
     // 装填時間リセット
+    private float totalReloadTime;
     private void StartReload(float reloadTime)
     {
         isReloading = true;
         currentReloadTime = reloadTime;
+        totalReloadTime = reloadTime;
     }
 
     // 装填中かどうかを確認
     public bool IsReloading()
     {
         return isReloading;
+    }
+
+    // 装填進捗を0〜1で返す
+    public float GetReloadProgress()
+    {
+        if (currentReloadTime <= 0f)
+        {
+            return 1f;
+        }
+        return 1f - (currentReloadTime / totalReloadTime);
     }
 }
