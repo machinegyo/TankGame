@@ -1,5 +1,6 @@
 ﻿using System.Collections;
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 
 public class MoveTurret : MonoBehaviour
@@ -42,15 +43,21 @@ public class MoveTurret : MonoBehaviour
     protected virtual void HandlePlayerTurretMovement()
     {
         Vector3 lookAtPos = TpsCamera.tpsCamera.GetLookAtPos(sphereCastRadius, maxDistance);
-        lookAtRotation = Quaternion.LookRotation(lookAtPos - transform.position, Vector3.up);
 
-        if (transform.rotation != lookAtRotation)
-        {
-            transform.rotation = Quaternion.RotateTowards(transform.rotation, lookAtRotation, speed * Time.deltaTime);
+        // ワールド座標でターゲットへの方向を計算
+        Vector3 worldDirection = (lookAtPos - transform.position).normalized;
 
-            // Y軸のみ回転
-            transform.localEulerAngles = new Vector3(0, transform.localEulerAngles.y, 0);
-        }
+        // 親オブジェクト（車体）のローカル空間に変換
+        Vector3 localDirection = transform.parent.InverseTransformDirection(worldDirection);
+
+        // Y軸の角度のみ使用（左右角度）
+        float targetAngle = Mathf.Atan2(localDirection.x, localDirection.z) * Mathf.Rad2Deg;
+
+        float currentY = transform.localEulerAngles.y;
+        if (currentY > 180f) currentY -= 360f;
+
+        float newY = Mathf.MoveTowards(currentY, targetAngle, speed * Time.deltaTime);
+        transform.localEulerAngles = new Vector3(0f, newY, 0f);
     }
 
     protected virtual void HandleEnemyTurretMovement()

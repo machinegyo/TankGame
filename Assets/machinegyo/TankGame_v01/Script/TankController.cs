@@ -162,37 +162,18 @@ public class TankController : MonoBehaviour
 
         // 弾道計算して必要な仰角thetaを作る
         float bulletSpeed = shooter.GetBulletSpeed();
-        //float targetHeight = lookAtPos.y - barrel.transform.position.y;
-        //float targetDistance = Vector3.Distance(transform.position, lookAtPos);
-
         float targetHeight = lookAtPos.y - firePoint.transform.position.y;
         Vector3 horizontalDir = new Vector3(
             lookAtPos.x - firePoint.transform.position.x,
             0,
-            lookAtPos.z - firePoint.transform.position.z);
-        //Vector3 horizontalDiff = new Vector3(
-        //    lookAtPos.x - barrel.transform.position.x,
-        //    0,
-        //    lookAtPos.z - barrel.transform.position.z);    // 水平距離のみ
+            lookAtPos.z - firePoint.transform.position.z);    // 水平距離のみ
         float targetDistance = horizontalDir.magnitude;
 
         float? theta = CalculateFiringAngle(bulletSpeed, targetHeight, targetDistance);
-        Debug.Log("theta(度): " + Mathf.Rad2Deg * theta + " 距離: " + targetDistance + " 高さ: " + targetHeight + "targetDistance" + targetDistance);
+        //Debug.Log("theta(度): " + Mathf.Rad2Deg * theta + " 距離: " + targetDistance + " 高さ: " + targetHeight + "targetDistance" + targetDistance);
 
         if (theta.HasValue)
         {
-            //// 砲身を向ける座標を算出
-            //Vector3 directionToTarget = (lookAtPos - transform.position).normalized;
-            //Quaternion rotation = Quaternion.LookRotation(directionToTarget);
-            //Vector3 targetPosition = transform.position + rotation * Vector3.forward * 1000.0f;
-            //Vector3 targetVector = Quaternion.Euler(-Mathf.Rad2Deg * theta, 0, 0) * (targetPosition - transform.position);
-            //Vector3 localTargetVector = barrel.transform.parent.InverseTransformPoint(transform.position + targetVector);
-
-            // 座標をもとに砲角度調整
-            //barrel.SetTargetPosition(targetVector);
-            //barrel.SetTargetPosition(firePoint.transform.position + targetVector);
-            //barrel.transform.localEulerAngles = new Vector3(-Mathf.Rad2Deg * theta, 0, 0);
-
             // Quaternion.AngleAxisで水平方向にthetaの仰角をつける
             Vector3 aimDirection = horizontalDir.normalized;
             aimDirection = Quaternion.AngleAxis(Mathf.Rad2Deg * (float)theta, Vector3.Cross(aimDirection, Vector3.up)) * aimDirection;
@@ -358,16 +339,16 @@ public class TankController : MonoBehaviour
     float? CalculateFiringAngle(float bulletSpeed, float targetHeight, float targetDistance)
     {
         // 放物線で目標に当てる角度thetaを求める
-        float g = -(Physics.gravity.y);             // 重力加速度(m/s^2)
+        double g = -(Physics.gravity.y);             // 重力加速度(m/s^2)
 
-        float v = bulletSpeed;      // 初速(m/s)
-        float h = targetHeight;     // 目標までの高度(m)
-        float s = targetDistance;   // 目標までの距離(m)
+        double v = bulletSpeed;      // 初速(m/s)
+        double h = targetHeight;     // 目標までの高度(m)
+        double s = targetDistance;   // 目標までの距離(m)
 
-        float b = -1 * (2 * v * v * s) / (g * s * s);
-        float c = 1 + (2 * v * v * h) / (g * s * s);
+        double b = -1 * (2 * v * v * s) / (g * s * s);
+        double c = 1 + (2 * v * v * h) / (g * s * s);
 
-        float discriminant = b * b - 4 * c;    // 判別式
+        double discriminant = b * b - 4 * c;    // 判別式
 
         if (discriminant >= 0)
         {

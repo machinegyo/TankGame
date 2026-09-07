@@ -42,30 +42,24 @@ public class MoveBarrel : MonoBehaviour
 
     protected virtual void HandlePlayerBarrelMovement()
     {
-        //// TPSカメラに追従
-        //Vector3 lookAtPos = TpsCamera.tpsCamera.GetLookAtPos(sphereCastRadius, maxDistance);
-        //lookAtRotation = Quaternion.LookRotation(lookAtPos - transform.position, Vector3.up);
-
-        //if (transform.rotation != lookAtRotation)
-        //{
-        //    transform.rotation = Quaternion.RotateTowards(transform.rotation, lookAtRotation, speed * Time.deltaTime);
-
-        //    // X軸のみ回転
-        //    transform.localEulerAngles = new Vector3(transform.localEulerAngles.x, 0, 0);
-        //}
-
         if (targetPosition != null)
         {
             lastKnownPosition = targetPosition;
-            lookAtRotation = Quaternion.LookRotation(lastKnownPosition - transform.position, Vector3.up);
 
-            if (transform.rotation != lookAtRotation)
-            {
-                transform.rotation = Quaternion.RotateTowards(transform.rotation, lookAtRotation, speed * Time.deltaTime);
+            // ワールド座標でターゲットへの方向を計算
+            Vector3 worldDirection = (lastKnownPosition - transform.position).normalized;
 
-                // X軸のみ回転
-                transform.localEulerAngles = new Vector3(transform.localEulerAngles.x, 0, 0);
-            }
+            // 親オブジェクト（砲塔）のローカル空間に変換
+            Vector3 localDirection = transform.parent.InverseTransformDirection(worldDirection);
+
+            // X軸の角度のみ使用（上下角度）
+            float targetAngle = Mathf.Atan2(-localDirection.y, localDirection.z) * Mathf.Rad2Deg;
+
+            float currentX = transform.localEulerAngles.x;
+            if (currentX > 180f) currentX -= 360f;
+
+            float newX = Mathf.MoveTowards(currentX, targetAngle, speed * Time.deltaTime);
+            transform.localEulerAngles = new Vector3(newX, 0f, 0f);
         }
         ClampBarrelAngle();
     }
