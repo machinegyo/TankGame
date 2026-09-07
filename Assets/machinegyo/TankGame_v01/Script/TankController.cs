@@ -168,7 +168,6 @@ public class TankController : MonoBehaviour
             0,
             lookAtPos.z - firePoint.transform.position.z);    // 水平距離のみ
         float targetDistance = horizontalDir.magnitude;
-
         float? theta = CalculateFiringAngle(bulletSpeed, targetHeight, targetDistance);
         //Debug.Log("theta(度): " + Mathf.Rad2Deg * theta + " 距離: " + targetDistance + " 高さ: " + targetHeight + "targetDistance" + targetDistance);
 
@@ -190,7 +189,7 @@ public class TankController : MonoBehaviour
             if (CanFireAtTarget(target))
             {
                 // Debug.Log("射撃可能");
-                //shooter.Fire();
+                shooter.Fire();
             }
             shooter.Update();
 
@@ -289,51 +288,53 @@ public class TankController : MonoBehaviour
 
     private bool CanFireAtTarget(Transform target)
     {
+        // 射撃可能な範囲内にターゲットがいる場合弾道を計算して射撃可能かどうかを判定して射撃できるかを返す
+        // 1. 範囲外か判定
         float distanceToTarget = Vector3.Distance(transform.position, target.position);
-
-        // 射撃可能な範囲内にターゲットがいる場合弾道を計算して射撃可能かどうかを判定
-        if (distanceToTarget <= maxFireDistance)
+        if (distanceToTarget > maxFireDistance)
         {
-            float bulletSpeed = shooter.GetBulletSpeed();
-            float targetHeight = target.position.y - transform.position.y;
+            return false;
+        }
 
-            // 弾道計算して射撃可能ならその角度thetaを得る
-            float? theta = CalculateFiringAngle(bulletSpeed, targetHeight, distanceToTarget);
+        // 2.弾道計算できるかを判定
+        float bulletSpeed = shooter.GetBulletSpeed();
+        float targetHeight = target.position.y - transform.position.y;
+        Vector3 horizontalDir = new Vector3(
+                target.position.x - firePoint.transform.position.x,
+                0,
+                target.position.z - firePoint.transform.position.z);    // 水平距離のみ
+        float targetDistance = horizontalDir.magnitude;
+        float? theta = CalculateFiringAngle(bulletSpeed, targetHeight, targetDistance);
+        if (theta.HasValue == false)
+        {
+            return false;
+        }
 
-            if (theta.HasValue)
+        // Quaternion.AngleAxisで水平方向にthetaの仰角をつける
+        Vector3 aimDirection = horizontalDir.normalized;
+        aimDirection = Quaternion.AngleAxis(Mathf.Rad2Deg * (float)theta, Vector3.Cross(aimDirection, Vector3.up)) * aimDirection;
+        barrel.SetTargetPosition(firePoint.transform.position + aimDirection * 1000f);    // firePointPos + aimDirection * 1000fをワールド座標としてSetTargetPositionに渡す
+
+        // 3. 現在の砲身角度と比較して近似しているかを判定
+        Quaternion barrelRotation = barrel.GetBarrelRotation();    // moveBarrelの角度を取得
+        Vector3 barrelEulerAngles = barrelRotation.eulerAngles;    // Quaternionをベクトルに変換
+        if (AreVectorsApproximatelyEqual(aimDirection, barrel.transform.forward) == false)
+        {
+            return false;
+        }
+
+        // 4. ターゲットとの間に障害物があるかを判定
+        RaycastHit hit;
+        if (Physics.Raycast(transform.position, target.position - transform.position, out hit, distanceToTarget))
+        {
+            if (hit.transform.CompareTag("Player") == false)
             {
-                // thetaをもとに砲身を向ける座標を算出
-                Vector3 directionToTarget = (target.position - transform.position).normalized;  // ターゲットへの方向ベクトルを計算し正規化する
-                Quaternion rotation = Quaternion.LookRotation(directionToTarget);  // 方向ベクトルを考慮した回転クォータニオンを生成
-                Vector3 targetPosition = transform.position + rotation * Vector3.forward * 1000.0f;  // 正面方向のベクトルを指定した距離に拡大
-                Vector3 targetVector = Quaternion.Euler(-Mathf.Rad2Deg * (float)theta, 0, 0) * (targetPosition - transform.position);  // 仰角 theta に基づく回転を適用したベクトルを計算
-
-                // 座標をもとに砲角度調整
-                barrel.SetTargetPosition(targetVector);
-                // Debug.Log("targetVector + " + targetVector);
-
-                // // 現在の砲角度と比較して近似していれば発射
-                // Quaternion barrelRotation = barrel.GetBarrelRotation(); // moveBarrelの角度を取得
-                // Vector3 barrelEulerAngles = barrelRotation.eulerAngles; // Quaternionをベクトルに変換
-                // Debug.Log("targetVector + " + targetVector);
-                // Debug.Log("barrelEulerAngles + " + barrelEulerAngles);
-                // return AreVectorsApproximatelyEqual(targetVector, barrelEulerAngles);
-
-                // // 障害物チェックを行う場合
-                // RaycastHit hit;
-                // if (Physics.Raycast(transform.position, target.position - transform.position, out hit, distanceToTarget))
-                // {
-                //     if (hit.transform.CompareTag("Player"))
-                //     {
-                //         // ターゲットとの間に障害物がなく、プレイヤーである場合に射撃可能とする
-                //         return true;
-                //     }
-                // }
-                return true;
+                return false;
             }
         }
 
-        return false;
+        // 5. すべての条件をクリアしたため射撃可能
+        return true;
     }
 
     float? CalculateFiringAngle(float bulletSpeed, float targetHeight, float targetDistance)
@@ -374,14 +375,14 @@ public class TankController : MonoBehaviour
         }
     }
 
-    bool AreVectorsApproximatelyEqual(Vector3 vector1, Vector3 vector2, float tolerance = 0.001f)
+    bool AreVectorsApproximatelyEqual(Vector3 vector1, Vector3 vector2, float tolerance = 0.01f)
     {
         // ベクトルの要素ごとの差を2乗し、その結果がtoleranceの2乗以下であれば、2つのベクトルは近似とする
-        // toleranceは許容される誤差の範囲を指定とりま0.001ぐらい？
+        // toleranceは許容される誤差の範囲を指定とりま0.01ぐらい？
         vector1.Normalize();
         vector2.Normalize();
-        Debug.Log("vector1 + " + vector1);
-        Debug.Log("vector2 + " + vector2);
+        //Debug.Log("vector1 + " + vector1);
+        //Debug.Log("vector2 + " + vector2);
 
         float sqrMagnitudeDifference = (vector1 - vector2).sqrMagnitude;
         return sqrMagnitudeDifference <= tolerance * tolerance;

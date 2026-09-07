@@ -54,7 +54,10 @@ public class MoveTurret : MonoBehaviour
         float targetAngle = Mathf.Atan2(localDirection.x, localDirection.z) * Mathf.Rad2Deg;
 
         float currentY = transform.localEulerAngles.y;
-        if (currentY > 180f) currentY -= 360f;
+        if (currentY > 180f)
+        {
+            currentY -= 360f;
+        }
 
         float newY = Mathf.MoveTowards(currentY, targetAngle, speed * Time.deltaTime);
         transform.localEulerAngles = new Vector3(0f, newY, 0f);
@@ -65,15 +68,24 @@ public class MoveTurret : MonoBehaviour
         if (target != null)
         {
             lastKnownPosition = target.transform.position;
-            lookAtRotation = Quaternion.LookRotation(lastKnownPosition - transform.position, Vector3.up);
-            
-            if (transform.rotation != lookAtRotation)
-            {
-                transform.rotation = Quaternion.RotateTowards(transform.rotation, lookAtRotation, speed * Time.deltaTime);
 
-                // Y軸のみ回転
-                transform.localEulerAngles = new Vector3(0, transform.localEulerAngles.y, 0);
+            // ワールド座標でターゲットへの方向を計算
+            Vector3 worldDirection = (lastKnownPosition - transform.position).normalized;
+
+            // 親オブジェクト（車体）のローカル空間に変換
+            Vector3 localDirection = transform.parent.InverseTransformDirection(worldDirection);
+
+            // Y軸の角度のみ使用（左右角度）
+            float targetAngle = Mathf.Atan2(localDirection.x, localDirection.z) * Mathf.Rad2Deg;
+
+            float currentY = transform.localEulerAngles.y;
+            if (currentY > 180f)
+            {
+                currentY -= 360f;
             }
+
+            float newY = Mathf.MoveTowards(currentY, targetAngle, speed * Time.deltaTime);
+            transform.localEulerAngles = new Vector3(0f, newY, 0f);
         }
     }
 

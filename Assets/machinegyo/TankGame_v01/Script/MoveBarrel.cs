@@ -56,7 +56,10 @@ public class MoveBarrel : MonoBehaviour
             float targetAngle = Mathf.Atan2(-localDirection.y, localDirection.z) * Mathf.Rad2Deg;
 
             float currentX = transform.localEulerAngles.x;
-            if (currentX > 180f) currentX -= 360f;
+            if (currentX > 180f)
+            {
+                currentX -= 360f;
+            }
 
             float newX = Mathf.MoveTowards(currentX, targetAngle, speed * Time.deltaTime);
             transform.localEulerAngles = new Vector3(newX, 0f, 0f);
@@ -69,16 +72,26 @@ public class MoveBarrel : MonoBehaviour
         if (targetPosition != null)
         {
             lastKnownPosition = targetPosition;
-            lookAtRotation = Quaternion.LookRotation(lastKnownPosition - transform.position, Vector3.up);
-            
-            if (transform.rotation != lookAtRotation)
-            {
-                transform.rotation = Quaternion.RotateTowards(transform.rotation, lookAtRotation, speed * Time.deltaTime);
 
-                // X軸のみ回転
-                transform.localEulerAngles = new Vector3(transform.localEulerAngles.x, 0, 0);
+            // ワールド座標でターゲットへの方向を計算
+            Vector3 worldDirection = (lastKnownPosition - transform.position).normalized;
+
+            // 親オブジェクト（砲塔）のローカル空間に変換
+            Vector3 localDirection = transform.parent.InverseTransformDirection(worldDirection);
+
+            // X軸の角度のみ使用（上下角度）
+            float targetAngle = Mathf.Atan2(-localDirection.y, localDirection.z) * Mathf.Rad2Deg;
+
+            float currentX = transform.localEulerAngles.x;
+            if (currentX > 180f)
+            {
+                currentX -= 360f;
             }
+
+            float newX = Mathf.MoveTowards(currentX, targetAngle, speed * Time.deltaTime);
+            transform.localEulerAngles = new Vector3(newX, 0f, 0f);
         }
+        ClampBarrelAngle();
     }
 
     // 移動目標を座標で設定
