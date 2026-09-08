@@ -74,7 +74,7 @@ public class Shooter
         return 0.0f; // もしくはデフォルトの速度を返す
     }
 
-    public void Fire()
+    public bool Fire()
     {
         if (!isReloading)
         {
@@ -90,12 +90,22 @@ public class Shooter
 
                 // 装填時間リセット
                 StartReload(currentBulletParameters.reloadTime);
+
+                BulletController bc = bullet.GetComponent<BulletController>();
+                if (bc != null)
+                {
+                    bc.shooterTag = firePoint.transform.root.tag;
+                }
+
+                return true;
             }
             else
             {
                 Debug.LogWarning("No BulletType type set.");
+                return false;
             }
         }
+        return false;
     }
 
     // 装填時間カウント

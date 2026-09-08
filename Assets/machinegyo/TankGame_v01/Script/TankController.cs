@@ -37,7 +37,7 @@ public class TankController : MonoBehaviour
     private float separationDistanceThreshold = 30.0f; // 分離を始める距離の閾値
 
     // プレイヤー用
-    private bool isFiringButton = false;  // フラグ
+    private bool isFiringButton = false;  // Input用フラグ
 
     // Input System用
     private Vector2 moveInput = Vector2.zero;
@@ -123,7 +123,10 @@ public class TankController : MonoBehaviour
 
         if (isFiringButton)
         {
-            shooter.Fire();
+            if (shooter.Fire())    // 発射
+            {
+                GameManager.instance.shotCount++;   // 発射数カウント
+            }
         }
         shooter.Update();
         
@@ -429,8 +432,15 @@ public class TankController : MonoBehaviour
             {
                 GameManager.instance.Defeat();
             }
-            else    // プレイヤーではなかったらスポーンマネージャーに敵の破壊を通知する
+            else    
             {
+                // 敵の撃破数を記録
+                if (GameManager.instance != null)
+                {
+                    GameManager.instance.killCount++;
+                }
+
+                // プレイヤーではなかったらスポーンマネージャーに敵の破壊を通知する
                 if (spawnManager != null)
                 {
                     spawnManager.EnemyDestroyed();

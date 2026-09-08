@@ -8,6 +8,8 @@ public class BulletController : MonoBehaviour
     public float lifeTime = 3.0f;
     public float damage = 40.0f;
 
+    public string shooterTag;    // 誰が撃ったかを判定するタグ
+
     public GameObject particleObject;
 
     // Start is called before the first frame update
@@ -40,6 +42,15 @@ public class BulletController : MonoBehaviour
 
         if (tank != null)
         {
+            // プレイヤーの弾が敵に当たった場合のみカウント
+            if (shooterTag == "Player" && collision.gameObject.CompareTag("Enemy"))
+            {
+                if (GameManager.instance != null)
+                {
+                    GameManager.instance.hitCount++;
+                }
+            }
+
             // オブジェクトに弾が当たったことを通知
             tank.OnBulletHit(damage);
 

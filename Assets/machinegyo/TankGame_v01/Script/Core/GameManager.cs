@@ -6,6 +6,18 @@ public class GameManager : MonoBehaviour
 {
     public static GameManager instance;
 
+    bool isInGame = false;
+
+    // リザルトデータ
+    public bool isVictory;
+    public float clearTime;
+    public int shotCount;
+    public int hitCount;
+    public int killCount;
+    public float HitRate => shotCount > 0 ? (float)hitCount / shotCount * 100f : 0f;
+
+
+
     void Awake()
     {
         if (instance != null)
@@ -15,6 +27,13 @@ public class GameManager : MonoBehaviour
         }
         instance = this;
         DontDestroyOnLoad(gameObject);
+    }
+    void Update()
+    {
+        if (isInGame)
+        {
+            clearTime += Time.deltaTime;
+        }
     }
 
     public void LoadTitle()
@@ -37,6 +56,8 @@ public class GameManager : MonoBehaviour
     public void LoadGame()
     {
         SceneManager.LoadScene("Game", LoadSceneMode.Single);
+
+        isInGame = true;
     }
 
     public void LoadResult()
@@ -57,11 +78,17 @@ public class GameManager : MonoBehaviour
     {
         Debug.Log("勝利");
         LoadResult();
+
+        isInGame = false;
+        isVictory = true;
     }
 
     public void Defeat()
     {
         Debug.Log("敗北");
         LoadResult();
+
+        isInGame = false;
+        isVictory = false;
     }
 }
