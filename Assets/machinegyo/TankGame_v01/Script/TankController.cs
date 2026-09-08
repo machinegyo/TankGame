@@ -16,7 +16,13 @@ public class TankController : MonoBehaviour
     
     private Rigidbody rb;
     private bool isPlayer; // プレイヤーオブジェクトかどうかのフラグ
-    public float tankSpeed = 15.0f;
+    public float tankSpeed = 15.0f;         // 最高速度
+    private Vector3 lastHitNormal = Vector3.up;  // 前回の地形法線（初期値は水平）
+    private float currentSpeed = 0f;        // 現在の速度
+    public float acceleration = 5.0f;       // 加速度
+    public float deceleration = 8.0f;       // 減速度
+    public float maxClimbAngle = 35.0f;     // 登坂限界角度
+    public float slopeSpeedBoost = 0.5f;    // 下り加速の強さ
     public float tankRotateSpeed = 80.0f;
     public float hitPoint = 100.0f;
 
@@ -129,22 +135,18 @@ public class TankController : MonoBehaviour
             }
         }
         shooter.Update();
-        
-        // 前後移動
-        Vector3 wantedPosition = transform.position + (transform.forward * z * tankSpeed * Time.deltaTime);
 
-        // 地形の高さに合わせる
-        wantedPosition.y = Terrain.activeTerrain.SampleHeight(transform.position) + hoverHeight;    // 地形から一定の高さを確保
-        transform.position = wantedPosition;
-
-        // 旋回
-        Quaternion TurnedRotation = transform.rotation * Quaternion.Euler(Vector3.up * x * tankRotateSpeed * Time.deltaTime);
+        // 旋回（速度が出ているときの旋回はゆっくり）
+        float speedRatio = Mathf.Abs(currentSpeed) / tankSpeed;
+        float currentRotateSpeed = tankRotateSpeed * (1f - speedRatio * 0.5f);
+        Quaternion TurnedRotation = transform.rotation * Quaternion.Euler(Vector3.up * x * currentRotateSpeed * Time.deltaTime);
 
         // 地形の法線に合わせる
         int layerMask = ~LayerMask.GetMask("Vehicle");
         RaycastHit hitvalue;
         if (Physics.SphereCast(transform.position + Vector3.up * 2f, sphearCastRadius, Vector3.down, out hitvalue, 10f, layerMask))
         {
+            lastHitNormal = hitvalue.normal;    // 法線を保存
             Debug.DrawRay(hitvalue.point, hitvalue.normal * 3f, Color.red);
 
             Vector3 newForward = Vector3.ProjectOnPlane(TurnedRotation * Vector3.forward, hitvalue.normal).normalized;
@@ -156,6 +158,44 @@ public class TankController : MonoBehaviour
         {
             transform.rotation = TurnedRotation;
         }
+
+        // 斜度から最高速度を計算
+        float slope = Vector3.Angle(lastHitNormal, Vector3.up);
+
+        // 前進方向が下り坂かどうか判定（前進・後退を考慮）
+        //Vector3 moveDirection = z >= 0f ? transform.forward : -transform.forward;
+        Vector3 moveDirection = currentSpeed >= 0f ? transform.forward : -transform.forward;
+        float downhillFactor = Vector3.Dot(moveDirection, Vector3.down);
+        float slopeMultiplier;
+        // 下りならdownhillFactorがプラス、上りならマイナス
+        if (downhillFactor > 0f)
+        {
+            // 下り：速度が増す
+            slopeMultiplier = 1f + downhillFactor * slopeSpeedBoost;
+        }
+        else
+        {
+            // 上り：速度が落ちる
+            slopeMultiplier = 1f - Mathf.Clamp01(slope / maxClimbAngle);
+        }
+        float targetSpeed = tankSpeed * slopeMultiplier * z;
+        Debug.Log("targetSpeed: " + targetSpeed);
+        // 加速・減速
+        if (z != 0f)
+        {
+            currentSpeed = Mathf.MoveTowards(currentSpeed, targetSpeed, acceleration * Time.deltaTime);
+        }
+        else
+        {
+            currentSpeed = Mathf.MoveTowards(currentSpeed, targetSpeed, deceleration * Time.deltaTime);
+        }
+
+        // 前後移動
+        Vector3 wantedPosition = transform.position + (transform.forward * currentSpeed * Time.deltaTime);
+
+        // 地形の高さに合わせる
+        wantedPosition.y = Terrain.activeTerrain.SampleHeight(transform.position) + hoverHeight;    // 地形から一定の高さを確保
+        transform.position = wantedPosition;
 
         // レティクルの先の座標を取得
         Vector3 lookAtPos = TpsCamera.tpsCamera.GetLookAtPos(sphearCastRadius, 3000.0f);
