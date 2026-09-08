@@ -194,7 +194,7 @@ public class TankController : MonoBehaviour
         Vector3 wantedPosition = transform.position + (transform.forward * currentSpeed * Time.deltaTime);
 
         // 地形の高さに合わせる
-        wantedPosition.y = Terrain.activeTerrain.SampleHeight(transform.position) + hoverHeight;    // 地形から一定の高さを確保
+        wantedPosition.y = Terrain.activeTerrain.SampleHeight(wantedPosition) + hoverHeight;    // 移動先の座標を利用して地形から一定の高さを確保
         transform.position = wantedPosition;
 
         // レティクルの先の座標を取得

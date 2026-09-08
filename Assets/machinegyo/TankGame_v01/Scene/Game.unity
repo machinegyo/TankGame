@@ -1002,7 +1002,6 @@ MonoBehaviour:
   normalFov: 60
   scopeFov: 24
   crosshair: {fileID: 643571120}
-  isScoping: 0
   normalCameraParent: {fileID: 403540512}
   scopeCameraPos: {fileID: 1888937351}
 --- !u!4 &1810197512
