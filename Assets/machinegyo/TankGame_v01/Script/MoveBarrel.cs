@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 public class MoveBarrel : MonoBehaviour
 {
@@ -42,6 +43,17 @@ public class MoveBarrel : MonoBehaviour
 
     protected virtual void HandlePlayerBarrelMovement()
     {
+        // スコープ時はマウスで直接回転
+        if (TpsCamera.tpsCamera != null && TpsCamera.tpsCamera.isScoping)
+        {
+            float mouseY = Mouse.current.delta.y.ReadValue() * Time.deltaTime * speed * 0.01f;
+            float scopeX = transform.localEulerAngles.x;
+            if (scopeX > 180f) scopeX -= 360f;
+            transform.localEulerAngles = new Vector3(scopeX - mouseY, 0f, 0f);
+            ClampBarrelAngle();
+            return;
+        }
+
         if (targetPosition != null)
         {
             lastKnownPosition = targetPosition;

@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 public class MoveTurret : MonoBehaviour
 {
@@ -42,6 +43,16 @@ public class MoveTurret : MonoBehaviour
 
     protected virtual void HandlePlayerTurretMovement()
     {
+        // スコープ時はマウスで直接回転
+        if (TpsCamera.tpsCamera != null && TpsCamera.tpsCamera.isScoping)
+        {
+            float mouseX = Mouse.current.delta.x.ReadValue() * Time.deltaTime * speed * 0.01f;
+            float scopeY = transform.localEulerAngles.y;
+            if (scopeY > 180f) scopeY -= 360f;
+            transform.localEulerAngles = new Vector3(0f, scopeY + mouseX, 0f);
+            return;
+        }
+
         Vector3 lookAtPos = TpsCamera.tpsCamera.GetLookAtPos(sphereCastRadius, maxDistance);
 
         // ワールド座標でターゲットへの方向を計算
@@ -52,6 +63,7 @@ public class MoveTurret : MonoBehaviour
 
         // Y軸の角度のみ使用（左右角度）
         float targetAngle = Mathf.Atan2(localDirection.x, localDirection.z) * Mathf.Rad2Deg;
+
 
         float currentY = transform.localEulerAngles.y;
         if (currentY > 180f)

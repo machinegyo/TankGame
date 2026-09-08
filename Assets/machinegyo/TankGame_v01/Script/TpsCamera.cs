@@ -8,7 +8,7 @@ public class TpsCamera : MonoBehaviour
 {
     public static TpsCamera tpsCamera;
     public Transform target;    // 基準となるオブジェクト
-    public Vector3 centerPosOffset = new Vector3(0.0f, 10.0f, 0.0f); // 基準となるオブジェクトから回転中心までのオフセット
+    public Vector3 centerPosOffset = new Vector3(0.0f, 5.0f, 0.0f); // 基準となるオブジェクトから回転中心までのオフセット
     public float distance = 1.0f;  // 中心からの距離
     public float spinSpeed = 10.0f;  // 回転速度
 
@@ -16,6 +16,10 @@ public class TpsCamera : MonoBehaviour
     Vector3 pos = Vector3.zero;
     public Vector2 mouse = Vector2.zero;
     Vector3 lastPos;
+
+    public bool isScoping = false;
+    private Transform normalTarget;    // スコープへの切り替え用
+    public Transform scopeTarget;    // スコープ時のtarget
 
     private void Awake()
     {
@@ -41,6 +45,10 @@ public class TpsCamera : MonoBehaviour
             Cursor.lockState = CursorLockMode.None;
             return;
         }
+
+        // スコープへの切り替え用
+        nowPos = transform.position;
+        normalTarget = target;
     }
 
     // Update is called once per frame
@@ -51,8 +59,15 @@ public class TpsCamera : MonoBehaviour
             return;
         }
 
+        if (isScoping && scopeTarget != null)
+        {
+            // 砲身の付け根に固定して砲身の向きに追従
+            transform.position = scopeTarget.position;
+            transform.rotation = scopeTarget.rotation;
+            return;
+        }
+
         // マウスの移動の取得
-        //mouse += new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y")) * Time.deltaTime * spinSpeed;
         mouse += new Vector2(Mouse.current.delta.x.ReadValue(), Mouse.current.delta.y.ReadValue()) * Time.deltaTime * spinSpeed;
 
         mouse.y = Mathf.Clamp(mouse.y, -0.3f + 0.5f, 0.3f + 0.5f);
@@ -101,4 +116,21 @@ public class TpsCamera : MonoBehaviour
 
         return collisionPoint;
     }
+
+
+    // スコープの注視点を切り替える
+    public void SetScopeMode(bool active)
+    {
+        isScoping = active;
+        if (active && scopeTarget != null)
+        {
+            transform.position = scopeTarget.position;
+            transform.rotation = scopeTarget.rotation;
+        }
+        else
+        {
+            target = normalTarget;
+        }
+    }
+
 }
