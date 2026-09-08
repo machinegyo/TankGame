@@ -9,7 +9,7 @@ public class ScopeUI : MonoBehaviour
     public float scopeFov = 24f;        // スコープFOV（60÷2.5）
     public GameObject crosshair;        // 通常のレティクル
 
-    public bool isScoping = false;
+    private bool isScoping = false;
 
     public Transform normalCameraParent;   // 通常時のカメラ位置（今のtarget）
     public Transform scopeCameraPos;       // スコープ時のカメラ位置
