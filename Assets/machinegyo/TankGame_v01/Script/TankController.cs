@@ -22,6 +22,7 @@ public class TankController : MonoBehaviour
     public float acceleration = 5.0f;       // 加速度
     public float deceleration = 8.0f;       // 減速度
     public float maxClimbAngle = 35.0f;     // 登坂限界角度
+    public float minSpeedMultiplier = 0.05f; // 登坂限界時でも出せる速度（0.05fで5%）
     public float slopeSpeedBoost = 0.5f;    // 下り加速の強さ
     public float tankRotateSpeed = 80.0f;
     public float hitPoint = 100.0f;
@@ -176,7 +177,7 @@ public class TankController : MonoBehaviour
         else
         {
             // 上り：速度が落ちる
-            slopeMultiplier = 1f - Mathf.Clamp01(slope / maxClimbAngle);
+            slopeMultiplier = Mathf.Max(minSpeedMultiplier, 1f - Mathf.Clamp01(slope / maxClimbAngle));
         }
         float targetSpeed = tankSpeed * slopeMultiplier * z;
         Debug.Log("targetSpeed: " + targetSpeed);
