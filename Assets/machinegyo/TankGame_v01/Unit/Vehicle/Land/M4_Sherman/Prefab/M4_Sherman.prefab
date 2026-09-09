@@ -434,6 +434,7 @@ GameObject:
   - component: {fileID: 4563733417229191205}
   - component: {fileID: 5300877964113715121}
   - component: {fileID: 1332047660962443182}
+  - component: {fileID: 4601592079037477404}
   m_Layer: 6
   m_Name: M4_Sherman
   m_TagString: Enemy
@@ -500,6 +501,11 @@ MonoBehaviour:
   firePoint: {fileID: 2620026648530056216}
   particleObject: {fileID: 3558900739651054054, guid: a4bd60bd62bab8341a60828cd38e8de9, type: 3}
   tankSpeed: 15
+  acceleration: 5
+  deceleration: 8
+  maxClimbAngle: 35
+  minSpeedMultiplier: 0.2
+  slopeSpeedBoost: 0.5
   tankRotateSpeed: 80
   hitPoint: 100
   sphearCastRadius: 0.2
@@ -524,6 +530,28 @@ MonoBehaviour:
   castMaxDist: 8
   castRadius: 0.2
   alignSpeed: 5
+--- !u!195 &4601592079037477404
+NavMeshAgent:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6270032785049276220}
+  m_Enabled: 1
+  m_AgentTypeID: 0
+  m_Radius: 0.5
+  m_Speed: 3.5
+  m_Acceleration: 8
+  avoidancePriority: 50
+  m_AngularSpeed: 120
+  m_StoppingDistance: 0
+  m_AutoTraverseOffMeshLink: 1
+  m_AutoBraking: 1
+  m_AutoRepath: 1
+  m_Height: 2
+  m_BaseOffset: 0
+  m_WalkableMask: 4294967295
+  m_ObstacleAvoidanceType: 4
 --- !u!1 &6446011538507020128
 GameObject:
   m_ObjectHideFlags: 0

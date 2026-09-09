@@ -5,6 +5,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using static UnityEditor.PlayerSettings;
 using UnityEngine.UIElements;
+using UnityEngine.AI;
 
 public class TankController : MonoBehaviour
 {
@@ -42,6 +43,8 @@ public class TankController : MonoBehaviour
 
     private float separationRadius = 120.0f;            // 近隣エージェントを検出する範囲
     private float separationDistanceThreshold = 30.0f; // 分離を始める距離の閾値
+
+    private NavMeshAgent navAgent;
 
     // プレイヤー用
     private bool isFiringButton = false;  // Input用フラグ
@@ -83,6 +86,23 @@ public class TankController : MonoBehaviour
         // NPCのターゲットとなるオブジェクトを取得し設定
         GameObject playerObject = GameObject.FindGameObjectWithTag("Player");
         SetTarget(playerObject);
+
+        if (!isPlayer)
+        {
+            navAgent = GetComponent<NavMeshAgent>();
+            // NavMeshAgentから進行方向だけ取得
+            navAgent.updatePosition = false;  // エージェントが位置を更新しないようにする
+            navAgent.updateRotation = false;  // エージェントが回転を更新しないようにする
+            //if (navAgent != null)
+            //{
+            //    navAgent.speed = tankSpeed;
+            //    navAgent.angularSpeed = tankRotateSpeed;
+            //    navAgent.acceleration = acceleration;
+            //    navAgent.autoBraking = true;
+            //    navAgent.stoppingDistance = stopDistance;
+            //}
+
+        }
     }
 
     private void OnFirePerformed(InputAction.CallbackContext context)
@@ -228,106 +248,127 @@ public class TankController : MonoBehaviour
 
     protected virtual void HandleEnemyMovement()
     {
-        if (target != null)
+        if (target == null)
         {
-            if (CanFireAtTarget(target))
-            {
-                // Debug.Log("射撃可能");
-                shooter.Fire();
-            }
-            shooter.Update();
-
-            Vector3 targetDirection = (target.position - transform.position).normalized;    // 自身から目標への方向ベクトル
-
-            // 目標との距離に応じて近づくか離れるかを決める
-            float distanceToTarget = Vector3.Distance(transform.position, target.position); // 目標までの距離を計算
-            if (distanceToTarget > stopDistance)
-            {
-                //targetDirection;
-            }
-            else if (safeDistance < stopDistance)
-            {
-                targetDirection = Vector3.zero;
-            }
-            if (distanceToTarget < safeDistance)
-            {
-                targetDirection = -(targetDirection);
-            }
-            
-            // 目標が左右どちらにあるか判断
-            Vector3 separationDirection = CalculateSeparationDirection();                   // 分離ベクトル
-            Vector3 finalDirection =  targetDirection + separationDirection;                
-            finalDirection.Normalize();
-            float crossProductLR = Vector3.Cross(transform.forward, finalDirection).y;        // 自身の前方ベクトルと移動方向の外積で左右判断
-            // if (crossProductLR > 0.0f)
-            // {
-            //     // 目標は右側にある
-            //     Debug.Log("Target is on the right side.");
-            // }
-            // else if (crossProductLR < 0.0f)
-            // {
-            //     // 目標は左側にある
-            //     Debug.Log("Target is on the left side.");
-            // }
-            // else
-            // {
-            //     // 目標は前後にある
-            //     Debug.Log("Target is in front or back.");
-            // }
-
-            // 目標が前後どちらにあるか判断
-            float crossProductFB = Vector3.Cross(-(transform.right), finalDirection).y;  // 自身の横方向ベクトルと移動方向の外積で前後判断
-            crossProductFB = Mathf.Clamp(crossProductFB, 1.0f, -1.0f);  // 正規化することで振動防止
-            // if (crossProductFB > 0.0f)
-            // {
-            //     // 目標は後ろ側にある
-            //     Debug.Log("Target is in back." + crossProductFB);
-            // }
-            // else if (crossProductFB < 0.0f)
-            // {
-            //     // 目標は前側にある
-            //     Debug.Log("Target is in front." + crossProductFB);
-            // }
-            // else
-            // {
-            //     // 目標は真横にある
-            //     Debug.Log("Target is on the side." + crossProductFB);
-            // }
-
-            // 前後移動
-            Vector3 wantedPosition = transform.position;
-            wantedPosition = transform.position + (transform.forward * crossProductFB * tankSpeed * Time.deltaTime);
-
-            // 地形の高さに合わせる
-            wantedPosition.y = Terrain.activeTerrain.SampleHeight(transform.position) + hoverHeight;    // 地形から一定の高さを確保
-            transform.position = wantedPosition;
-
-            // 旋回
-            Quaternion TurnedRotation = transform.rotation * Quaternion.Euler(Vector3.up * crossProductLR * tankRotateSpeed * Time.deltaTime);
-
-            // 地形の法線に合わせる
-            int layerMask = ~LayerMask.GetMask("Vehicle");
-            RaycastHit hitvalue;
-            if (Physics.SphereCast(transform.position + Vector3.up * 2f, sphearCastRadius, Vector3.down, out hitvalue, 10f, layerMask))
-            {
-                Debug.DrawRay(hitvalue.point, hitvalue.normal * 3f, Color.red);
-
-                Vector3 newForward = Vector3.ProjectOnPlane(TurnedRotation * Vector3.forward, hitvalue.normal).normalized;
-                Quaternion huggedRotation = Quaternion.LookRotation(newForward, hitvalue.normal);
-                Quaternion finalRotation = Quaternion.Slerp(TurnedRotation, huggedRotation, huggingRotateSpeed);
-                transform.rotation = finalRotation;
-            }
-            else
-            {
-                transform.rotation = TurnedRotation;
-            }
-
-            // 移動目標の位置が変わったら新しい位置を保存
-            if (target.position != lastTargetPosition)
-            {
-                lastTargetPosition = target.position;
-            }
+            return;
         }
+        
+        if (CanFireAtTarget(target))
+        {
+            // Debug.Log("射撃可能");
+            shooter.Fire();
+        }
+        shooter.Update();
+
+        //Vector3 targetDirection = (target.position - transform.position).normalized;    // 自身から目標への方向ベクトル
+
+        // NavMeshAgentから進行方向を取得
+        Vector3 navDirection = navAgent.desiredVelocity.normalized;
+
+        //// 目標との距離に応じて近づくか離れるかを決める
+        //float distanceToTarget = Vector3.Distance(transform.position, target.position); // 目標までの距離を計算
+        //if (distanceToTarget > stopDistance)
+        //{
+        //    //targetDirection;
+        //}
+        //else if (safeDistance < stopDistance)
+        //{
+        //    targetDirection = Vector3.zero;
+        //}
+        //if (distanceToTarget < safeDistance)
+        //{
+        //    targetDirection = -(targetDirection);
+        //}
+
+        // 目標が左右どちらにあるか判断
+        Vector3 separationDirection = CalculateSeparationDirection();                   // 分離ベクトル
+        //Vector3 finalDirection =  targetDirection + separationDirection;
+        Vector3 finalDirection = (navDirection + separationDirection).normalized;
+        //finalDirection.Normalize();
+        float crossProductLR = Vector3.Cross(transform.forward, finalDirection).y;        // 自身の前方ベクトルと移動方向の外積で左右判断
+        // if (crossProductLR > 0.0f)
+        // {
+        //     // 目標は右側にある
+        //     Debug.Log("Target is on the right side.");
+        // }
+        // else if (crossProductLR < 0.0f)
+        // {
+        //     // 目標は左側にある
+        //     Debug.Log("Target is on the left side.");
+        // }
+        // else
+        // {
+        //     // 目標は前後にある
+        //     Debug.Log("Target is in front or back.");
+        // }
+
+        // 目標が前後どちらにあるか判断
+        float crossProductFB = Vector3.Cross(-(transform.right), finalDirection).y;  // 自身の横方向ベクトルと移動方向の外積で前後判断
+        crossProductFB = Mathf.Clamp(crossProductFB, -1.0f, 1.0f);  // 正規化することで振動防止
+        if (Mathf.Abs(crossProductFB) < 0.8f)
+        {
+            crossProductFB = 0f;
+        }
+
+        // if (crossProductFB > 0.0f)
+        // {
+        //     // 目標は後ろ側にある
+        //     Debug.Log("Target is in back." + crossProductFB);
+        // }
+        // else if (crossProductFB < 0.0f)
+        // {
+        //     // 目標は前側にある
+        //     Debug.Log("Target is in front." + crossProductFB);
+        // }
+        // else
+        // {
+        //     // 目標は真横にある
+        //     Debug.Log("Target is on the side." + crossProductFB);
+        // }
+
+
+        // 斜度に応じた速度調整
+        float slope = Vector3.Angle(lastHitNormal, Vector3.up);
+        float slopeMultiplier = Mathf.Max(minSpeedMultiplier, 1f - Mathf.Clamp01(slope / maxClimbAngle));
+        float currentEnemySpeed = tankSpeed * slopeMultiplier;
+
+        // 前後移動
+        //Vector3 wantedPosition = transform.position;
+        //wantedPosition = transform.position + (transform.forward * crossProductFB * tankSpeed * Time.deltaTime);
+        Vector3 wantedPosition = transform.position + transform.forward * crossProductFB * currentEnemySpeed * Time.deltaTime;
+
+        // 地形の高さに合わせる
+        wantedPosition.y = Terrain.activeTerrain.SampleHeight(wantedPosition) + hoverHeight;    // 地形から一定の高さを確保
+        transform.position = wantedPosition;
+
+        // 旋回
+        Quaternion TurnedRotation = transform.rotation * Quaternion.Euler(Vector3.up * crossProductLR * tankRotateSpeed * Time.deltaTime);
+
+        // 地形の法線に合わせ起伏追従
+
+        int layerMask = ~LayerMask.GetMask("Vehicle");
+        RaycastHit hitvalue;
+        if (Physics.SphereCast(transform.position + Vector3.up * 2f, sphearCastRadius, Vector3.down, out hitvalue, 10f, layerMask))
+        {
+            Debug.DrawRay(hitvalue.point, hitvalue.normal * 3f, Color.red);
+
+            Vector3 newForward = Vector3.ProjectOnPlane(TurnedRotation * Vector3.forward, hitvalue.normal).normalized;
+            Quaternion huggedRotation = Quaternion.LookRotation(newForward, hitvalue.normal);
+            Quaternion finalRotation = Quaternion.Slerp(TurnedRotation, huggedRotation, huggingRotateSpeed);
+            transform.rotation = finalRotation;
+        }
+        else
+        {
+            transform.rotation = TurnedRotation;
+        }
+
+        // 移動目標の位置が変わったら新しい位置を保存
+        if (target.position != lastTargetPosition)
+        {
+            lastTargetPosition = target.position;
+        }
+
+        navAgent.nextPosition = transform.position;
     }
 
     private bool CanFireAtTarget(Transform target)
