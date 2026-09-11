@@ -11,14 +11,14 @@ public class DebugEventSystem : MonoBehaviour
 
         //void Start()
         //{
-        //    // ResultƒV[ƒ“‚É“ü‚Á‚½uŠÔA‹­§“I‚ÉƒƒbƒN‚ğ‰ğœ‚µ‚Ä•\¦‚·‚é
+        //    // Resultã‚·ãƒ¼ãƒ³ã«å…¥ã£ãŸç¬é–“ã€å¼·åˆ¶çš„ã«ãƒ­ãƒƒã‚¯ã‚’è§£é™¤ã—ã¦è¡¨ç¤ºã™ã‚‹
         //    Unlock();
         //}
 
         //void Update()
         //{
-        //    // 1ƒtƒŒ[ƒ€’x‚ê‚Äã‘‚«‚µ‚Ä‚­‚éc“}‘Îô‚Æ‚µ‚ÄA
-        //    // ƒJ[ƒ\ƒ‹‚ªƒƒbƒN‚³‚ê‚Ä‚¢‚éA‚Ü‚½‚Í”ñ•\¦‚È‚ç‹­§“I‚É‰ğœ‚µ‘±‚¯‚é
+        //    // 1ãƒ•ãƒ¬ãƒ¼ãƒ é…ã‚Œã¦ä¸Šæ›¸ãã—ã¦ãã‚‹æ®‹å…šå¯¾ç­–ã¨ã—ã¦ã€
+        //    // ã‚«ãƒ¼ã‚½ãƒ«ãŒãƒ­ãƒƒã‚¯ã•ã‚Œã¦ã„ã‚‹ã€ã¾ãŸã¯éè¡¨ç¤ºãªã‚‰å¼·åˆ¶çš„ã«è§£é™¤ã—ç¶šã‘ã‚‹
         //    if (Cursor.lockState != CursorLockMode.None || !Cursor.visible)
         //    {
         //        Unlock();
@@ -30,7 +30,7 @@ public class DebugEventSystem : MonoBehaviour
         //    Cursor.lockState = CursorLockMode.None;
         //    Cursor.visible = true;
 
-        //    // ƒGƒfƒBƒ^‚ÌƒtƒH[ƒJƒX‚ğ‹­§“I‚ÉƒŠƒZƒbƒg‚·‚éUnity‚Ì— ‹Z
+        //    // ã‚¨ãƒ‡ã‚£ã‚¿ã®ãƒ•ã‚©ãƒ¼ã‚«ã‚¹ã‚’å¼·åˆ¶çš„ã«ãƒªã‚»ãƒƒãƒˆã™ã‚‹Unityã®è£æŠ€
         //    if (EventSystem.current != null)
         //    {
         //        EventSystem.current.SetSelectedGameObject(null);
