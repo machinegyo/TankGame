@@ -16,34 +16,40 @@ public class TankController : MonoBehaviour
     public GameObject particleObject;
     
     private Rigidbody rb;
-    private bool isPlayer; // プレイヤーオブジェクトかどうかのフラグ
-    public float tankSpeed = 15.0f;         // 最高速度
-    private Vector3 lastHitNormal = Vector3.up;  // 前回の地形法線（初期値は水平）
-    private float currentSpeed = 0f;        // 現在の速度
-    public float acceleration = 5.0f;       // 加速度
-    public float deceleration = 8.0f;       // 減速度
-    public float maxClimbAngle = 35.0f;     // 登坂限界角度
-    public float minSpeedMultiplier = 0.05f; // 登坂限界時でも出せる速度（0.05fで5%）
-    public float slopeSpeedBoost = 0.5f;    // 下り加速の強さ
-    public float tankRotateSpeed = 80.0f;
-    public float hitPoint = 100.0f;
-
-    public float sphearCastRadius = 0.2f;       // 地形の法線取得時に使用（Sphearにしたのは細かい凹凸でスムーズになりそう？）
-    public float huggingRotateSpeed = 0.1f;     // 地形追従時の回転速度
-    public float hoverHeight = 0.1f;
-
-    // NPC用
     private MoveBarrel barrel;
     public SpawnManager spawnManager;       // スポーンマネージャーに敵の破壊を教えるため
+    private bool isPlayer; // プレイヤーオブジェクトかどうかのフラグ
+    private Vector3 lastHitNormal = Vector3.up;  // 前回の地形法線（初期値は水平）
+
+    // 車両の性能
+    public float tankSpeed = 15.0f;         　// 最高速度
+    private float currentSpeed = 0f;        　// 現在の速度
+    public float acceleration = 5.0f;       　// 加速度
+    public float deceleration = 8.0f;       　// 減速度
+    public float maxClimbAngle = 35.0f;     　// 登坂限界角度
+    public float minSpeedMultiplier = 0.05f;　// 登坂限界時でも出せる速度（0.05fで5%）
+    public float slopeSpeedBoost = 0.5f;    　// 下り加速の強さ
+    public float tankRotateSpeed = 80.0f;　　 // 最高旋回速度
+    public float speedTurndecelerationRate = 0.5f; // 前進速度が出ているときの旋回減速比率
+    public float hitPoint = 100.0f;
+
+    public float sphearCastRadius = 0.2f;       // 地形の法線取得時に使用（Sphearにしたのは細かい凹凸でもスムーズになりそう）
+    public float huggingRotateSpeed = 0.1f;     // 地形追従時の回転速度
+    public float hoverHeight = 0.1f;            // 地形から浮く距離
+    public float groundCheckOffset = 2.0f;      // 地形判定用レイの上方向へのオフセット
+    public float groundCheckDistance = 10.0f;   // 地形判定用レイの下方向へのレイの長さ
+
+    // NPCの挙動パラメーター
     private Transform target = null;        // 移動目標となるオブジェクト
     private Vector3 lastTargetPosition;     // 振動防止のため最後のオブジェクト位置を保存
-    private float stopDistance = 20.0f;    // ターゲットの追尾を停止する距離
-    private float safeDistance = 5.0f;     // ターゲットが近すぎたら距離を置く距離
-    float maxFireDistance = 20.0f;         // 射撃可能距離
+    private float stopDistance = 20.0f;     // ターゲットの追尾を停止する距離
+    private float safeDistance = 5.0f;      // ターゲットが近すぎたら距離を置く距離
+    private float maxFireDistance = 200.0f;  // 射撃可能距離
 
     private float separationRadius = 120.0f;            // 近隣エージェントを検出する範囲
     private float separationDistanceThreshold = 30.0f;  // 分離を始める距離の閾値
-    private float destinationUpdateThreshold = 0.5f;    // ターゲットが0.5m動いたら経路再計算
+    public float agentSpeed = 15.0f;                    // エージェントの移動速度
+    private float agentDistanceThreshold = 0.1f;        // エージェントを追尾し続ける距離
     private float maxAgentLeadDistance = 200.0f;        // エージェントがこれ以上離れたら呼び戻す距離
     private float agentAwayTimer = 0f;                  // エージェントが離れてからの時間をカウントするタイマー
     private float agentpullbackTime = 60.0f;            // エージェントがこれ以上離れたら呼び戻す時間
@@ -100,6 +106,7 @@ public class TankController : MonoBehaviour
                 navAgent.updatePosition = false;  // エージェントが位置を更新しないようにする
                 navAgent.updateRotation = false;  // エージェントが回転を更新しないようにする
                 navAgent.updateUpAxis = false;    // 起伏追従のため上方向の自動固定を解除する
+                navAgent.speed = agentSpeed;
             }
         }
     }
@@ -158,13 +165,13 @@ public class TankController : MonoBehaviour
 
         // 旋回（速度が出ているときの旋回はゆっくり）
         float speedRatio = Mathf.Abs(currentSpeed) / tankSpeed;
-        float currentRotateSpeed = tankRotateSpeed * (1f - speedRatio * 0.5f);
+        float currentRotateSpeed = tankRotateSpeed * (1f - speedRatio * speedTurndecelerationRate);
         Quaternion TurnedRotation = transform.rotation * Quaternion.Euler(Vector3.up * x * currentRotateSpeed * Time.deltaTime);
 
         // 地形の法線に合わせる
         int layerMask = ~LayerMask.GetMask("Vehicle");
         RaycastHit hitvalue;
-        if (Physics.SphereCast(transform.position + Vector3.up * 2f, sphearCastRadius, Vector3.down, out hitvalue, 10f, layerMask))
+        if (Physics.SphereCast(transform.position + Vector3.up * groundCheckOffset, sphearCastRadius, Vector3.down, out hitvalue, groundCheckDistance, layerMask))
         {
             lastHitNormal = hitvalue.normal;    // 法線を保存
             Debug.DrawRay(hitvalue.point, hitvalue.normal * 3f, Color.red);
@@ -267,12 +274,12 @@ public class TankController : MonoBehaviour
                 Vector3 agentPosHorizontal = new Vector3(navAgent.nextPosition.x, 0, navAgent.nextPosition.z);
                 Vector3 tankPosHorizontal = new Vector3(transform.position.x, 0, transform.position.z);
 
-                if (Vector3.Distance(agentPosHorizontal, tankPosHorizontal) > 0.1f)
+                if (Vector3.Distance(agentPosHorizontal, tankPosHorizontal) > agentDistanceThreshold)
                 {
                     targetDirection = (agentPosHorizontal - tankPosHorizontal).normalized;
                 }
             }
-            Debug.DrawRay(navAgent.nextPosition, Vector3.up * 2f, Color.yellow);
+            Debug.DrawRay(navAgent.nextPosition, Vector3.up * 4f, Color.yellow);
 
             // 目標が左右どちらにあるか判断
             Vector3 separationDirection = CalculateSeparationDirection();                   // 分離ベクトル
@@ -296,7 +303,7 @@ public class TankController : MonoBehaviour
 
             // 目標が前後どちらにあるか判断
             float crossProductFB = Vector3.Cross(-(transform.right), finalDirection).y;  // 自身の横方向ベクトルと移動方向の外積で前後判断
-            crossProductFB = Mathf.Clamp(crossProductFB, 1.0f, -1.0f);  // 正規化することで振動防止
+            crossProductFB = Mathf.Clamp(crossProductFB, -1.0f, 1.0f);  // 正規化
             //if (Mathf.Abs(crossProductFB) < 0.5f)
             //{
             //    crossProductFB = 0f;
@@ -320,13 +327,13 @@ public class TankController : MonoBehaviour
 
             // 旋回（速度が出ているときの旋回はゆっくり）
             float speedRatio = Mathf.Abs(currentSpeed) / tankSpeed;
-            float currentRotateSpeed = tankRotateSpeed * (1f - speedRatio * 0.5f);
+            float currentRotateSpeed = tankRotateSpeed * (1f - speedRatio * speedTurndecelerationRate);
             Quaternion TurnedRotation = transform.rotation * Quaternion.Euler(Vector3.up * crossProductLR * currentRotateSpeed * Time.deltaTime);
 
             // 地形の法線に合わせる
             int layerMask = ~LayerMask.GetMask("Vehicle");
             RaycastHit hitvalue;
-            if (Physics.SphereCast(transform.position + Vector3.up * 2f, sphearCastRadius, Vector3.down, out hitvalue, 10f, layerMask))
+            if (Physics.SphereCast(transform.position + Vector3.up * groundCheckOffset, sphearCastRadius, Vector3.down, out hitvalue, groundCheckDistance, layerMask))
             {
                 lastHitNormal = hitvalue.normal;    // 法線を保存
                 Debug.DrawRay(hitvalue.point, hitvalue.normal * 3f, Color.red);
@@ -345,7 +352,6 @@ public class TankController : MonoBehaviour
             float slope = Vector3.Angle(lastHitNormal, Vector3.up);
 
             // 前進方向が下り坂かどうか判定（前進・後退を考慮）
-            //Vector3 moveDirection = z >= 0f ? transform.forward : -transform.forward;
             Vector3 moveDirection = currentSpeed >= 0f ? transform.forward : -transform.forward;
             float downhillFactor = Vector3.Dot(moveDirection, Vector3.down);
             float slopeMultiplier;
@@ -363,10 +369,9 @@ public class TankController : MonoBehaviour
             float targetSpeed = tankSpeed * slopeMultiplier * crossProductFB;
 
             // 目標との距離に応じて近づくか離れるかを決める
-            //float distanceToTarget = Vector3.Distance(transform.position, target.position); // 目標までの距離を計算
             float distanceToTarget = Vector3.Distance(transform.position, navAgent.nextPosition); // 目標までの距離を計算
 
-            float z = 0f;    // プレイヤーのキー入力の代わり
+            float z;    // プレイヤーのキー入力の代わり
             if (distanceToTarget < safeDistance)
             {
                 // 近づきすぎたら離れる
@@ -460,8 +465,6 @@ public class TankController : MonoBehaviour
         barrel.SetTargetPosition(firePoint.transform.position + aimDirection * 1000f);    // firePointPos + aimDirection * 1000fをワールド座標としてSetTargetPositionに渡す
 
         // 3. 現在の砲身角度と比較して近似しているかを判定
-        Quaternion barrelRotation = barrel.GetBarrelRotation();    // moveBarrelの角度を取得
-        Vector3 barrelEulerAngles = barrelRotation.eulerAngles;    // Quaternionをベクトルに変換
         if (AreVectorsApproximatelyEqual(aimDirection, barrel.transform.forward) == false)
         {
             return false;

@@ -596,7 +596,7 @@ MonoBehaviour:
   spawnPoints:
   - {fileID: 1513984233}
   maxEnemies: 128
-  currentMaxEnemies: 1
+  currentMaxEnemies: 16
   spawnInterval: 3
   minDistance: 10
 --- !u!4 &783184016
@@ -623,6 +623,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 4563733417229191205, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
+      propertyPath: m_CollisionDetection
+      value: 2
+      objectReference: {fileID: 0}
     - target: {fileID: 4601592079037477404, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
       propertyPath: m_AngularSpeed
       value: 120

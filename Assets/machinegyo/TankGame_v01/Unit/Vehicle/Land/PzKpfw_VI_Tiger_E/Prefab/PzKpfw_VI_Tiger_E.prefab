@@ -594,7 +594,7 @@ Rigidbody:
   m_IsKinematic: 1
   m_Interpolate: 0
   m_Constraints: 0
-  m_CollisionDetection: 0
+  m_CollisionDetection: 2
 --- !u!114 &3928183902103438468
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -610,13 +610,22 @@ MonoBehaviour:
   bulletPrefab: {fileID: 6752003465226529013, guid: 8731e8ea10d2ec64fae01e4b32b94453, type: 3}
   firePoint: {fileID: 8341771191815495071}
   particleObject: {fileID: 3558900739651054054, guid: a4bd60bd62bab8341a60828cd38e8de9, type: 3}
+  spawnManager: {fileID: 0}
   tankSpeed: 15
+  acceleration: 5
+  deceleration: 8
+  maxClimbAngle: 35
+  minSpeedMultiplier: 0.05
+  slopeSpeedBoost: 0.5
   tankRotateSpeed: 80
+  speedTurndecelerationRate: 0.5
   hitPoint: 100
   sphearCastRadius: 0.2
   huggingRotateSpeed: 0.1
   hoverHeight: 0.1
-  spawnManager: {fileID: 0}
+  groundCheckOffset: 2
+  groundCheckDistance: 10
+  agentSpeed: 15
 --- !u!114 &6709178060459584843
 MonoBehaviour:
   m_ObjectHideFlags: 0
