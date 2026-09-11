@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.AI;
 
 public class SpawnManager : MonoBehaviour
 {
@@ -46,7 +47,15 @@ public class SpawnManager : MonoBehaviour
                 if (!IsOtherEnemyNearby(spawnPoint.position))
                 {
                     // 敵の生成
-                    GameObject enemy = Instantiate(enemyPrefab, spawnPoint.position, spawnPoint.rotation);
+                    //GameObject enemy = Instantiate(enemyPrefab, spawnPoint.position, spawnPoint.rotation);
+
+                    //スポーンポイントに最も近いNavMesh上の座標に敵を生成
+                    NavMeshHit navHit;
+                    if (NavMesh.SamplePosition(spawnPoint.position, out navHit, 50.0f, NavMesh.AllAreas))
+                    {
+                        GameObject enemy = Instantiate(enemyPrefab, navHit.position, spawnPoint.rotation);
+                        UpdateEnemyCount();
+                    }
                     UpdateEnemyCount(); // 敵追加時に総数を再カウント
                     //Debug.Log("!!!Spawn!!!" + currentEnemies);
                     

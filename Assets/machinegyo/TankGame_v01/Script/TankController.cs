@@ -37,12 +37,16 @@ public class TankController : MonoBehaviour
     public SpawnManager spawnManager;       // スポーンマネージャーに敵の破壊を教えるため
     private Transform target = null;        // 移動目標となるオブジェクト
     private Vector3 lastTargetPosition;     // 振動防止のため最後のオブジェクト位置を保存
-    private float stopDistance = 100.0f;    // ターゲットの追尾を停止する距離
-    private float safeDistance = 30.0f;     // ターゲットが近すぎたら距離を置く距離
-    float maxFireDistance = 200.0f;         // 射撃可能距離
+    private float stopDistance = 20.0f;    // ターゲットの追尾を停止する距離
+    private float safeDistance = 5.0f;     // ターゲットが近すぎたら距離を置く距離
+    float maxFireDistance = 20.0f;         // 射撃可能距離
 
     private float separationRadius = 120.0f;            // 近隣エージェントを検出する範囲
-    private float separationDistanceThreshold = 30.0f; // 分離を始める距離の閾値
+    private float separationDistanceThreshold = 30.0f;  // 分離を始める距離の閾値
+    private float destinationUpdateThreshold = 0.5f;    // ターゲットが0.5m動いたら経路再計算
+    private float maxAgentLeadDistance = 200.0f;        // エージェントがこれ以上離れたら呼び戻す距離
+    private float agentAwayTimer = 0f;                  // エージェントが離れてからの時間をカウントするタイマー
+    private float agentpullbackTime = 60.0f;            // エージェントがこれ以上離れたら呼び戻す時間
 
     private NavMeshAgent navAgent;
 
@@ -64,7 +68,7 @@ public class TankController : MonoBehaviour
         shooter.SetBulletType("75mm");
 
         rb = GetComponent<Rigidbody>();
-        lastTargetPosition = transform.position;
+        lastTargetPosition = Vector3.positiveInfinity;
         isPlayer = CompareTag("Player"); // タグでプレイヤーオブジェクトかどうかを判定
 
 
@@ -90,18 +94,13 @@ public class TankController : MonoBehaviour
         if (!isPlayer)
         {
             navAgent = GetComponent<NavMeshAgent>();
-            // NavMeshAgentから進行方向だけ取得
-            navAgent.updatePosition = false;  // エージェントが位置を更新しないようにする
-            navAgent.updateRotation = false;  // エージェントが回転を更新しないようにする
-            //if (navAgent != null)
-            //{
-            //    navAgent.speed = tankSpeed;
-            //    navAgent.angularSpeed = tankRotateSpeed;
-            //    navAgent.acceleration = acceleration;
-            //    navAgent.autoBraking = true;
-            //    navAgent.stoppingDistance = stopDistance;
-            //}
-
+            // NavMeshAgentから進行方向だけ取得したい
+            if (navAgent != null)
+            {
+                navAgent.updatePosition = false;  // エージェントが位置を更新しないようにする
+                navAgent.updateRotation = false;  // エージェントが回転を更新しないようにする
+                navAgent.updateUpAxis = false;    // 起伏追従のため上方向の自動固定を解除する
+            }
         }
     }
 
@@ -200,7 +199,7 @@ public class TankController : MonoBehaviour
             slopeMultiplier = Mathf.Max(minSpeedMultiplier, 1f - Mathf.Clamp01(slope / maxClimbAngle));
         }
         float targetSpeed = tankSpeed * slopeMultiplier * z;
-        Debug.Log("targetSpeed: " + targetSpeed);
+
         // 加速・減速
         if (z != 0f)
         {
@@ -208,7 +207,7 @@ public class TankController : MonoBehaviour
         }
         else
         {
-            currentSpeed = Mathf.MoveTowards(currentSpeed, targetSpeed, deceleration * Time.deltaTime);
+            currentSpeed = Mathf.MoveTowards(currentSpeed, 0f, deceleration * Time.deltaTime);
         }
 
         // 前後移動
@@ -248,127 +247,187 @@ public class TankController : MonoBehaviour
 
     protected virtual void HandleEnemyMovement()
     {
-        if (target == null)
+        if (target != null)
         {
-            return;
+            if (CanFireAtTarget(target))
+            {
+                // Debug.Log("射撃可能");
+                shooter.Fire();
+            }
+            shooter.Update();
+
+            //Vector3 targetDirection = (target.position - transform.position).normalized;    // 自身から目標への方向ベクトル
+            Vector3 targetDirection = Vector3.zero;
+            if (navAgent != null && navAgent.isOnNavMesh)
+            {
+                // エージェントの目的地をプレイヤーに設定
+                navAgent.SetDestination(target.position);
+
+                // 高度（Y軸）の差で旋回が狂うのを防ぐため、水平ベクトルにする
+                Vector3 agentPosHorizontal = new Vector3(navAgent.nextPosition.x, 0, navAgent.nextPosition.z);
+                Vector3 tankPosHorizontal = new Vector3(transform.position.x, 0, transform.position.z);
+
+                if (Vector3.Distance(agentPosHorizontal, tankPosHorizontal) > 0.1f)
+                {
+                    targetDirection = (agentPosHorizontal - tankPosHorizontal).normalized;
+                }
+            }
+            Debug.DrawRay(navAgent.nextPosition, Vector3.up * 2f, Color.yellow);
+
+            // 目標が左右どちらにあるか判断
+            Vector3 separationDirection = CalculateSeparationDirection();                   // 分離ベクトル
+            Vector3 finalDirection = (targetDirection + separationDirection).normalized;
+            float crossProductLR = Vector3.Cross(transform.forward, finalDirection).y;        // 自身の前方ベクトルと移動方向の外積で左右判断
+            // if (crossProductLR > 0.0f)
+            // {
+            //     // 目標は右側にある
+            //     Debug.Log("Target is on the right side.");
+            // }
+            // else if (crossProductLR < 0.0f)
+            // {
+            //     // 目標は左側にある
+            //     Debug.Log("Target is on the left side.");
+            // }
+            // else
+            // {
+            //     // 目標は前後にある
+            //     Debug.Log("Target is in front or back.");
+            // }
+
+            // 目標が前後どちらにあるか判断
+            float crossProductFB = Vector3.Cross(-(transform.right), finalDirection).y;  // 自身の横方向ベクトルと移動方向の外積で前後判断
+            crossProductFB = Mathf.Clamp(crossProductFB, 1.0f, -1.0f);  // 正規化することで振動防止
+            //if (Mathf.Abs(crossProductFB) < 0.5f)
+            //{
+            //    crossProductFB = 0f;
+            //}
+
+            // if (crossProductFB > 0.0f)
+            // {
+            //     // 目標は後ろ側にある
+            //     Debug.Log("Target is in back." + crossProductFB);
+            // }
+            // else if (crossProductFB < 0.0f)
+            // {
+            //     // 目標は前側にある
+            //     Debug.Log("Target is in front." + crossProductFB);
+            // }
+            // else
+            // {
+            //     // 目標は真横にある
+            //     Debug.Log("Target is on the side." + crossProductFB);
+            // }
+
+            // 旋回（速度が出ているときの旋回はゆっくり）
+            float speedRatio = Mathf.Abs(currentSpeed) / tankSpeed;
+            float currentRotateSpeed = tankRotateSpeed * (1f - speedRatio * 0.5f);
+            Quaternion TurnedRotation = transform.rotation * Quaternion.Euler(Vector3.up * crossProductLR * currentRotateSpeed * Time.deltaTime);
+
+            // 地形の法線に合わせる
+            int layerMask = ~LayerMask.GetMask("Vehicle");
+            RaycastHit hitvalue;
+            if (Physics.SphereCast(transform.position + Vector3.up * 2f, sphearCastRadius, Vector3.down, out hitvalue, 10f, layerMask))
+            {
+                lastHitNormal = hitvalue.normal;    // 法線を保存
+                Debug.DrawRay(hitvalue.point, hitvalue.normal * 3f, Color.red);
+
+                Vector3 newForward = Vector3.ProjectOnPlane(TurnedRotation * Vector3.forward, hitvalue.normal).normalized;
+                Quaternion huggedRotation = Quaternion.LookRotation(newForward, hitvalue.normal);
+                Quaternion finalRotation = Quaternion.Slerp(TurnedRotation, huggedRotation, huggingRotateSpeed);
+                transform.rotation = finalRotation;
+            }
+            else
+            {
+                transform.rotation = TurnedRotation;
+            }
+
+            // 斜度から最高速度を計算
+            float slope = Vector3.Angle(lastHitNormal, Vector3.up);
+
+            // 前進方向が下り坂かどうか判定（前進・後退を考慮）
+            //Vector3 moveDirection = z >= 0f ? transform.forward : -transform.forward;
+            Vector3 moveDirection = currentSpeed >= 0f ? transform.forward : -transform.forward;
+            float downhillFactor = Vector3.Dot(moveDirection, Vector3.down);
+            float slopeMultiplier;
+            // 下りならdownhillFactorがプラス、上りならマイナス
+            if (downhillFactor > 0f)
+            {
+                // 下り：速度が増す
+                slopeMultiplier = 1f + downhillFactor * slopeSpeedBoost;
+            }
+            else
+            {
+                // 上り：速度が落ちる
+                slopeMultiplier = Mathf.Max(minSpeedMultiplier, 1f - Mathf.Clamp01(slope / maxClimbAngle));
+            }
+            float targetSpeed = tankSpeed * slopeMultiplier * crossProductFB;
+
+            // 目標との距離に応じて近づくか離れるかを決める
+            //float distanceToTarget = Vector3.Distance(transform.position, target.position); // 目標までの距離を計算
+            float distanceToTarget = Vector3.Distance(transform.position, navAgent.nextPosition); // 目標までの距離を計算
+
+            float z = 0f;    // プレイヤーのキー入力の代わり
+            if (distanceToTarget < safeDistance)
+            {
+                // 近づきすぎたら離れる
+                z = -1.0f;
+                targetSpeed *= z;    // targetSpeed反転
+                
+            }
+            else if (distanceToTarget > stopDistance)
+            {
+                // 離れすぎたら近づく
+                z = 1;
+                // targetSpeedそのまま
+            }
+            else
+            {
+                // 移動しない
+                z = 0f;
+            }
+            // 加速・減速
+            if (z != 0f)
+            {
+                currentSpeed = Mathf.MoveTowards(currentSpeed, targetSpeed, acceleration * Time.deltaTime);
+            }
+            else
+            {
+                currentSpeed = Mathf.MoveTowards(currentSpeed, 0f, deceleration * Time.deltaTime);
+            }
+            Debug.Log("z: " + z);
+
+            // 前後移動
+            Vector3 wantedPosition = transform.position + (transform.forward * z * currentSpeed * Time.deltaTime);
+
+            // 地形の高さに合わせる
+            wantedPosition.y = Terrain.activeTerrain.SampleHeight(wantedPosition) + hoverHeight;    // 移動先の座標を利用して地形から一定の高さを確保
+            transform.position = wantedPosition;
+
+
+            // 移動目標の位置が変わったら新しい位置を保存
+            if (target.position != lastTargetPosition)
+            {
+                lastTargetPosition = target.position;
+            }
+
+            if (navAgent != null && navAgent.isOnNavMesh)
+            {
+                float currentLeadDistance = Vector3.Distance(navAgent.nextPosition, transform.position);
+                // エージェントが離れすぎたら呼び戻す
+                if (currentLeadDistance > maxAgentLeadDistance)
+                {
+                    navAgent.nextPosition = transform.position;
+                }
+
+                // 時間が経過しすぎたら呼び戻す
+                agentAwayTimer += Time.deltaTime;
+                if (agentAwayTimer >= agentpullbackTime)
+                {
+                    navAgent.nextPosition = transform.position;
+                    agentAwayTimer = 0f;
+                }
+            }
         }
-        
-        if (CanFireAtTarget(target))
-        {
-            // Debug.Log("射撃可能");
-            shooter.Fire();
-        }
-        shooter.Update();
-
-        //Vector3 targetDirection = (target.position - transform.position).normalized;    // 自身から目標への方向ベクトル
-
-        // NavMeshAgentから進行方向を取得
-        Vector3 navDirection = navAgent.desiredVelocity.normalized;
-
-        //// 目標との距離に応じて近づくか離れるかを決める
-        //float distanceToTarget = Vector3.Distance(transform.position, target.position); // 目標までの距離を計算
-        //if (distanceToTarget > stopDistance)
-        //{
-        //    //targetDirection;
-        //}
-        //else if (safeDistance < stopDistance)
-        //{
-        //    targetDirection = Vector3.zero;
-        //}
-        //if (distanceToTarget < safeDistance)
-        //{
-        //    targetDirection = -(targetDirection);
-        //}
-
-        // 目標が左右どちらにあるか判断
-        Vector3 separationDirection = CalculateSeparationDirection();                   // 分離ベクトル
-        //Vector3 finalDirection =  targetDirection + separationDirection;
-        Vector3 finalDirection = (navDirection + separationDirection).normalized;
-        //finalDirection.Normalize();
-        float crossProductLR = Vector3.Cross(transform.forward, finalDirection).y;        // 自身の前方ベクトルと移動方向の外積で左右判断
-        // if (crossProductLR > 0.0f)
-        // {
-        //     // 目標は右側にある
-        //     Debug.Log("Target is on the right side.");
-        // }
-        // else if (crossProductLR < 0.0f)
-        // {
-        //     // 目標は左側にある
-        //     Debug.Log("Target is on the left side.");
-        // }
-        // else
-        // {
-        //     // 目標は前後にある
-        //     Debug.Log("Target is in front or back.");
-        // }
-
-        // 目標が前後どちらにあるか判断
-        float crossProductFB = Vector3.Cross(-(transform.right), finalDirection).y;  // 自身の横方向ベクトルと移動方向の外積で前後判断
-        crossProductFB = Mathf.Clamp(crossProductFB, -1.0f, 1.0f);  // 正規化することで振動防止
-        if (Mathf.Abs(crossProductFB) < 0.8f)
-        {
-            crossProductFB = 0f;
-        }
-
-        // if (crossProductFB > 0.0f)
-        // {
-        //     // 目標は後ろ側にある
-        //     Debug.Log("Target is in back." + crossProductFB);
-        // }
-        // else if (crossProductFB < 0.0f)
-        // {
-        //     // 目標は前側にある
-        //     Debug.Log("Target is in front." + crossProductFB);
-        // }
-        // else
-        // {
-        //     // 目標は真横にある
-        //     Debug.Log("Target is on the side." + crossProductFB);
-        // }
-
-
-        // 斜度に応じた速度調整
-        float slope = Vector3.Angle(lastHitNormal, Vector3.up);
-        float slopeMultiplier = Mathf.Max(minSpeedMultiplier, 1f - Mathf.Clamp01(slope / maxClimbAngle));
-        float currentEnemySpeed = tankSpeed * slopeMultiplier;
-
-        // 前後移動
-        //Vector3 wantedPosition = transform.position;
-        //wantedPosition = transform.position + (transform.forward * crossProductFB * tankSpeed * Time.deltaTime);
-        Vector3 wantedPosition = transform.position + transform.forward * crossProductFB * currentEnemySpeed * Time.deltaTime;
-
-        // 地形の高さに合わせる
-        wantedPosition.y = Terrain.activeTerrain.SampleHeight(wantedPosition) + hoverHeight;    // 地形から一定の高さを確保
-        transform.position = wantedPosition;
-
-        // 旋回
-        Quaternion TurnedRotation = transform.rotation * Quaternion.Euler(Vector3.up * crossProductLR * tankRotateSpeed * Time.deltaTime);
-
-        // 地形の法線に合わせ起伏追従
-
-        int layerMask = ~LayerMask.GetMask("Vehicle");
-        RaycastHit hitvalue;
-        if (Physics.SphereCast(transform.position + Vector3.up * 2f, sphearCastRadius, Vector3.down, out hitvalue, 10f, layerMask))
-        {
-            Debug.DrawRay(hitvalue.point, hitvalue.normal * 3f, Color.red);
-
-            Vector3 newForward = Vector3.ProjectOnPlane(TurnedRotation * Vector3.forward, hitvalue.normal).normalized;
-            Quaternion huggedRotation = Quaternion.LookRotation(newForward, hitvalue.normal);
-            Quaternion finalRotation = Quaternion.Slerp(TurnedRotation, huggedRotation, huggingRotateSpeed);
-            transform.rotation = finalRotation;
-        }
-        else
-        {
-            transform.rotation = TurnedRotation;
-        }
-
-        // 移動目標の位置が変わったら新しい位置を保存
-        if (target.position != lastTargetPosition)
-        {
-            lastTargetPosition = target.position;
-        }
-
-        navAgent.nextPosition = transform.position;
     }
 
     private bool CanFireAtTarget(Transform target)
