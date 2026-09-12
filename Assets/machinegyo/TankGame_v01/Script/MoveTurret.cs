@@ -71,7 +71,7 @@ public class MoveTurret : MonoBehaviour
             currentY -= 360f;
         }
 
-        float newY = Mathf.MoveTowards(currentY, targetAngle, speed * Time.deltaTime);
+        float newY = Mathf.MoveTowardsAngle(currentY, targetAngle, speed * Time.deltaTime);
         transform.localEulerAngles = new Vector3(0f, newY, 0f);
     }
 
@@ -96,7 +96,7 @@ public class MoveTurret : MonoBehaviour
                 currentY -= 360f;
             }
 
-            float newY = Mathf.MoveTowards(currentY, targetAngle, speed * Time.deltaTime);
+            float newY = Mathf.MoveTowardsAngle(currentY, targetAngle, speed * Time.deltaTime);
             transform.localEulerAngles = new Vector3(0f, newY, 0f);
         }
     }

@@ -73,7 +73,7 @@ public class MoveBarrel : MonoBehaviour
                 currentX -= 360f;
             }
 
-            float newX = Mathf.MoveTowards(currentX, targetAngle, speed * Time.deltaTime);
+            float newX = Mathf.MoveTowardsAngle(currentX, targetAngle, speed * Time.deltaTime);
             transform.localEulerAngles = new Vector3(newX, 0f, 0f);
         }
         ClampBarrelAngle();
@@ -100,7 +100,7 @@ public class MoveBarrel : MonoBehaviour
                 currentX -= 360f;
             }
 
-            float newX = Mathf.MoveTowards(currentX, targetAngle, speed * Time.deltaTime);
+            float newX = Mathf.MoveTowardsAngle(currentX, targetAngle, speed * Time.deltaTime);
             transform.localEulerAngles = new Vector3(newX, 0f, 0f);
         }
         ClampBarrelAngle();
