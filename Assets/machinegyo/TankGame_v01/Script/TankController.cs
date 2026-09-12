@@ -31,6 +31,7 @@ public class TankController : MonoBehaviour
     public float tankRotateSpeed = 80.0f;　　 // 最高旋回速度
     public float speedTurndecelerationRate = 0.5f; // 前進速度が出ているときの旋回減速比率
     public float hitPoint = 100.0f;
+    public float armorThicknessMm = 60.0f;   // 装甲厚(mm) 全周一律。Tiger用プレハブ=100、Sherman用プレハブ=60をInspectorで設定
 
     public float sphearCastRadius = 0.2f;       // 地形の法線取得時に使用（Sphearにしたのは細かい凹凸でもスムーズになりそう）
     public float huggingRotateSpeed = 0.1f;     // 地形追従時の回転速度
@@ -70,7 +71,7 @@ public class TankController : MonoBehaviour
     {
         barrel = GetComponentInChildren<MoveBarrel>();
         shooter = new Shooter(bulletPrefab, firePoint);
-        shooter.SetBulletType("75mm");
+        shooter.SetBulletType("88mm");
 
         rb = GetComponent<Rigidbody>();
         lastTargetPosition = Vector3.positiveInfinity;

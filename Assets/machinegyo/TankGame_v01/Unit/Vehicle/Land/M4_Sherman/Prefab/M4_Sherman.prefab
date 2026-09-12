@@ -510,6 +510,7 @@ MonoBehaviour:
   tankRotateSpeed: 80
   speedTurndecelerationRate: 0.5
   hitPoint: 100
+  armorThicknessMm: 60
   sphearCastRadius: 0.2
   huggingRotateSpeed: 0.1
   hoverHeight: 0.1

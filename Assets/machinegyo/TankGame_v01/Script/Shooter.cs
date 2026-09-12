@@ -7,12 +7,16 @@ public class BulletType
     public GameObject bulletPrefab;
     public float speed;
     public float reloadTime;
+    public float mass;      // 弾体質量(kg)
+    public float caliber;   // 弾体直径(m)
 
-    public BulletType(GameObject bulletPrefab, float speed, float reloadTime)
+    public BulletType(GameObject bulletPrefab, float speed, float reloadTime, float mass, float caliber)
     {
         this.bulletPrefab = bulletPrefab;
         this.speed = speed;
         this.reloadTime = reloadTime;
+        this.mass = mass;
+        this.caliber = caliber;
     }
 }
 
@@ -33,21 +37,21 @@ public class Shooter
         isReloading = false;
         currentReloadTime = 0.0f;
         bulletTypes = new Dictionary<string, BulletType>();
-        
-        // 弾種設定
-        AddBulletType("Initialbullet", bulletPrefab, 1.0f, 1.0f);
-        AddBulletType("75mm", bulletPrefab, 619.0f, 12.0f);
-        AddBulletType("88mm", bulletPrefab, 800.0f, 1.0f);
-        AddBulletType("test", bulletPrefab, 60.0f, 1.0f);
+
+        // 弾種設定（名前, プレハブ, 初速, 装填時間, 質量kg, 口径m）
+        AddBulletType("Initialbullet", bulletPrefab, 1.0f, 1.0f, 6.8f, 0.075f);
+        AddBulletType("75mm", bulletPrefab, 619.0f, 12.0f, 6.8f, 0.075f);
+        AddBulletType("88mm", bulletPrefab, 800.0f, 1.0f, 10.2f, 0.088f);
+        AddBulletType("test", bulletPrefab, 60.0f, 1.0f, 6.8f, 0.075f);
 
         // 初期の弾種を設定
         //SetBulletType("Initialbullet");
     }
 
     // 弾種追加
-    public void AddBulletType(string typeName, GameObject bulletPrefab, float speed, float reloadTime)
+    public void AddBulletType(string typeName, GameObject bulletPrefab, float speed, float reloadTime, float mass, float caliber)
     {
-        BulletType bulletType = new BulletType(bulletPrefab, speed, reloadTime);
+        BulletType bulletType = new BulletType(bulletPrefab, speed, reloadTime, mass, caliber);
         bulletTypes.Add(typeName, bulletType);
     }
 
@@ -95,6 +99,8 @@ public class Shooter
                 if (bc != null)
                 {
                     bc.shooterTag = firePoint.transform.root.tag;
+                    bc.mass = currentBulletParameters.mass;       // 貫通計算用の質量
+                    bc.caliber = currentBulletParameters.caliber; // 貫通計算用の口径
                 }
 
                 return true;

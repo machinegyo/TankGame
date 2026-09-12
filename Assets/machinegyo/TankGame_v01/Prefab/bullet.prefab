@@ -156,8 +156,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 368fcd991cc08874488cf601b70ace98, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BulletController
-  lifeTime: 3000
+  lifeTime: 3
   damage: 40
+  mass: 6.8
+  caliber: 0.075
   shooterTag: 
   particleObject: {fileID: 3558900739651054054, guid: a4bd60bd62bab8341a60828cd38e8de9, type: 3}
 --- !u!96 &3695250952532650211
