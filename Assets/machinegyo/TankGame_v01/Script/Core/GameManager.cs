@@ -36,6 +36,16 @@ public class GameManager : MonoBehaviour
         }
     }
 
+    // リザルトデータをリセット
+    private void ResetStats()
+    {
+        isVictory = false;
+        clearTime = 0f;
+        shotCount = 0;
+        hitCount = 0;
+        killCount = 0;
+    }
+
     public void LoadTitle()
     {
         Debug.Log("LoadTitle called from SceneTransitionButton");
@@ -55,6 +65,8 @@ public class GameManager : MonoBehaviour
 
     public void LoadGame()
     {
+        ResetStats();   // ミッション開始直前に必ずリセット
+
         SceneManager.LoadScene("Game", LoadSceneMode.Single);
 
         isInGame = true;

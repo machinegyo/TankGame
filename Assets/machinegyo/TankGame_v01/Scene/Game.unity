@@ -202,6 +202,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 3928183902103438468, guid: a58f381a2da181d4f9ba35cd16137502, type: 3}
+      propertyPath: armorThicknessMm
+      value: 100
+      objectReference: {fileID: 0}
     - target: {fileID: 5270155261142075851, guid: a58f381a2da181d4f9ba35cd16137502, type: 3}
       propertyPath: m_Name
       value: PzKpfw_VI_Tiger_E
@@ -781,45 +785,17 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
-    - target: {fileID: 1123771244967556002, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
-      propertyPath: 'm_Materials.Array.data[0]'
-      value: 
-      objectReference: {fileID: 2100000, guid: bb0d3f0a71048d7488944fa6f1c61943, type: 2}
-    - target: {fileID: 1626957429416533531, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
-      propertyPath: 'm_Materials.Array.data[0]'
-      value: 
-      objectReference: {fileID: 2100000, guid: 39ae1c04be52e0349a21d46c1158588c, type: 2}
-    - target: {fileID: 3342339495037702324, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
-      propertyPath: 'm_Materials.Array.data[0]'
-      value: 
-      objectReference: {fileID: 2100000, guid: 39ae1c04be52e0349a21d46c1158588c, type: 2}
-    - target: {fileID: 3814241549085471810, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
-      propertyPath: m_Mesh
-      value: 
-      objectReference: {fileID: 26689547726074466, guid: 946bd87e9ac8cb944b38cb5529894427, type: 3}
     - target: {fileID: 5300877964113715121, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
       propertyPath: spawnManager
       value: 
       objectReference: {fileID: 783184015}
+    - target: {fileID: 5300877964113715121, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
+      propertyPath: armorThicknessMm
+      value: 60
+      objectReference: {fileID: 0}
     - target: {fileID: 6270032785049276220, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
       propertyPath: m_Name
       value: M4_Sherman
-      objectReference: {fileID: 0}
-    - target: {fileID: 6270032785049276220, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
-      propertyPath: m_IsActive
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 6862693743162876994, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
-      propertyPath: 'm_Materials.Array.data[0]'
-      value: 
-      objectReference: {fileID: 2100000, guid: 39ae1c04be52e0349a21d46c1158588c, type: 2}
-    - target: {fileID: 8550078321634706808, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
-      propertyPath: 'm_Materials.Array.data[0]'
-      value: 
-      objectReference: {fileID: 2100000, guid: 39ae1c04be52e0349a21d46c1158588c, type: 2}
-    - target: {fileID: 9064909055076653838, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
-      propertyPath: m_LocalScale.x
-      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 9064909055076653838, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
       propertyPath: m_LocalPosition.x
