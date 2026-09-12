@@ -1,18 +1,18 @@
-using UnityEngine;
+ï»¿using UnityEngine;
 using UnityEngine.InputSystem;
 
 public class ScopeUI : MonoBehaviour
 {
-    public GameObject scopeObject;      // ScopeUI‚ÌGameObject
-    public Camera mainCamera;           // ƒƒCƒ“ƒJƒƒ‰
-    public float normalFov = 60f;       // ’ÊíFOV
-    public float scopeFov = 24f;        // ƒXƒR[ƒvFOVi60€2.5j
-    public GameObject crosshair;        // ’Êí‚ÌƒŒƒeƒBƒNƒ‹
+    public GameObject scopeObject;      // ScopeUIã®GameObject
+    public Camera mainCamera;           // ãƒ¡ã‚¤ãƒ³ã‚«ãƒ¡ãƒ©
+    public float normalFov = 60f;       // é€šå¸¸FOV
+    public float scopeFov = 24f;        // ã‚¹ã‚³ãƒ¼ãƒ—FOVï¼ˆ60Ã·2.5ï¼‰
+    public GameObject crosshair;        // é€šå¸¸ã®ãƒ¬ãƒ†ã‚£ã‚¯ãƒ«
 
     private bool isScoping = false;
 
-    public Transform normalCameraParent;   // ’Êí‚ÌƒJƒƒ‰ˆÊ’ui¡‚Ìtargetj
-    public Transform scopeCameraPos;       // ƒXƒR[ƒv‚ÌƒJƒƒ‰ˆÊ’u
+    public Transform normalCameraParent;   // é€šå¸¸æ™‚ã®ã‚«ãƒ¡ãƒ©ä½ç½®ï¼ˆä»Šã®targetï¼‰
+    public Transform scopeCameraPos;       // ã‚¹ã‚³ãƒ¼ãƒ—æ™‚ã®ã‚«ãƒ¡ãƒ©ä½ç½®
 
     void Start()
     {

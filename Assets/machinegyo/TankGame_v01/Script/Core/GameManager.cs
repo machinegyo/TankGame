@@ -1,4 +1,4 @@
-using UnityEngine;
+ï»¿using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 
@@ -8,7 +8,7 @@ public class GameManager : MonoBehaviour
 
     bool isInGame = false;
 
-    // ƒŠƒUƒ‹ƒgƒf[ƒ^
+    // ãƒªã‚¶ãƒ«ãƒˆãƒ‡ãƒ¼ã‚¿
     public bool isVictory;
     public float clearTime;
     public int shotCount;
@@ -76,7 +76,7 @@ public class GameManager : MonoBehaviour
 
     public void Victory()
     {
-        Debug.Log("Ÿ—˜");
+        Debug.Log("å‹åˆ©");
         LoadResult();
 
         isInGame = false;
@@ -85,7 +85,7 @@ public class GameManager : MonoBehaviour
 
     public void Defeat()
     {
-        Debug.Log("”s–k");
+        Debug.Log("æ•—åŒ—");
         LoadResult();
 
         isInGame = false;

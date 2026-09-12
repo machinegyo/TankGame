@@ -1,4 +1,4 @@
-using UnityEngine;
+ï»¿using UnityEngine;
 using UnityEngine.UI;
 
 public class ReloadUI : MonoBehaviour
@@ -8,7 +8,7 @@ public class ReloadUI : MonoBehaviour
 
     void Start()
     {
-        // Playerƒ^ƒO‚ÌíÔ‚©‚çShooter‚ğæ“¾
+        // Playerã‚¿ã‚°ã®æˆ¦è»Šã‹ã‚‰Shooterã‚’å–å¾—
         GameObject playerObject = GameObject.FindGameObjectWithTag("Player");
         if (playerObject != null)
         {
