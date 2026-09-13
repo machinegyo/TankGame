@@ -32,8 +32,8 @@ public class TpsCamera : MonoBehaviour
         // 初期位置の取得
         nowPos = transform.position;
 
-        // 現在のシーンがGameシーンのときだけカーソルをロック
-        if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "Game")
+        // ゲームプレイ中(ミッションシーン内)のときだけカーソルをロック
+        if (GameManager.instance != null && GameManager.instance.IsInGame)
         {
 
             Cursor.visible = false;    // マウスカーソルを削除する

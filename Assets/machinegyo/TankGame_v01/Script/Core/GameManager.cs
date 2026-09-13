@@ -7,6 +7,7 @@ public class GameManager : MonoBehaviour
     public static GameManager instance;
 
     bool isInGame = false;
+    public bool IsInGame => isInGame;   // 外部から読み取り専用で参照できるようにする
 
     // リザルトデータ
     public bool isVictory;
@@ -63,12 +64,17 @@ public class GameManager : MonoBehaviour
         SceneManager.LoadScene("Briefing");
     }
 
+    public void LoadGame(string missionSceneName)
+    {
+        ResetStats();   // ミッション開始直前に必ずリセット
+        SceneManager.LoadScene(missionSceneName, LoadSceneMode.Single);
+        isInGame = true;
+    }
+    // 後方互換用（既存のGameシーンをそのまま使う場合はこちらも残せる）
     public void LoadGame()
     {
         ResetStats();   // ミッション開始直前に必ずリセット
-
         SceneManager.LoadScene("Game", LoadSceneMode.Single);
-
         isInGame = true;
     }
 

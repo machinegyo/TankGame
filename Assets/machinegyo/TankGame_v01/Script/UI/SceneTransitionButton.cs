@@ -11,10 +11,9 @@ public class SceneTransitionButton : MonoBehaviour
     {
         GameManager.instance.LoadBriefing();
     }
-
-    public void LoadGame()
+    public void LoadMission(string missionSceneName)
     {
-        GameManager.instance.LoadGame();
+        GameManager.instance.LoadGame(missionSceneName);
     }
 
     public void LoadResult()
