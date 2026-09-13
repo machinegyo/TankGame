@@ -17,4 +17,4 @@ MonoBehaviour:
   speed: 773
   mass: 10.2
   caliber: 0.088
-  damage: 40
+  damage: 100
