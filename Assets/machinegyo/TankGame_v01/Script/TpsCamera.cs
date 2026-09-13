@@ -103,18 +103,24 @@ public class TpsCamera : MonoBehaviour
     {
         Vector3 collisionPoint = Vector3.zero;
 
-        int layerMask = ~LayerMask.GetMask("Player");
-        RaycastHit hit;
-        if (Physics.SphereCast(transform.position, sphereCastRadius, transform.forward, out hit, maxDistance, layerMask))
+        RaycastHit[] hits = Physics.SphereCastAll(transform.position, sphereCastRadius, transform.forward, maxDistance);
+
+        // 距離が近い順にソート
+        System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+
+        foreach (var hit in hits)
         {
+            // 自分自身(プレイヤー)のヒットはスキップして次の候補を見る
+            if (hit.transform.root.CompareTag("Player"))
+            {
+                continue;
+            }
             collisionPoint = hit.point;
-        }
-        else
-        {
-            //衝突点が得られなかった場合、maxDistance分離れた座標を返す。
-            collisionPoint = transform.position + transform.forward * maxDistance;
+            return collisionPoint;
         }
 
+        // 衝突点が得られなかった場合、maxDistance分離れた座標を返す。
+        collisionPoint = transform.position + transform.forward * maxDistance;
         return collisionPoint;
     }
 
