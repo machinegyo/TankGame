@@ -93,7 +93,7 @@ public class BulletController : MonoBehaviour
         cosTheta = Mathf.Clamp(cosTheta, 0.0001f, 1f); // 90°以上(かすめ当たり等)は貫通不可扱いにする
 
         // 見かけ上の装甲厚(m) = 実際の装甲厚 / cosθ
-        float armorThicknessM = tank.armorThicknessMm / 1000f;
+        float armorThicknessM = tank.vehicleData.armorThicknessMm / 1000f;
         float apparentThicknessM = armorThicknessM / cosTheta;
 
         // 運動エネルギーと断面積から貫通深度(m)を算出

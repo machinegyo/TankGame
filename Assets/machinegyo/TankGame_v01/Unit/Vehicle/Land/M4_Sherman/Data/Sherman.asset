@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3bc595ca24a8e814abde231bcf1bb303, type: 3}
+  m_Name: Sherman
+  m_EditorClassIdentifier: Assembly-CSharp::VehicleData
+  tankSpeed: 15
+  acceleration: 5
+  deceleration: 8
+  maxClimbAngle: 35
+  minSpeedMultiplier: 0.05
+  slopeSpeedBoost: 0.5
+  tankRotateSpeed: 80
+  speedTurndecelerationRate: 0.5
+  hitPoint: 100
+  armorThicknessMm: 100
+  sphearCastRadius: 0.2
+  huggingRotateSpeed: 0.1
+  hoverHeight: 0.1
+  groundCheckOffset: 2
+  groundCheckDistance: 10
+  weapons:
+  - {fileID: 11400000, guid: 8a875eabde02e3e4fbfbe285c970661b, type: 2}

@@ -501,21 +501,8 @@ MonoBehaviour:
   firePoint: {fileID: 2620026648530056216}
   particleObject: {fileID: 3558900739651054054, guid: a4bd60bd62bab8341a60828cd38e8de9, type: 3}
   spawnManager: {fileID: 0}
-  tankSpeed: 15
-  acceleration: 5
-  deceleration: 8
-  maxClimbAngle: 35
-  minSpeedMultiplier: 0.2
-  slopeSpeedBoost: 0.5
-  tankRotateSpeed: 80
-  speedTurndecelerationRate: 0.5
-  hitPoint: 100
+  vehicleData: {fileID: 11400000, guid: 94569d6453ba0c34db526a2ca583f284, type: 2}
   armorThicknessMm: 60
-  sphearCastRadius: 0.2
-  huggingRotateSpeed: 0.1
-  hoverHeight: 0.1
-  groundCheckOffset: 2
-  groundCheckDistance: 10
   agentSpeed: 15
 --- !u!114 &1332047660962443182
 MonoBehaviour:

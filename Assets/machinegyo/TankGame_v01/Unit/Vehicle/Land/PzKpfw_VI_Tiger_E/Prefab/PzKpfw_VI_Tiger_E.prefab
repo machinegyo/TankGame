@@ -385,7 +385,7 @@ MeshCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 5
-  m_Convex: 1
+  m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: 26689547726074466, guid: 6948003101c6f054d856546af7ee36a5, type: 3}
 --- !u!1 &3957690106050257291
@@ -611,20 +611,8 @@ MonoBehaviour:
   firePoint: {fileID: 8341771191815495071}
   particleObject: {fileID: 3558900739651054054, guid: a4bd60bd62bab8341a60828cd38e8de9, type: 3}
   spawnManager: {fileID: 0}
-  tankSpeed: 15
-  acceleration: 5
-  deceleration: 8
-  maxClimbAngle: 35
-  minSpeedMultiplier: 0.05
-  slopeSpeedBoost: 0.5
-  tankRotateSpeed: 80
-  speedTurndecelerationRate: 0.5
-  hitPoint: 100
-  sphearCastRadius: 0.2
-  huggingRotateSpeed: 0.1
-  hoverHeight: 0.1
-  groundCheckOffset: 2
-  groundCheckDistance: 10
+  vehicleData: {fileID: 11400000, guid: 4d7f21598364f4f4ebede3a899c94683, type: 2}
+  armorThicknessMm: 100
   agentSpeed: 15
 --- !u!114 &6709178060459584843
 MonoBehaviour:

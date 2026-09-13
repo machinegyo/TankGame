@@ -21,23 +21,26 @@ public class TankController : MonoBehaviour
     private Vector3 lastHitNormal = Vector3.up;  // 前回の地形法線（初期値は水平）
 
     // 車両の性能
-    public float tankSpeed = 15.0f;         　// 最高速度
+    public VehicleData vehicleData;           // プレハブごとに割り当てるScriptableObject
+    private float currentHitPoint;            // 実行時のHPはScriptableObjectを直接減らさずここで持つ
+
+    //public float tankSpeed = 15.0f;         　// 最高速度
     private float currentSpeed = 0f;        　// 現在の速度
-    public float acceleration = 5.0f;       　// 加速度
-    public float deceleration = 8.0f;       　// 減速度
-    public float maxClimbAngle = 35.0f;     　// 登坂限界角度
-    public float minSpeedMultiplier = 0.05f;　// 登坂限界時でも出せる速度（0.05fで5%）
-    public float slopeSpeedBoost = 0.5f;    　// 下り加速の強さ
-    public float tankRotateSpeed = 80.0f;　　 // 最高旋回速度
-    public float speedTurndecelerationRate = 0.5f; // 前進速度が出ているときの旋回減速比率
-    public float hitPoint = 100.0f;
+    //public float acceleration = 5.0f;       　// 加速度
+    //public float deceleration = 8.0f;       　// 減速度
+    //public float maxClimbAngle = 35.0f;     　// 登坂限界角度
+    //public float minSpeedMultiplier = 0.05f;　// 登坂限界時でも出せる速度（0.05fで5%）
+    //public float slopeSpeedBoost = 0.5f;    　// 下り加速の強さ
+    //public float tankRotateSpeed = 80.0f;　　 // 最高旋回速度
+    //public float speedTurndecelerationRate = 0.5f; // 前進速度が出ているときの旋回減速比率
+    //public float hitPoint = 100.0f;
     public float armorThicknessMm = 60.0f;   // 装甲厚(mm) 全周一律。Tiger用プレハブ=100、Sherman用プレハブ=60をInspectorで設定
 
-    public float sphearCastRadius = 0.2f;       // 地形の法線取得時に使用（Sphearにしたのは細かい凹凸でもスムーズになりそう）
-    public float huggingRotateSpeed = 0.1f;     // 地形追従時の回転速度
-    public float hoverHeight = 0.1f;            // 地形から浮く距離
-    public float groundCheckOffset = 2.0f;      // 地形判定用レイの上方向へのオフセット
-    public float groundCheckDistance = 10.0f;   // 地形判定用レイの下方向へのレイの長さ
+    //public float sphearCastRadius = 0.2f;       // 地形の法線取得時に使用（Sphearにしたのは細かい凹凸でもスムーズになりそう）
+    //public float huggingRotateSpeed = 0.1f;     // 地形追従時の回転速度
+    //public float hoverHeight = 0.1f;            // 地形から浮く距離
+    //public float groundCheckOffset = 2.0f;      // 地形判定用レイの上方向へのオフセット
+    //public float groundCheckDistance = 10.0f;   // 地形判定用レイの下方向へのレイの長さ
 
     // NPCの挙動パラメーター
     private Transform target = null;        // 移動目標となるオブジェクト
@@ -70,8 +73,15 @@ public class TankController : MonoBehaviour
     void Start()
     {
         barrel = GetComponentInChildren<MoveBarrel>();
-        shooter = new Shooter(bulletPrefab, firePoint);
-        shooter.SetBulletType("88mm");
+
+        // vehicleDataの最初の武装(weapons[0])
+        WeaponData weapon = vehicleData.weapons[0];
+        BulletData bullet = weapon.compatibleBullets[weapon.defaultBulletIndex];
+
+        shooter = new Shooter(bullet, firePoint, weapon.reloadTime);
+        //shooter.SetBulletType("88mm");
+
+        currentHitPoint = vehicleData.hitPoint;
 
         rb = GetComponent<Rigidbody>();
         lastTargetPosition = Vector3.positiveInfinity;
@@ -152,21 +162,21 @@ public class TankController : MonoBehaviour
     private void MoveTank(float x, float z)
     {
         // 旋回（速度が出ているときの旋回はゆっくり）
-        float speedRatio = Mathf.Abs(currentSpeed) / tankSpeed;
-        float currentRotateSpeed = tankRotateSpeed * (1f - speedRatio * speedTurndecelerationRate);
+        float speedRatio = Mathf.Abs(currentSpeed) / vehicleData.tankSpeed;
+        float currentRotateSpeed = vehicleData.tankRotateSpeed * (1f - speedRatio * vehicleData.speedTurndecelerationRate);
         Quaternion TurnedRotation = transform.rotation * Quaternion.Euler(Vector3.up * x * currentRotateSpeed * Time.deltaTime);
 
         // 地形の法線に合わせる
         int layerMask = ~LayerMask.GetMask("Vehicle");
         RaycastHit hitvalue;
-        if (Physics.SphereCast(transform.position + Vector3.up * groundCheckOffset, sphearCastRadius, Vector3.down, out hitvalue, groundCheckDistance, layerMask))
+        if (Physics.SphereCast(transform.position + Vector3.up * vehicleData.groundCheckOffset, vehicleData.sphearCastRadius, Vector3.down, out hitvalue, vehicleData.groundCheckDistance, layerMask))
         {
             lastHitNormal = hitvalue.normal;    // 法線を保存
             Debug.DrawRay(hitvalue.point, hitvalue.normal * 3f, Color.red);
 
             Vector3 newForward = Vector3.ProjectOnPlane(TurnedRotation * Vector3.forward, hitvalue.normal).normalized;
             Quaternion huggedRotation = Quaternion.LookRotation(newForward, hitvalue.normal);
-            Quaternion finalRotation = Quaternion.Slerp(TurnedRotation, huggedRotation, huggingRotateSpeed);
+            Quaternion finalRotation = Quaternion.Slerp(TurnedRotation, huggedRotation, vehicleData.huggingRotateSpeed);
             transform.rotation = finalRotation;
         }
         else
@@ -186,30 +196,30 @@ public class TankController : MonoBehaviour
         if (downhillFactor > 0f)
         {
             // 下り：速度が増す
-            slopeMultiplier = 1f + downhillFactor * slopeSpeedBoost;
+            slopeMultiplier = 1f + downhillFactor * vehicleData.slopeSpeedBoost;
         }
         else
         {
             // 上り：速度が落ちる
-            slopeMultiplier = Mathf.Max(minSpeedMultiplier, 1f - Mathf.Clamp01(slope / maxClimbAngle));
+            slopeMultiplier = Mathf.Max(vehicleData.minSpeedMultiplier, 1f - Mathf.Clamp01(slope / vehicleData.maxClimbAngle));
         }
-        float targetSpeed = tankSpeed * slopeMultiplier * z;
+        float targetSpeed = vehicleData.tankSpeed * slopeMultiplier * z;
 
         // 加速・減速
         if (z != 0f)
         {
-            currentSpeed = Mathf.MoveTowards(currentSpeed, targetSpeed, acceleration * Time.deltaTime);
+            currentSpeed = Mathf.MoveTowards(currentSpeed, targetSpeed, vehicleData.acceleration * Time.deltaTime);
         }
         else
         {
-            currentSpeed = Mathf.MoveTowards(currentSpeed, 0f, deceleration * Time.deltaTime);
+            currentSpeed = Mathf.MoveTowards(currentSpeed, 0f, vehicleData.deceleration * Time.deltaTime);
         }
 
         // 前後移動
         Vector3 wantedPosition = transform.position + (transform.forward * currentSpeed * Time.deltaTime);
 
         // 地形の高さに合わせる
-        wantedPosition.y = Terrain.activeTerrain.SampleHeight(wantedPosition) + hoverHeight;
+        wantedPosition.y = Terrain.activeTerrain.SampleHeight(wantedPosition) + vehicleData.hoverHeight;
         transform.position = wantedPosition;
     }
 
@@ -222,6 +232,7 @@ public class TankController : MonoBehaviour
         {
             if (shooter.Fire())    // 発射
             {
+                Debug.Assert(GameManager.instance != null, "GameManagerがありません。開始シーンを確認してください。");
                 GameManager.instance.shotCount++;   // 発射数カウント
             }
         }
@@ -230,7 +241,7 @@ public class TankController : MonoBehaviour
         MoveTank(x, z);
 
         // レティクルの先の座標を取得
-        Vector3 lookAtPos = TpsCamera.tpsCamera.GetLookAtPos(sphearCastRadius, 3000.0f);
+        Vector3 lookAtPos = TpsCamera.tpsCamera.GetLookAtPos(vehicleData.sphearCastRadius, 3000.0f);
         Debug.DrawRay(lookAtPos, Vector3.right, Color.red);
         Debug.DrawRay(lookAtPos, Vector3.up, Color.green);
         Debug.DrawRay(lookAtPos, Vector3.forward, Color.blue);
@@ -468,9 +479,9 @@ public class TankController : MonoBehaviour
     // 弾によるダメージ
     public void OnBulletHit(float damage)
     {
-        hitPoint -= damage; // ヒットポイントを減らす
+        currentHitPoint -= damage; // ヒットポイントを減らす
 
-        if (hitPoint <= 0)
+        if (currentHitPoint <= 0)
         {
             // 破壊
             Destroy(gameObject);
