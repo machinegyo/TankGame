@@ -13,12 +13,25 @@ public class SpawnManager : MonoBehaviour
     public float spawnInterval = 1.0f;  // スポーン間隔
     public float minDistance = 10.0f;  // 周辺に敵がいる場合でも湧くことが可能な距離
 
+    public int maxTotalSpawns = 5;      // 生成上限数（0以下で無制限のまま）
+    private int totalSpawnedSoFar = 0;  // スポーン済みの数
+    public bool startOnAwake = true;    // falseならTriggerZone等からActivate()を呼ぶまで待機
+
     private void Start()
     {
         // 敵の総数を取得する
         UpdateEnemyCount();
 
-        // スポーンを開始
+        if (startOnAwake)
+        {
+            // スポーンを開始
+            StartCoroutine(SpawnEnemies());
+        }
+    }
+
+    // TriggerZoneのonTriggeredから呼べる公開メソッド
+    public void Activate()
+    {
         StartCoroutine(SpawnEnemies());
     }
 
@@ -31,7 +44,7 @@ public class SpawnManager : MonoBehaviour
 
     private IEnumerator SpawnEnemies()
     {
-        while (true) // 無限ループ
+        while (maxTotalSpawns <= 0 || totalSpawnedSoFar < maxTotalSpawns)
         {
             yield return new WaitForSeconds(spawnInterval);
             yield return null; // 1フレーム待機
