@@ -103,8 +103,9 @@ public class TpsCamera : MonoBehaviour
     {
         Vector3 collisionPoint = Vector3.zero;
 
+        int layerMask = ~LayerMask.GetMask("Player");
         RaycastHit hit;
-        if (Physics.SphereCast(transform.position, sphereCastRadius, transform.forward, out hit, maxDistance))
+        if (Physics.SphereCast(transform.position, sphereCastRadius, transform.forward, out hit, maxDistance, layerMask))
         {
             collisionPoint = hit.point;
         }
