@@ -748,10 +748,10 @@ MonoBehaviour:
   spawnPoints:
   - {fileID: 1513984233}
   maxEnemies: 128
-  currentMaxEnemies: 3
+  currentMaxEnemies: 2
   spawnInterval: 3
   minDistance: 10
-  maxTotalSpawns: 5
+  maxTotalSpawns: 2
   startOnAwake: 0
 --- !u!4 &783184016
 Transform:

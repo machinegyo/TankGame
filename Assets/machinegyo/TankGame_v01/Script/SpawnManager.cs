@@ -67,6 +67,14 @@ public class SpawnManager : MonoBehaviour
                     if (NavMesh.SamplePosition(spawnPoint.position, out navHit, 50.0f, NavMesh.AllAreas))
                     {
                         GameObject enemy = Instantiate(enemyPrefab, navHit.position, spawnPoint.rotation);
+
+                        // 生成した敵に、自分自身(SpawnManager)への参照を渡す
+                        TankController tank = enemy.GetComponent<TankController>();
+                        if (tank != null)
+                        {
+                            tank.spawnManager = this;
+                        }
+
                         totalSpawnedSoFar++;
                         UpdateEnemyCount();
                     }
