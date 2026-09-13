@@ -789,6 +789,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: M4_Sherman
       objectReference: {fileID: 0}
+    - target: {fileID: 6270032785049276220, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 9064909055076653838, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
       propertyPath: m_LocalPosition.x
       value: 5
