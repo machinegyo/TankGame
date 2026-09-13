@@ -67,6 +67,7 @@ public class SpawnManager : MonoBehaviour
                     if (NavMesh.SamplePosition(spawnPoint.position, out navHit, 50.0f, NavMesh.AllAreas))
                     {
                         GameObject enemy = Instantiate(enemyPrefab, navHit.position, spawnPoint.rotation);
+                        totalSpawnedSoFar++;
                         UpdateEnemyCount();
                     }
                     UpdateEnemyCount(); // 敵追加時に総数を再カウント
