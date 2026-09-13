@@ -17,3 +17,4 @@ MonoBehaviour:
   compatibleBullets:
   - {fileID: 11400000, guid: 8bf621fe41d118a4b8ee72b1c3dfe6f6, type: 2}
   defaultBulletIndex: 0
+  muzzleFlashPrefab: {fileID: 3558900739651054054, guid: a4bd60bd62bab8341a60828cd38e8de9, type: 3}

@@ -32,13 +32,15 @@ public class Shooter
     private float totalReloadTime;    // 装填時間リセット
     private Dictionary<string, BulletType> bulletTypes;
     //private BulletType currentBulletParameters;
+    private GameObject muzzleFlashPrefab;
 
-    public Shooter(BulletData bulletData, GameObject firePoint, float reloadTime)
+    public Shooter(BulletData bulletData, GameObject firePoint, float reloadTime, GameObject muzzleFlashPrefab)
     {
         this.currentBullet = bulletData;
         //this.bulletPrefab = bulletPrefab;
         this.firePoint = firePoint;
         this.reloadTime = reloadTime;
+        this.muzzleFlashPrefab = muzzleFlashPrefab;
         isReloading = false;
         currentReloadTime = 0.0f;
         //bulletTypes = new Dictionary<string, BulletType>();
@@ -96,6 +98,19 @@ public class Shooter
                 );
                 Rigidbody rb = bullet.GetComponent<Rigidbody>();
                 rb.AddForce(firePoint.transform.forward * currentBullet.speed, ForceMode.VelocityChange);
+
+                // マズルフラッシュ再生
+                if (muzzleFlashPrefab != null)
+                {
+                    GameObject flash = GameObject.Instantiate(
+                        muzzleFlashPrefab,
+                        firePoint.transform.position,
+                        firePoint.transform.rotation
+                    );
+                    ParticleSystem ps = flash.GetComponent<ParticleSystem>();
+                    float duration = ps != null ? ps.main.duration : 1.0f;
+                    GameObject.Destroy(flash, duration);
+                }
 
                 // 装填時間リセット
                 StartReload(reloadTime);

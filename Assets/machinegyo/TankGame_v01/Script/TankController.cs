@@ -78,7 +78,7 @@ public class TankController : MonoBehaviour
         WeaponData weapon = vehicleData.weapons[0];
         BulletData bullet = weapon.compatibleBullets[weapon.defaultBulletIndex];
 
-        shooter = new Shooter(bullet, firePoint, weapon.reloadTime);
+        shooter = new Shooter(bullet, firePoint, weapon.reloadTime, weapon.muzzleFlashPrefab);
         //shooter.SetBulletType("88mm");
 
         currentHitPoint = vehicleData.hitPoint;
