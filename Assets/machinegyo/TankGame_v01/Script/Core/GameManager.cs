@@ -1,6 +1,8 @@
 ﻿using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
+using System.Collections;
 
 public class GameManager : MonoBehaviour
 {
@@ -17,7 +19,11 @@ public class GameManager : MonoBehaviour
     public int killCount;
     public float HitRate => shotCount > 0 ? (float)hitCount / shotCount * 100f : 0f;
 
-
+    [Header("リザルト遷移演出")]
+    public float resultDelay = 10.0f;      // 撃破/被撃破後、遷移まで待つ秒数
+    public float fadeDuration = 3.0f;     // フェードアウトにかける秒数
+    public CanvasGroup fadeCanvasGroup;    // 全画面黒画像のCanvasGroup(DontDestroyOnLoad配下)
+    private Coroutine resultTransitionCoroutine;    // コルーチンの参照を保持しておき、次にミッションを開始するタイミングで、もし古い遷移がまだ残っていたらStopCoroutineで確実に止めてからリセットする
 
     void Awake()
     {
@@ -66,6 +72,18 @@ public class GameManager : MonoBehaviour
 
     public void LoadGame(string missionSceneName)
     {
+        // 前のミッションのリザルト遷移演出が残っていたら破棄する
+        if (resultTransitionCoroutine != null)
+        {
+            StopCoroutine(resultTransitionCoroutine);
+            resultTransitionCoroutine = null;
+        }
+        if (fadeCanvasGroup != null)
+        {
+            fadeCanvasGroup.alpha = 0f;
+            fadeCanvasGroup.blocksRaycasts = false;
+        }
+
         ResetStats();   // ミッション開始直前に必ずリセット
         SceneManager.LoadScene(missionSceneName, LoadSceneMode.Single);
         isInGame = true;
@@ -94,19 +112,95 @@ public class GameManager : MonoBehaviour
 
     public void Victory()
     {
+        if (!isInGame) return;   // 勝敗が既に確定済みなら二重発火させない
         Debug.Log("勝利");
-        LoadResult();
 
         isInGame = false;
         isVictory = true;
+        resultTransitionCoroutine = StartCoroutine(TransitionToResult());
     }
 
     public void Defeat()
     {
+        if (!isInGame) return;   // 勝敗が既に確定済みなら二重発火させない
         Debug.Log("敗北");
-        LoadResult();
 
         isInGame = false;
         isVictory = false;
+        resultTransitionCoroutine = StartCoroutine(TransitionToResult());
+    }
+
+    private IEnumerator TransitionToResult()
+    {
+        bool skipped = false;
+
+        yield return StartCoroutine(WaitForDelayOrSkip(resultDelay, (result) => skipped = result));
+
+        // クリックでスキップされていたら、フェードアウトも即座に終わらせる
+        float actualFadeDuration = skipped ? 0f : fadeDuration;
+        yield return StartCoroutine(FadeOut(actualFadeDuration));
+
+        LoadResult();
+
+        yield return null;
+
+        yield return StartCoroutine(FadeIn(fadeDuration)); // フェードインは通常通りの速さで見せる
+
+        // 次回の演出のためにフェードを元(透明)に戻しておく
+        if (fadeCanvasGroup != null)
+        {
+            fadeCanvasGroup.alpha = 0f;
+            fadeCanvasGroup.blocksRaycasts = false;
+        }
+    }
+
+    // 指定秒数待つ。クリックされたら即座に抜け、スキップされたことをコールバックで通知
+    private IEnumerator WaitForDelayOrSkip(float duration, System.Action<bool> onComplete)
+    {
+        float timer = 0f;
+        while (timer < duration)
+        {
+            if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
+            {
+                onComplete(true); // スキップされた
+                yield break;
+            }
+            timer += Time.deltaTime;
+            yield return null;
+        }
+        onComplete(false); // 時間経過で正常終了
+    }
+
+    // 指定秒数かけてフェードアウト
+    private IEnumerator FadeOut(float duration)
+    {
+        
+        if (fadeCanvasGroup == null) yield break;
+        
+        fadeCanvasGroup.blocksRaycasts = true; // フェード中は下のUIへのクリックを防ぐ
+        float timer = 0f;
+        while (timer < duration)
+        {
+            timer += Time.deltaTime;
+            fadeCanvasGroup.alpha = Mathf.Clamp01(timer / duration * timer / duration);
+            yield return null;
+        }
+        fadeCanvasGroup.alpha = 1f;
+    }
+
+    private IEnumerator FadeIn(float duration)
+    {
+        if (fadeCanvasGroup == null) yield break;
+
+        fadeCanvasGroup.blocksRaycasts = true;
+        float timer = 0f;
+        while (timer < duration)
+        {
+            timer += Time.deltaTime;
+            fadeCanvasGroup.alpha = 1f - Mathf.Clamp01(timer / duration);
+            yield return null;
+        }
+        fadeCanvasGroup.alpha = 0f;
+        fadeCanvasGroup.blocksRaycasts = false;
     }
 }
