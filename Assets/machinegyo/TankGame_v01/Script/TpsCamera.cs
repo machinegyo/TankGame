@@ -131,12 +131,38 @@ public class TpsCamera : MonoBehaviour
         isScoping = active;
         if (active && scopeTarget != null)
         {
+            isScoping = active;
             transform.position = scopeTarget.position;
             transform.rotation = scopeTarget.rotation;
         }
         else
         {
+            // スコープを抜ける直前に見ていた向きへ、TPSの軌道角(mouse.x/y)を同期する
+            if (scopeTarget != null)
+            {
+                SyncOrbitToDirection(scopeTarget.forward);
+            }
+            isScoping = active;
             target = normalTarget;
+        }
+    }
+
+    // スコープを抜ける瞬間に、TPS側の軌道角を今の向きに合わせて逆算する
+    // 指定した向き(viewForward)を見ている状態になるよう、mouse.x/yを逆算する
+    private void SyncOrbitToDirection(Vector3 viewForward)
+    {
+        // カメラは常にtargetを注視するため、カメラ位置の方向は視線の逆向きになる
+        //Vector3 offsetDir = -viewForward.normalized;
+        Vector3 offsetDir = viewForward.normalized;
+
+        float clampedY = Mathf.Clamp(-offsetDir.y, -1f, 1f);
+        mouse.y = Mathf.Acos(clampedY) / Mathf.PI;
+        mouse.y = Mathf.Clamp(mouse.y, -0.3f + 0.5f, 0.3f + 0.5f);
+
+        float sinY = Mathf.Sqrt(Mathf.Max(0f, 1f - clampedY * clampedY));
+        if (sinY > 0.0001f)
+        {
+            mouse.x = Mathf.Atan2(-offsetDir.z, offsetDir.x) / Mathf.PI;
         }
     }
 
