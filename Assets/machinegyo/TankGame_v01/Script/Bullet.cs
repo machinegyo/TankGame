@@ -50,7 +50,7 @@ public class BulletController : MonoBehaviour
         // 衝突したオブジェクトがtankであるかを判定
         TankController tank = collision.gameObject.GetComponent<TankController>();
 
-        Debug.DrawRay(collision.contacts[0].point, Vector3.up * 10f, Color.brown, 5f);
+        Debug.DrawRay(collision.contacts[0].point, Vector3.up * 10f, Color.red, 5f);
 
         if (tank == null) return;
 
