@@ -182,7 +182,7 @@ public class GameManager : MonoBehaviour
         while (timer < duration)
         {
             timer += Time.deltaTime;
-            fadeCanvasGroup.alpha = Mathf.Clamp01(timer / duration * timer / duration);
+            fadeCanvasGroup.alpha = Mathf.Clamp01(timer / duration * timer / duration);    // フェードを強くするため二乗にしている
             yield return null;
         }
         fadeCanvasGroup.alpha = 1f;
