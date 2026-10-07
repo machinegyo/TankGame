@@ -1882,7 +1882,7 @@ MonoBehaviour:
       m_Calls:
       - m_Target: {fileID: 1320751342}
         m_TargetAssemblyTypeName: SceneTransitionButton, Assembly-CSharp
-        m_MethodName: LoadTitle
+        m_MethodName: LoadMissionSelect
         m_Mode: 1
         m_Arguments:
           m_ObjectArgument: {fileID: 0}
