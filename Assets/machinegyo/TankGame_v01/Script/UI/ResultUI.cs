@@ -17,11 +17,11 @@ public class ResultUI : MonoBehaviour
 
         if (GameManager.instance.isVictory)
         {
-            resultText.color = Color.green;
+            resultText.color = new Color(29f / 255f, 255f / 255f, 38f / 255f, 1.0f);
         }
         else
         {
-            resultText.color = Color.red;
+            resultText.color = new Color(255f / 255f, 20f / 255f, 20f / 255f, 1.0f);
         }
         
         if (missionNameText != null)
