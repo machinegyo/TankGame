@@ -25,6 +25,8 @@ public class GameManager : MonoBehaviour
     public CanvasGroup fadeCanvasGroup;    // 全画面黒画像のCanvasGroup(DontDestroyOnLoad配下)
     private Coroutine resultTransitionCoroutine;    // コルーチンの参照を保持しておき、次にミッションを開始するタイミングで、もし古い遷移がまだ残っていたらStopCoroutineで確実に止めてからリセットする
 
+    [Header("入力")]
+    public InputAction retryAction = new InputAction("Retry", InputActionType.Button, "<Keyboard>/F12");
     private string currentMissionName = "Game";    // 現在のミッション名を保持（リトライ用）
 
     void Awake()
@@ -117,6 +119,28 @@ public class GameManager : MonoBehaviour
     public void Retry()
     {
         LoadGame(currentMissionName);
+    }
+    void OnEnable()
+    {
+        retryAction.performed += OnRetryPerformed;
+        retryAction.Enable();
+    }
+
+    void OnDisable()
+    {
+        retryAction.performed -= OnRetryPerformed;
+        retryAction.Disable();
+    }
+
+    private void OnRetryPerformed(InputAction.CallbackContext context)
+    {
+        if (CanRetry()) Retry();
+    }
+
+    private bool CanRetry()
+    {
+        string scene = SceneManager.GetActiveScene().name;
+        return scene == currentMissionName || scene == "Result";
     }
 
     public void Victory()
