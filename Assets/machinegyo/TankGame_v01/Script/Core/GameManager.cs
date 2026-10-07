@@ -28,6 +28,7 @@ public class GameManager : MonoBehaviour
     [Header("入力")]
     public InputAction retryAction = new InputAction("Retry", InputActionType.Button, "<Keyboard>/F12");
     private string currentMissionName = "Game";    // 現在のミッション名を保持（リトライ用）
+    public string CurrentMissionName => currentMissionName;    // リザルト用
 
     void Awake()
     {

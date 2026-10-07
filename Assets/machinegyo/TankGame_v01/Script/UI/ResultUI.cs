@@ -4,6 +4,7 @@ using TMPro;
 public class ResultUI : MonoBehaviour
 {
     public TextMeshProUGUI resultText;
+    public TextMeshProUGUI missionNameText;
     public TextMeshProUGUI clearTimeText;
     public TextMeshProUGUI shotCountText;
     public TextMeshProUGUI hitCountText;
@@ -21,6 +22,11 @@ public class ResultUI : MonoBehaviour
         else
         {
             resultText.color = Color.red;
+        }
+        
+        if (missionNameText != null)
+        {
+            missionNameText.text = GameManager.instance.CurrentMissionName;
         }
         resultText.text = GameManager.instance.isVictory ? "VICTORY" : "DEFEAT";
         clearTimeText.text = "Time: " + FormatTime(GameManager.instance.clearTime);
