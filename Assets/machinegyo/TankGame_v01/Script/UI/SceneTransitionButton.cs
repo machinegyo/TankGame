@@ -25,4 +25,8 @@ public class SceneTransitionButton : MonoBehaviour
     {
         GameManager.instance.LoadTitle();
     }
+    public void Retry()
+    {
+        GameManager.instance.Retry();
+    }
 }

@@ -25,6 +25,8 @@ public class GameManager : MonoBehaviour
     public CanvasGroup fadeCanvasGroup;    // 全画面黒画像のCanvasGroup(DontDestroyOnLoad配下)
     private Coroutine resultTransitionCoroutine;    // コルーチンの参照を保持しておき、次にミッションを開始するタイミングで、もし古い遷移がまだ残っていたらStopCoroutineで確実に止めてからリセットする
 
+    private string currentMissionName = "Game";    // 現在のミッション名を保持（リトライ用）
+
     void Awake()
     {
         if (instance != null)
@@ -84,13 +86,15 @@ public class GameManager : MonoBehaviour
             fadeCanvasGroup.blocksRaycasts = false;
         }
 
+        currentMissionName = missionSceneName;
         ResetStats();   // ミッション開始直前に必ずリセット
         SceneManager.LoadScene(missionSceneName, LoadSceneMode.Single);
         isInGame = true;
     }
     // 後方互換用（既存のGameシーンをそのまま使う場合はこちらも残せる）
-    public void LoadGame()
+    public void LoadGameDefault()
     {
+        currentMissionName = "Game";
         ResetStats();   // ミッション開始直前に必ずリセット
         SceneManager.LoadScene("Game", LoadSceneMode.Single);
         isInGame = true;
@@ -108,6 +112,11 @@ public class GameManager : MonoBehaviour
 
         Cursor.visible = true;
         Cursor.lockState = CursorLockMode.None;
+    }
+
+    public void Retry()
+    {
+        LoadGame(currentMissionName);
     }
 
     public void Victory()
