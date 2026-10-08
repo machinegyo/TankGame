@@ -77,12 +77,17 @@ public class GameManager : MonoBehaviour
 
     public void LoadGame(string missionSceneName)
     {
-        // 前のミッションのリザルト遷移演出が残っていたら破棄する
-        if (resultTransitionCoroutine != null)
-        {
-            StopCoroutine(resultTransitionCoroutine);
-            resultTransitionCoroutine = null;
-        }
+        //// 前のミッションのリザルト遷移演出が残っていたら破棄する
+        //if (resultTransitionCoroutine != null)
+        //{
+        //    StopCoroutine(resultTransitionCoroutine);
+        //    resultTransitionCoroutine = null;
+        //}
+
+        // 進行中のリザルト遷移演出を、子コルーチン(FadeOutなど)も含めてすべて止める
+        StopAllCoroutines();
+        resultTransitionCoroutine = null;
+
         if (fadeCanvasGroup != null)
         {
             fadeCanvasGroup.alpha = 0f;
