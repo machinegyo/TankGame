@@ -619,6 +619,23 @@ MonoBehaviour:
   resultDelay: 1
   fadeDuration: 2
   fadeCanvasGroup: {fileID: 217464550}
+  retryAction:
+    m_Name: Retry
+    m_Type: 1
+    m_ExpectedControlType: 
+    m_Id: a13005c0-895c-4e54-8408-31e6def15968
+    m_Processors: 
+    m_Interactions: 
+    m_SingletonActionBindings:
+    - m_Name: 
+      m_Id: b6509ddd-3bd0-4b92-9a32-71a92fe7330f
+      m_Path: <Keyboard>/F12
+      m_Interactions: 
+      m_Processors: 
+      m_Groups: 
+      m_Action: Retry
+      m_Flags: 0
+    m_Flags: 0
 --- !u!4 &1547244166
 Transform:
   m_ObjectHideFlags: 0
@@ -647,6 +664,7 @@ GameObject:
   - component: {fileID: 1661033450}
   - component: {fileID: 1661033449}
   - component: {fileID: 1661033448}
+  - component: {fileID: 1661033451}
   m_Layer: 5
   m_Name: StartButton
   m_TagString: Untagged
@@ -718,8 +736,8 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 1547244165}
-        m_TargetAssemblyTypeName: GameManager, Assembly-CSharp
+      - m_Target: {fileID: 5322083693645182597}
+        m_TargetAssemblyTypeName: SceneTransitionButton, Assembly-CSharp
         m_MethodName: LoadMissionSelect
         m_Mode: 1
         m_Arguments:
@@ -768,6 +786,18 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1661033446}
   m_CullTransparentMesh: 1
+--- !u!114 &1661033451
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1661033446}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a158ce00ab0ef284ba08949fea27ce08, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SceneTransitionButton
 --- !u!1 &1779130140
 GameObject:
   m_ObjectHideFlags: 0
@@ -1002,6 +1032,74 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 50, y: -30, z: 0}
+--- !u!1001 &5322083693645182595
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 7074432184203540222, guid: fabdbd38b5e51c942a81e2153f91e854, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7074432184203540222, guid: fabdbd38b5e51c942a81e2153f91e854, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7074432184203540222, guid: fabdbd38b5e51c942a81e2153f91e854, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7074432184203540222, guid: fabdbd38b5e51c942a81e2153f91e854, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7074432184203540222, guid: fabdbd38b5e51c942a81e2153f91e854, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7074432184203540222, guid: fabdbd38b5e51c942a81e2153f91e854, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7074432184203540222, guid: fabdbd38b5e51c942a81e2153f91e854, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7074432184203540222, guid: fabdbd38b5e51c942a81e2153f91e854, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7074432184203540222, guid: fabdbd38b5e51c942a81e2153f91e854, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7074432184203540222, guid: fabdbd38b5e51c942a81e2153f91e854, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8815712299493266009, guid: fabdbd38b5e51c942a81e2153f91e854, type: 3}
+      propertyPath: m_Name
+      value: SceneTransitionButton
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: fabdbd38b5e51c942a81e2153f91e854, type: 3}
+--- !u!114 &5322083693645182597 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 2920463467519547679, guid: fabdbd38b5e51c942a81e2153f91e854, type: 3}
+  m_PrefabInstance: {fileID: 5322083693645182595}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a158ce00ab0ef284ba08949fea27ce08, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SceneTransitionButton
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -1011,3 +1109,4 @@ SceneRoots:
   - {fileID: 1273963770}
   - {fileID: 1214167547}
   - {fileID: 494804679}
+  - {fileID: 5322083693645182595}

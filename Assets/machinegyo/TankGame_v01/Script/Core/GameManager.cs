@@ -60,13 +60,17 @@ public class GameManager : MonoBehaviour
 
     public void LoadTitle()
     {
-        Debug.Log("LoadTitle called from SceneTransitionButton");
+        Time.timeScale = 1f;    // シーンを読み込む処理でリセット（Pause等からへの遷移を考慮）
+
+        //Debug.Log("LoadTitle called from SceneTransitionButton");
         Debug.Log("GameManager.instance: " + GameManager.instance);
         SceneManager.LoadScene("Title");
     }
 
     public void LoadMissionSelect()
     {
+        Time.timeScale = 1f;    // シーンを読み込む処理でリセット（Pause等からへの遷移を考慮）
+        isInGame = false;    // ミッション選択に戻ったらゲーム中ではなくなる
         SceneManager.LoadScene("MissionSelect");
     }
 
@@ -77,6 +81,8 @@ public class GameManager : MonoBehaviour
 
     public void LoadGame(string missionSceneName)
     {
+        Time.timeScale = 1f;    // シーンを読み込む処理でリセット（Pause等からへの遷移を考慮）
+
         //// 前のミッションのリザルト遷移演出が残っていたら破棄する
         //if (resultTransitionCoroutine != null)
         //{

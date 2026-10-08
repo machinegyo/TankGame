@@ -583,7 +583,7 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 306395575}
+      - m_Target: {fileID: 577077226}
         m_TargetAssemblyTypeName: SceneTransitionButton, Assembly-CSharp
         m_MethodName: Retry
         m_Mode: 1
@@ -953,6 +953,74 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 557933565}
   m_CullTransparentMesh: 1
+--- !u!1001 &577077225
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 7074432184203540222, guid: fabdbd38b5e51c942a81e2153f91e854, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 492.74323
+      objectReference: {fileID: 0}
+    - target: {fileID: 7074432184203540222, guid: fabdbd38b5e51c942a81e2153f91e854, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -0.00001
+      objectReference: {fileID: 0}
+    - target: {fileID: 7074432184203540222, guid: fabdbd38b5e51c942a81e2153f91e854, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 984.9287
+      objectReference: {fileID: 0}
+    - target: {fileID: 7074432184203540222, guid: fabdbd38b5e51c942a81e2153f91e854, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7074432184203540222, guid: fabdbd38b5e51c942a81e2153f91e854, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7074432184203540222, guid: fabdbd38b5e51c942a81e2153f91e854, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7074432184203540222, guid: fabdbd38b5e51c942a81e2153f91e854, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7074432184203540222, guid: fabdbd38b5e51c942a81e2153f91e854, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7074432184203540222, guid: fabdbd38b5e51c942a81e2153f91e854, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7074432184203540222, guid: fabdbd38b5e51c942a81e2153f91e854, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8815712299493266009, guid: fabdbd38b5e51c942a81e2153f91e854, type: 3}
+      propertyPath: m_Name
+      value: SceneTransitionButton
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: fabdbd38b5e51c942a81e2153f91e854, type: 3}
+--- !u!114 &577077226 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 2920463467519547679, guid: fabdbd38b5e51c942a81e2153f91e854, type: 3}
+  m_PrefabInstance: {fileID: 577077225}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a158ce00ab0ef284ba08949fea27ce08, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SceneTransitionButton
 --- !u!1 &629091273
 GameObject:
   m_ObjectHideFlags: 0
@@ -1880,7 +1948,7 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 1320751342}
+      - m_Target: {fileID: 577077226}
         m_TargetAssemblyTypeName: SceneTransitionButton, Assembly-CSharp
         m_MethodName: LoadMissionSelect
         m_Mode: 1
@@ -3043,3 +3111,4 @@ SceneRoots:
   - {fileID: 290569476}
   - {fileID: 819593757}
   - {fileID: 2098471832}
+  - {fileID: 577077225}

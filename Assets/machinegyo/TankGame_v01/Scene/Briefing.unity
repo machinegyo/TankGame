@@ -294,7 +294,7 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 358547409}
+      - m_Target: {fileID: 1809917762}
         m_TargetAssemblyTypeName: SceneTransitionButton, Assembly-CSharp
         m_MethodName: LoadMission
         m_Mode: 5
@@ -672,6 +672,74 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1001 &1809917761
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 7074432184203540222, guid: fabdbd38b5e51c942a81e2153f91e854, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 581.6316
+      objectReference: {fileID: 0}
+    - target: {fileID: 7074432184203540222, guid: fabdbd38b5e51c942a81e2153f91e854, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 276.45316
+      objectReference: {fileID: 0}
+    - target: {fileID: 7074432184203540222, guid: fabdbd38b5e51c942a81e2153f91e854, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -34.26356
+      objectReference: {fileID: 0}
+    - target: {fileID: 7074432184203540222, guid: fabdbd38b5e51c942a81e2153f91e854, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7074432184203540222, guid: fabdbd38b5e51c942a81e2153f91e854, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7074432184203540222, guid: fabdbd38b5e51c942a81e2153f91e854, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7074432184203540222, guid: fabdbd38b5e51c942a81e2153f91e854, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7074432184203540222, guid: fabdbd38b5e51c942a81e2153f91e854, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7074432184203540222, guid: fabdbd38b5e51c942a81e2153f91e854, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7074432184203540222, guid: fabdbd38b5e51c942a81e2153f91e854, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8815712299493266009, guid: fabdbd38b5e51c942a81e2153f91e854, type: 3}
+      propertyPath: m_Name
+      value: SceneTransitionButton
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: fabdbd38b5e51c942a81e2153f91e854, type: 3}
+--- !u!114 &1809917762 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 2920463467519547679, guid: fabdbd38b5e51c942a81e2153f91e854, type: 3}
+  m_PrefabInstance: {fileID: 1809917761}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a158ce00ab0ef284ba08949fea27ce08, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SceneTransitionButton
 --- !u!1 &1881055630
 GameObject:
   m_ObjectHideFlags: 0
@@ -774,6 +842,67 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0, y: 0}
+--- !u!1001 &5890775285425088905
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 2311207997718192153, guid: b2aea423fb6bb334887d7fb83733cfce, type: 3}
+      propertyPath: m_Name
+      value: BackOnEscapeFromBriefing
+      objectReference: {fileID: 0}
+    - target: {fileID: 5482125806826247635, guid: b2aea423fb6bb334887d7fb83733cfce, type: 3}
+      propertyPath: onBack.m_PersistentCalls.m_Calls.Array.data[0].m_Target
+      value: 
+      objectReference: {fileID: 1809917762}
+    - target: {fileID: 7674033460176256482, guid: b2aea423fb6bb334887d7fb83733cfce, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 581.6316
+      objectReference: {fileID: 0}
+    - target: {fileID: 7674033460176256482, guid: b2aea423fb6bb334887d7fb83733cfce, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 276.45316
+      objectReference: {fileID: 0}
+    - target: {fileID: 7674033460176256482, guid: b2aea423fb6bb334887d7fb83733cfce, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -34.26356
+      objectReference: {fileID: 0}
+    - target: {fileID: 7674033460176256482, guid: b2aea423fb6bb334887d7fb83733cfce, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7674033460176256482, guid: b2aea423fb6bb334887d7fb83733cfce, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7674033460176256482, guid: b2aea423fb6bb334887d7fb83733cfce, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7674033460176256482, guid: b2aea423fb6bb334887d7fb83733cfce, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7674033460176256482, guid: b2aea423fb6bb334887d7fb83733cfce, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7674033460176256482, guid: b2aea423fb6bb334887d7fb83733cfce, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7674033460176256482, guid: b2aea423fb6bb334887d7fb83733cfce, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: b2aea423fb6bb334887d7fb83733cfce, type: 3}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -782,3 +911,5 @@ SceneRoots:
   - {fileID: 275485619}
   - {fileID: 1739591854}
   - {fileID: 1881055634}
+  - {fileID: 5890775285425088905}
+  - {fileID: 1809917761}
