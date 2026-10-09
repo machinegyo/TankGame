@@ -18,6 +18,8 @@ public class MoveTurret : MonoBehaviour
 
     // NPC用
     private Transform target = null;
+    private bool hasAim = false;
+    private Vector3 aimPosition;
 
     void Start()
     {
@@ -77,28 +79,32 @@ public class MoveTurret : MonoBehaviour
 
     protected virtual void HandleEnemyTurretMovement()
     {
-        if (target != null)
+        if (!hasAim) return;    // 狙う先がなければ、今の向きのまま
+
+        //if (target != null)
+        //{
+        //    lastKnownPosition = target.transform.position;
+
+        // ワールド座標でターゲットへの方向を計算
+        //Vector3 worldDirection = (lastKnownPosition - transform.position).normalized;
+        Vector3 worldDirection = (aimPosition - transform.position).normalized;
+
+        // 親オブジェクト（車体）のローカル空間に変換
+        Vector3 localDirection = transform.parent.InverseTransformDirection(worldDirection);
+
+        // Y軸の角度のみ使用（左右角度）
+        float targetAngle = Mathf.Atan2(localDirection.x, localDirection.z) * Mathf.Rad2Deg;
+
+        float currentY = transform.localEulerAngles.y;
+        if (currentY > 180f)
         {
-            lastKnownPosition = target.transform.position;
-
-            // ワールド座標でターゲットへの方向を計算
-            Vector3 worldDirection = (lastKnownPosition - transform.position).normalized;
-
-            // 親オブジェクト（車体）のローカル空間に変換
-            Vector3 localDirection = transform.parent.InverseTransformDirection(worldDirection);
-
-            // Y軸の角度のみ使用（左右角度）
-            float targetAngle = Mathf.Atan2(localDirection.x, localDirection.z) * Mathf.Rad2Deg;
-
-            float currentY = transform.localEulerAngles.y;
-            if (currentY > 180f)
-            {
-                currentY -= 360f;
-            }
-
-            float newY = Mathf.MoveTowardsAngle(currentY, targetAngle, speed * Time.deltaTime);
-            transform.localEulerAngles = new Vector3(0f, newY, 0f);
+            currentY -= 360f;
         }
+
+        float newY = Mathf.MoveTowardsAngle(currentY, targetAngle, speed * Time.deltaTime);
+        transform.localEulerAngles = new Vector3(0f, newY, 0f);
+
+        //}
     }
 
     // 移動目標を設定
@@ -113,5 +119,16 @@ public class MoveTurret : MonoBehaviour
         {
             target = newTarget.transform;
         }
+    }
+
+    public void SetAimPosition(Vector3 pos)
+    {
+        aimPosition = pos;
+        hasAim = true;
+    }
+
+    public void ClearAim()
+    {
+        hasAim = false;
     }
 }

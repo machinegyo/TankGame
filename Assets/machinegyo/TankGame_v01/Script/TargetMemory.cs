@@ -1,0 +1,85 @@
+﻿using UnityEngine;
+using UnityEngine.AI;
+
+[RequireComponent(typeof(VisionSensor))]
+public class TargetMemory : MonoBehaviour
+{
+    [Header("予測")]
+    public float maxPredictionTime = 3f;     // 見失ってから、この秒数までは進行方向へ位置を進めて予測する
+    public float velocitySmoothing = 0.2f;   // 速度の平滑化（0〜1、大きいほど新しい値を優先）
+
+    public bool HasMemory { get; private set; }
+    public Vector3 LastKnownCenter { get; private set; }
+    public Vector3 LastKnownVelocity { get; private set; }    // 水平方向のみ
+    public float LastSeenTime { get; private set; } = -999f;
+    public float TimeSinceSeen => Time.time - LastSeenTime;
+
+    private VisionSensor sensor;
+    private Vector3 prevCenter;
+    private bool hasPrev;
+    private float heightAbovePivot;    // 車体の中心が、基準位置(底面)よりどれだけ上か
+
+    void Awake()
+    {
+        sensor = GetComponent<VisionSensor>();
+    }
+
+    void Update()
+    {
+        if (sensor.canSee && sensor.TryGetTargetCenter(out Vector3 center))
+        {
+            if (hasPrev && Time.deltaTime > 0f)
+            {
+                Vector3 v = (center - prevCenter) / Time.deltaTime;
+                v.y = 0f;
+                LastKnownVelocity = Vector3.Lerp(LastKnownVelocity, v, velocitySmoothing);
+            }
+            prevCenter = center;
+            hasPrev = true;
+
+            LastKnownCenter = center;
+            LastSeenTime = Time.time;
+            HasMemory = true;
+            if (sensor.Target != null) heightAbovePivot = center.y - sensor.Target.position.y;
+        }
+        else
+        {
+            hasPrev = false;    // 見失っている間は、次に見えたときに速度を計算し直す
+        }
+    }
+
+    // 今、狙うべき座標。見えていれば現在位置、見えなければ予測位置。記憶がなければfalse
+    public bool TryGetAimPosition(out Vector3 pos)
+    {
+        pos = Vector3.zero;
+        if (!HasMemory) return false;
+
+        if (sensor.canSee && sensor.TryGetTargetCenter(out Vector3 center))
+        {
+            pos = center;
+            return true;
+        }
+
+        float t = Mathf.Min(TimeSinceSeen, maxPredictionTime);
+        Vector3 predicted = LastKnownCenter + LastKnownVelocity * t;
+
+        // 予測が地形の中や通れない場所にならないよう、NavMesh上に補正する
+        if (NavMesh.SamplePosition(predicted, out NavMeshHit hit, 15f, NavMesh.AllAreas))
+        {
+            predicted = hit.position + Vector3.up * heightAbovePivot;
+        }
+
+        pos = predicted;
+        return true;
+    }
+
+    void OnDrawGizmos()
+    {
+        if (!Application.isPlaying) return;
+        if (TryGetAimPosition(out Vector3 p))
+        {
+            Gizmos.color = (sensor != null && sensor.canSee) ? Color.green : Color.yellow;
+            Gizmos.DrawWireSphere(p, 1f);
+        }
+    }
+}

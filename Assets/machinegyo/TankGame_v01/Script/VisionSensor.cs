@@ -19,14 +19,17 @@ public class VisionSensor : MonoBehaviour
     [Header("結果（確認用。外から書き換えない）")]
     public bool canSee;
     public float exposure;                  // 見えているサンプル点の割合（0〜1）
-    public Vector3 lastSeenPosition;
-    public float lastSeenTime = -999f;
+    //public Vector3 lastSeenPosition;
+    //public float lastSeenTime = -999f;
+
+    public Transform Target => target;
 
     private Transform target;
     private Collider[] targetColliders;
     private float nextCheckTime;
     private readonly RaycastHit[] hitBuffer = new RaycastHit[16];
     private readonly List<Vector3> points = new List<Vector3>();
+    
 
     void Update()
     {
@@ -67,11 +70,11 @@ public class VisionSensor : MonoBehaviour
         exposure = points.Count > 0 ? (float)visible / points.Count : 0f;
         bool nowSee = visible > 0;
 
-        if (nowSee)
-        {
-            lastSeenPosition = target.position;
-            lastSeenTime = Time.time;
-        }
+        //if (nowSee)
+        //{
+        //    lastSeenPosition = target.position;
+        //    lastSeenTime = Time.time;
+        //}
         if (nowSee != canSee)
         {
             Debug.Log($"{name}: {(nowSee ? "発見" : "見失った")} (露出度 {exposure:F2})");
@@ -198,6 +201,26 @@ public class VisionSensor : MonoBehaviour
         UnityEditor.Handles.DrawLine(bottomLeft, bottomRight);
         UnityEditor.Handles.DrawLine(bottomRight, topRight);
 #endif
+    }
+
+    // 目標の全コライダーを囲む箱の中心（底面ではなく車体の中心あたり）
+    public bool TryGetTargetCenter(out Vector3 center)
+    {
+        center = Vector3.zero;
+        if (target == null || targetColliders == null) return false;
+
+        bool init = false;
+        Bounds b = default;
+        foreach (Collider c in targetColliders)
+        {
+            if (c == null || c.isTrigger) continue;
+            if (!init) { b = c.bounds; init = true; }
+            else b.Encapsulate(c.bounds);
+        }
+        if (!init) return false;
+
+        center = b.center;
+        return true;
     }
 
 }

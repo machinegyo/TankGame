@@ -25,7 +25,8 @@ public class MoveBarrel : MonoBehaviour
         isPlayer = transform.root.CompareTag("Player"); // 一番親のタグでプレイヤーオブジェクトかどうかを判定
 
         // NPCのターゲットとなるオブジェクトを取得し設定
-        SetTargetPosition(new Vector3(100.0f, 100000.0f, 100.0f));
+        //SetTargetPosition(new Vector3(100.0f, 100000.0f, 100.0f));
+        SetTargetPosition(transform.position + transform.forward * 1000f);    // 初期目標の設定
     }
 
     // Update is called once per frame

@@ -517,6 +517,7 @@ GameObject:
   - component: {fileID: 1332047660962443182}
   - component: {fileID: 4601592079037477404}
   - component: {fileID: 6597253826195784356}
+  - component: {fileID: 3413239749640403933}
   m_Layer: 6
   m_Name: M4_Sherman
   m_TagString: Enemy
@@ -964,5 +965,22 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 3813490904079797099, guid: c965e1ca5ea0b4741ac4d1087c451de0, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 3413239749640403933}
   m_SourcePrefab: {fileID: 100100000, guid: c965e1ca5ea0b4741ac4d1087c451de0, type: 3}
+--- !u!114 &3413239749640403933
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6270032785049276220}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d6e60a8233828de4cbaba97fea3798a3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TargetMemory
+  maxPredictionTime: 3
+  velocitySmoothing: 0.2
