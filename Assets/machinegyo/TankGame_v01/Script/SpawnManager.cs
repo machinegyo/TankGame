@@ -86,18 +86,18 @@ public class SpawnManager : MonoBehaviour
         }
     }
 
-    public void EnemyDestroyed()
-    {
-        // 敵撃破時に総数を再カウント
-        UpdateEnemyCount();
-        currentEnemies--;
-        Debug.Log("currentEnemies: " + currentEnemies);
+    //public void EnemyDestroyed()
+    //{
+    //    // 敵撃破時に総数を再カウント
+    //    UpdateEnemyCount();
+    //    currentEnemies--;
+    //    Debug.Log("currentEnemies: " + currentEnemies);
 
-        if (currentEnemies <= 0)
-        {
-            GameManager.instance.Victory();
-        }
-    }
+    //    if (currentEnemies <= 0)
+    //    {
+    //        GameManager.instance.Victory();
+    //    }
+    //}
 
     // スポーンポイントをランダムに選択
     private Transform GetRandomSpawnPoint()

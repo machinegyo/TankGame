@@ -61,6 +61,7 @@ public class TankController : MonoBehaviour
 
     // プレイヤー用
     private bool isFiringButton = false;  // Input用フラグ
+    private bool isDead = false;    // 勝敗判定用
 
     // Input System用
     private Vector2 moveInput = Vector2.zero;
@@ -118,6 +119,11 @@ public class TankController : MonoBehaviour
                 navAgent.updateUpAxis = false;    // 起伏追従のため上方向の自動固定を解除する
                 navAgent.speed = agentSpeed;
             }
+        }
+
+        if (!isPlayer && MissionObjective.Current != null)
+        {
+            MissionObjective.Current.RegisterEnemy(this);
         }
     }
 
@@ -479,33 +485,40 @@ public class TankController : MonoBehaviour
     // 弾によるダメージ
     public void OnBulletHit(float damage)
     {
+        if (isDead) return;    // 同じフレームに複数の弾が当たっても、撃破処理は1回だけ
+
         currentHitPoint -= damage; // ヒットポイントを減らす
 
         if (currentHitPoint <= 0)
         {
             // 破壊
+            isDead = true;
             Destroy(gameObject);
             Instantiate(particleObject, this.transform.position, Quaternion.identity);
 
-
-            if (isPlayer)
+            if (MissionObjective.Current != null)
             {
-                GameManager.instance.Defeat();
+                MissionObjective.Current.ReportDestroyed(this);
             }
-            else
-            {
-                // 敵の撃破数を記録
-                if (GameManager.instance != null)
-                {
-                    GameManager.instance.killCount++;
-                }
 
-                // プレイヤーではなかったらスポーンマネージャーに敵の破壊を通知する
-                if (spawnManager != null)
-                {
-                    spawnManager.EnemyDestroyed();
-                }
-            }
+            //if (isPlayer)
+            //{
+            //    GameManager.instance.Defeat();
+            //}
+            //else
+            //{
+            //    // 敵の撃破数を記録
+            //    if (GameManager.instance != null)
+            //    {
+            //        GameManager.instance.killCount++;
+            //    }
+
+            //    // プレイヤーではなかったらスポーンマネージャーに敵の破壊を通知する
+            //    if (spawnManager != null)
+            //    {
+            //        spawnManager.EnemyDestroyed();
+            //    }
+            //}
 
         }
     }
