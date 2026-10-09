@@ -1,0 +1,203 @@
+﻿using System.Collections.Generic;
+using UnityEngine;
+
+public class VisionSensor : MonoBehaviour
+{
+    [Header("センサーの設定")]
+    public Transform eye;                   // 位置と向きの基準（車体や砲塔の子オブジェクト）
+    public float horizontalFov = 120f;      // 水平視野角（全体の角度）
+    public float verticalFov = 60f;         // 垂直視野角（全体の角度）
+    public float maxDistance = 300f;        // 最大視認距離
+    public float checkInterval = 0.2f;      // 判定の間隔（秒）
+
+    [Header("サンプル点")]
+    public int samplesPerAxis = 2;          // 各面の格子数（2なら1面4点、3なら1面9点）
+
+    [Header("デバッグ")]
+    public bool debugDraw = true;
+
+    [Header("結果（確認用。外から書き換えない）")]
+    public bool canSee;
+    public float exposure;                  // 見えているサンプル点の割合（0〜1）
+    public Vector3 lastSeenPosition;
+    public float lastSeenTime = -999f;
+
+    private Transform target;
+    private Collider[] targetColliders;
+    private float nextCheckTime;
+    private readonly RaycastHit[] hitBuffer = new RaycastHit[16];
+    private readonly List<Vector3> points = new List<Vector3>();
+
+    void Update()
+    {
+        if (Time.time < nextCheckTime) return;
+        nextCheckTime = Time.time + checkInterval;
+        Evaluate();
+    }
+
+    private void AcquireTarget()
+    {
+        GameObject player = GameObject.FindGameObjectWithTag("Player");
+        if (player == null) { target = null; return; }
+        target = player.transform;
+        targetColliders = player.GetComponentsInChildren<Collider>();
+    }
+
+    private void Evaluate()
+    {
+        if (target == null) AcquireTarget();
+        if (target == null)
+        {
+            canSee = false;
+            exposure = 0f;
+            return;
+        }
+
+        Transform origin = eye != null ? eye : transform;
+        CollectSamplePoints();
+
+        int visible = 0;
+        foreach (Vector3 p in points)
+        {
+            bool v = IsPointVisible(origin, p);
+            if (v) visible++;
+            if (debugDraw) Debug.DrawLine(origin.position, p, v ? Color.green : Color.red, checkInterval);
+        }
+
+        exposure = points.Count > 0 ? (float)visible / points.Count : 0f;
+        bool nowSee = visible > 0;
+
+        if (nowSee)
+        {
+            lastSeenPosition = target.position;
+            lastSeenTime = Time.time;
+        }
+        if (nowSee != canSee)
+        {
+            Debug.Log($"{name}: {(nowSee ? "発見" : "見失った")} (露出度 {exposure:F2})");
+        }
+        canSee = nowSee;
+    }
+
+    // 目標のコライダーの表面に、格子状のサンプル点を作る
+    private void CollectSamplePoints()
+    {
+        points.Clear();
+        int n = Mathf.Max(1, samplesPerAxis);
+
+        foreach (Collider col in targetColliders)
+        {
+            if (col == null || col.isTrigger) continue;
+            Bounds b = col.bounds;
+
+            for (int axis = 0; axis < 3; axis++)
+                for (int side = 0; side < 2; side++)
+                    for (int i = 0; i < n; i++)
+                        for (int j = 0; j < n; j++)
+                        {
+                            Vector3 t = Vector3.zero;
+                            t[axis] = side;
+                            t[(axis + 1) % 3] = n <= 1 ? 0.5f : (float)i / (n - 1);
+                            t[(axis + 2) % 3] = n <= 1 ? 0.5f : (float)j / (n - 1);
+
+                            Vector3 p = b.min + Vector3.Scale(t, b.size);
+                            points.Add(col.ClosestPoint(p));    // コライダーの表面に寄せる
+                        }
+        }
+    }
+
+    private bool IsPointVisible(Transform origin, Vector3 point)
+    {
+        Vector3 toPoint = point - origin.position;
+        float dist = toPoint.magnitude;
+        if (dist > maxDistance || dist < 0.01f) return false;
+        Vector3 dir = toPoint / dist;
+
+        // 視野角の判定（originの向き基準なので、車体や砲の傾きにも追従する）
+        Vector3 local = origin.InverseTransformDirection(dir);
+        float h = Mathf.Atan2(local.x, local.z) * Mathf.Rad2Deg;
+        float v = Mathf.Atan2(local.y, Mathf.Sqrt(local.x * local.x + local.z * local.z)) * Mathf.Rad2Deg;
+        if (Mathf.Abs(h) > horizontalFov * 0.5f) return false;
+        if (Mathf.Abs(v) > verticalFov * 0.5f) return false;
+
+        // 遮蔽の判定：自分以外で、一番手前に当たったものが目標なら見えている
+        int count = Physics.RaycastNonAlloc(origin.position, dir, hitBuffer, dist + 0.05f, ~0, QueryTriggerInteraction.Ignore);
+        float nearest = float.MaxValue;
+        Transform nearestRoot = null;
+        for (int k = 0; k < count; k++)
+        {
+            Transform root = hitBuffer[k].collider.transform.root;
+            if (root == transform.root) continue;       // 自分自身は無視
+            if (hitBuffer[k].distance < nearest)
+            {
+                nearest = hitBuffer[k].distance;
+                nearestRoot = root;
+            }
+        }
+        return nearestRoot == target.root;
+    }
+
+    // シーンビューで視野の水平範囲を表示（選択中のみ）
+    //void OnDrawGizmosSelected()
+    //{
+    //    Transform o = eye != null ? eye : transform;
+    //    float half = horizontalFov * 0.5f;
+    //    Gizmos.color = Color.yellow;
+    //    Gizmos.DrawRay(o.position, Quaternion.AngleAxis(-half, o.up) * o.forward * maxDistance);
+    //    Gizmos.DrawRay(o.position, Quaternion.AngleAxis(half, o.up) * o.forward * maxDistance);
+    //}
+
+    // シーンビューで視野の立体範囲を表示（選択中のみ）
+    void OnDrawGizmosSelected()
+    {
+        Transform o = eye != null ? eye : transform;
+
+#if UNITY_EDITOR
+        // ① 視野角から、先端（maxDistance）における四隅のローカル座標を計算
+        float hRad = horizontalFov * 0.5f * Mathf.Deg2Rad;
+        float vRad = verticalFov * 0.5f * Mathf.Deg2Rad;
+
+        float farH = Mathf.Tan(hRad) * maxDistance;
+        float farV = Mathf.Tan(vRad) * maxDistance;
+
+        // 目（起点）の位置
+        Vector3 origin = o.position;
+
+        // 四隅のローカルベクトルをワールド座標に変換
+        Vector3 topRight = o.TransformPoint(new Vector3(farH, farV, maxDistance));
+        Vector3 topLeft = o.TransformPoint(new Vector3(-farH, farV, maxDistance));
+        Vector3 bottomRight = o.TransformPoint(new Vector3(farH, -farV, maxDistance));
+        Vector3 bottomLeft = o.TransformPoint(new Vector3(-farH, -farV, maxDistance));
+
+        // ② 半透明の「面」を塗る（上下左右と奥の5面）
+        UnityEditor.Handles.color = new Color(1f, 0.92f, 0.016f, 0.3f); // 色と透明度
+
+        // 左面
+        UnityEditor.Handles.DrawAAConvexPolygon(origin, topLeft, bottomLeft);
+        // 右面
+        UnityEditor.Handles.DrawAAConvexPolygon(origin, bottomRight, topRight);
+        // 上面
+        UnityEditor.Handles.DrawAAConvexPolygon(origin, topRight, topLeft);
+        // 下面
+        UnityEditor.Handles.DrawAAConvexPolygon(origin, bottomLeft, bottomRight);
+        // 奥の面（底面）
+        UnityEditor.Handles.DrawAAConvexPolygon(topLeft, topRight, bottomRight, bottomLeft);
+
+        // ③ クッキリした「枠線」を描く
+        UnityEditor.Handles.color = new Color(1f, 0.92f, 0.016f, 0.5f); // 枠線は濃いめ
+
+        // 起点から四隅への直線
+        UnityEditor.Handles.DrawLine(origin, topRight);
+        UnityEditor.Handles.DrawLine(origin, topLeft);
+        UnityEditor.Handles.DrawLine(origin, bottomRight);
+        UnityEditor.Handles.DrawLine(origin, bottomLeft);
+
+        // 先端の四角い枠線
+        UnityEditor.Handles.DrawLine(topRight, topLeft);
+        UnityEditor.Handles.DrawLine(topLeft, bottomLeft);
+        UnityEditor.Handles.DrawLine(bottomLeft, bottomRight);
+        UnityEditor.Handles.DrawLine(bottomRight, topRight);
+#endif
+    }
+
+}
