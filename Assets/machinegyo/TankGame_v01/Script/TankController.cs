@@ -456,13 +456,19 @@ public class TankController : MonoBehaviour
             tacticalZ = 0f;
         }
 
+        // 到着の減速：目的地の手前で止まれる速度までに制限する
+        float remaining = Mathf.Max(0f, distanceToTarget - stopDist);
+        float vLimit = Mathf.Sqrt(2f * vehicleData.deceleration * 0.8f * remaining);    // 0.8は余裕
+        float arriveRatio = Mathf.Clamp01(vLimit / vehicleData.tankSpeed);
+
         // 戦術判断（近づく/離れる/静止）と操舵の前後成分(crossProductFB)を合成。最高速度に対する割合の速度を合成。
         //float z = tacticalZ * crossProductFB * speedRatio;
         float z;
         if (tacticalZ > 0f)
         {
             // 近づくとき：向きが合っている分だけ進む。後ろの目標には、バックせず、その場で向きを変える
-            z = Mathf.Max(0f, facing) * speedRatio;
+            //z = Mathf.Max(0f, facing) * speedRatio;
+            z = Mathf.Max(0f, facing) * Mathf.Min(speedRatio, arriveRatio);
         }
         else
         {
@@ -591,29 +597,52 @@ public class TankController : MonoBehaviour
         return sqrMagnitudeDifference <= tolerance * tolerance;
     }
 
+    //private Vector3 CalculateSeparationDirection()
+    //{
+    //    Vector3 separationDirection = Vector3.zero;
+    //    Collider[] colliders = Physics.OverlapSphere(transform.position, separationRadius);
+    //    foreach (Collider collider in colliders)
+    //    {
+    //        if (collider.gameObject != gameObject)
+    //        {
+    //            Vector3 separationVector = transform.position - collider.transform.position;
+    //            float separationDistance = separationVector.magnitude;
+
+    //            // 分離距離内にある場合、遠ざかる方向ベクトルを加算
+    //            if (separationDistance < separationDistanceThreshold)
+    //            {
+    //                float normalizedDistance = 1 - (separationDistance / separationDistanceThreshold); // 距離が近い程強く分離させる
+    //                separationDirection += separationVector.normalized;
+    //            }
+    //        }
+    //    }
+
+    //    separationDirection.Normalize();
+
+    //    return separationDirection;
+    //}
     private Vector3 CalculateSeparationDirection()
     {
         Vector3 separationDirection = Vector3.zero;
-        Collider[] colliders = Physics.OverlapSphere(transform.position, separationRadius);
+        var counted = new HashSet<Transform>();
+        Collider[] colliders = Physics.OverlapSphere(transform.position, separationDistanceThreshold);
+
         foreach (Collider collider in colliders)
         {
-            if (collider.gameObject != gameObject)
-            {
-                Vector3 separationVector = transform.position - collider.transform.position;
-                float separationDistance = separationVector.magnitude;
+            Transform root = collider.transform.root;
+            if (root == transform.root) continue;           // 自分自身（子のコライダーも）
+            if (!root.CompareTag("Enemy")) continue;        // 離れる相手は、敵同士だけ
+            if (!counted.Add(root)) continue;               // 1両につき1回だけ数える
 
-                // 分離距離内にある場合、遠ざかる方向ベクトルを加算
-                if (separationDistance < separationDistanceThreshold)
-                {
-                    float normalizedDistance = 1 - (separationDistance / separationDistanceThreshold); // 距離が近い程強く分離させる
-                    separationDirection += separationVector.normalized;
-                }
-            }
+            Vector3 v = transform.position - root.position;
+            v.y = 0f;
+            float d = v.magnitude;
+            if (d < 0.01f || d >= separationDistanceThreshold) continue;
+
+            separationDirection += v.normalized * (1f - d / separationDistanceThreshold);    // 近いほど強く
         }
 
-        separationDirection.Normalize();
-
-        return separationDirection;
+        return Vector3.ClampMagnitude(separationDirection, 1f);
     }
 
     // 弾によるダメージ
