@@ -5,6 +5,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
 using UnityEngine.AI;
+using UnityEngine.UIElements.Experimental;
 
 public class TankController : MonoBehaviour
 {
@@ -93,7 +94,7 @@ public class TankController : MonoBehaviour
     public PatrolMode patrolMode = PatrolMode.Loop;
     public Transform[] waypoints;               // 巡回する地点（シーン上の空オブジェクト）
     public float waitAtWaypoint = 2f;           // 地点に着いてから、次へ向かうまでの待ち時間
-    public float routineArriveDistance = 6f;    // 地点に着いたとみなす距離
+    public float routineArriveDistance = 8f;    // 地点に着いたとみなす距離
     public float routineSpeedRatio = 0.6f;      // 平時の移動速度の割合（最高速度に対して）
     private int waypointIndex = 0;
     private bool patrolForward = true;
@@ -421,7 +422,15 @@ public class TankController : MonoBehaviour
         // 目標が左右どちらにあるか判断
         Vector3 separationDirection = CalculateSeparationDirection();    // 分離ベクトル
         Vector3 finalDirection = (targetDirection + separationDirection).normalized;
-        float x = Vector3.Cross(transform.forward, finalDirection).y;    // 自身の前方ベクトルと移動方向の外積で左右判断（操舵：旋回成分）
+        //float x = Vector3.Cross(transform.forward, finalDirection).y;    // 自身の前方ベクトルと移動方向の外積で左右判断（操舵：旋回成分）
+        // 進みたい方向までの角度（右が+、-180〜180度）
+        float angle = Vector3.SignedAngle(transform.forward, finalDirection, Vector3.up);
+
+        // 旋回：角度が大きいうちは全力で回り、45度以内に入ったら角度に比例して弱める
+        float x = Mathf.Clamp(angle / 45f, -1f, 1f);
+
+        // 向きの合い具合（正面=1、真横=0、真後ろ=-1）
+        float facing = Mathf.Cos(angle * Mathf.Deg2Rad);
 
         // 目標が前後どちらにあるか判断
         float crossProductFB = Vector3.Cross(-(transform.right), finalDirection).y;  // 自身の横方向ベクトルと移動方向の外積で前後判断
@@ -448,7 +457,18 @@ public class TankController : MonoBehaviour
         }
 
         // 戦術判断（近づく/離れる/静止）と操舵の前後成分(crossProductFB)を合成。最高速度に対する割合の速度を合成。
-        float z = tacticalZ * crossProductFB * speedRatio;
+        //float z = tacticalZ * crossProductFB * speedRatio;
+        float z;
+        if (tacticalZ > 0f)
+        {
+            // 近づくとき：向きが合っている分だけ進む。後ろの目標には、バックせず、その場で向きを変える
+            z = Mathf.Max(0f, facing) * speedRatio;
+        }
+        else
+        {
+            // 離れるとき・止まるとき（今までの動き：目標を向いたままバックして離れる）
+            z = tacticalZ * facing * speedRatio;
+        }
 
         MoveTank(x, z);
 
