@@ -54,6 +54,9 @@ public class BulletController : MonoBehaviour
 
         if (tank == null) return;
 
+        // 撃たれた側に、被弾を知らせる（貫通でも跳弾でも、衝撃は感じる）。誤射では反応させない
+        if (shooterTag == "Player") tank.OnAttacked(transform.forward);
+
         ContactPoint contact = collision.contacts[0];
         Vector3 normal = contact.normal;    // 装甲面の法線（外向き）
         Vector3 impactDir = transform.forward;   // 弾の飛翔方向。relativeVelocityは向きが逆転するため、弾自身の進行方向(またはRigidbodyの速度)を使用

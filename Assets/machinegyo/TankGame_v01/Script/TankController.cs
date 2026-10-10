@@ -75,8 +75,16 @@ public class TankController : MonoBehaviour
     private float seenTimer = 0f;
     private float lostTimer = 0f;
     private float searchTimer = 0f;
-    public enum AIState { Idle, Engage, Search }    // ステートの種類
+    public enum AIState { Idle, Engage, Search, Alert }    // ステートの種類
 
+    [Header("被弾への反応")]
+    public float firstHitUncertainty = 90f;   // 最初の被弾で分かる方向の誤差（±度）
+    public float uncertaintyDecay = 0.65f;    // 被弾ごとに、誤差に掛ける倍率
+    public float minHitUncertainty = 15f;     // これ以上は、精度が上がらない
+    public float alertDuration = 10f;         // 警戒を続ける時間
+    private Vector3 alertDirection = Vector3.forward;
+    private float alertTimer = 0f;
+    private int attackedCount = 0;
 
     // プレイヤー用
     private bool isFiringButton = false;  // Input用フラグ
@@ -314,15 +322,18 @@ public class TankController : MonoBehaviour
         UpdateAIState();
 
         //if (vision != null && memory != null && memory.TryGetAimPosition(out Vector3 aimPos))
-        // 照準と射撃：待機中は狙わない。発砲は、交戦中で、今見えているときだけ
-        if (state != AIState.Idle && vision != null && memory != null && memory.TryGetAimPosition(out Vector3 aimPos))
+        // 照準と射撃：警戒中は撃たれた方向を向く。発砲は、交戦中で、今見えているときだけ
+        if (state == AIState.Alert)
+        {
+            turret.SetAimPosition(transform.position + alertDirection * 100f);
+        }
+        else if (state != AIState.Idle && vision != null && memory != null && memory.TryGetAimPosition(out Vector3 aimPos))
         {
             turret.SetAimPosition(aimPos);
             bool aligned = AimBarrelAt(aimPos);
             bool inRange = Vector3.Distance(transform.position, aimPos) <= maxFireDistance;
 
-            // 発砲は、砲身が揃っていて、射程内で、今見えているときだけ
-            if (aligned && inRange && vision.canSee)
+            if (state == AIState.Engage && aligned && inRange && vision.canSee)
             {
                 shooter.Fire();
             }
@@ -335,7 +346,8 @@ public class TankController : MonoBehaviour
         float stopDist = stopDistance;
         float safeDist = safeDistance;
 
-        if (state != AIState.Idle && memory != null && memory.TryGetAimPosition(out Vector3 movePos))
+        //if (state != AIState.Idle && memory != null && memory.TryGetAimPosition(out Vector3 movePos))
+        if ((state == AIState.Engage || state == AIState.Search) && memory != null && memory.TryGetAimPosition(out Vector3 movePos))
         {
             destination = movePos;
             hasDestination = true;
@@ -563,13 +575,13 @@ public class TankController : MonoBehaviour
 
         currentHitPoint -= damage; // ヒットポイントを減らす
 
-        // 仮：撃たれた敵は、プレイヤーの位置を知って、捜索に入る
-        // （後で、撃たれた方向だけを知る形に変える）
-        if (!isPlayer && memory != null && target != null)
-        {
-            memory.ReportPosition(target.position + Vector3.up * 1.5f);
-            if (state == AIState.Idle) ChangeState(AIState.Search);
-        }
+        //// 仮：撃たれた敵は、プレイヤーの位置を知って、捜索に入る
+        //// （後で、撃たれた方向だけを知る形に変える）
+        //if (!isPlayer && memory != null && target != null)
+        //{
+        //    memory.ReportPosition(target.position + Vector3.up * 1.5f);
+        //    if (state == AIState.Idle) ChangeState(AIState.Search);
+        //}
 
         if (currentHitPoint <= 0)
         {
@@ -668,6 +680,7 @@ public class TankController : MonoBehaviour
         switch (state)
         {
             case AIState.Idle:
+            case AIState.Alert:
             case AIState.Search:
                 {
                     float need = (state == AIState.Idle) ? reactionTimeIdle : reactionTimeSearch;
@@ -685,7 +698,12 @@ public class TankController : MonoBehaviour
                         seenTimer = 0f;
                     }
 
-                    if (state == AIState.Search)
+                    if (state == AIState.Alert)
+                    {
+                        alertTimer += Time.deltaTime;
+                        if (alertTimer >= alertDuration) ChangeState(AIState.Idle);
+                    }
+                    else if (state == AIState.Search)
                     {
                         searchTimer += Time.deltaTime;
                         if (searchTimer >= searchDuration) ChangeState(AIState.Idle);
@@ -714,6 +732,8 @@ public class TankController : MonoBehaviour
         seenTimer = 0f;
         lostTimer = 0f;
         searchTimer = 0f;
+        alertTimer = 0f;
+        if (next == AIState.Idle) attackedCount = 0;    // 落ち着いたら、被弾の記憶はリセット
     }
 
     // 目的地をNavMesh上の点に補正してから設定する
@@ -725,5 +745,30 @@ public class TankController : MonoBehaviour
             return navAgent.SetDestination(hit.position);
         }
         return false;
+    }
+
+    public void OnAttacked(Vector3 impactDirection)
+    {
+        if (isPlayer || isDead) return;
+
+        attackedCount++;
+
+        // 弾が飛んできた方向の逆（水平）。実際に撃った方向
+        Vector3 toShooter = -impactDirection;
+        toShooter.y = 0f;
+        if (toShooter.sqrMagnitude < 0.0001f) return;
+        toShooter.Normalize();
+
+        // 被弾が増えるほど、方向の誤差が小さくなる
+        float uncertainty = Mathf.Max(minHitUncertainty,
+            firstHitUncertainty * Mathf.Pow(uncertaintyDecay, attackedCount - 1));
+        alertDirection = Quaternion.AngleAxis(UnityEngine.Random.Range(-uncertainty, uncertainty), Vector3.up) * toShooter;
+        Debug.DrawRay(transform.position + Vector3.up * 2f, alertDirection * 20f, Color.magenta, 3f);
+
+        if (state == AIState.Idle || state == AIState.Alert)
+        {
+            alertTimer = 0f;
+            ChangeState(AIState.Alert);
+        }
     }
 }
