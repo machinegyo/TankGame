@@ -76,6 +76,8 @@ public class TankController : MonoBehaviour
     private float lostTimer = 0f;
     private float searchTimer = 0f;
     public enum AIState { Idle, Engage, Search, Alert }    // ステートの種類
+    public enum Routine { Hold, Patrol }
+    public enum PatrolMode { Loop, PingPong, Once }
 
     [Header("被弾への反応")]
     public float firstHitUncertainty = 90f;   // 最初の被弾で分かる方向の誤差（±度）
@@ -85,6 +87,17 @@ public class TankController : MonoBehaviour
     private Vector3 alertDirection = Vector3.forward;
     private float alertTimer = 0f;
     private int attackedCount = 0;
+
+    [Header("平時の行動")]
+    public Routine routine = Routine.Hold;
+    public PatrolMode patrolMode = PatrolMode.Loop;
+    public Transform[] waypoints;               // 巡回する地点（シーン上の空オブジェクト）
+    public float waitAtWaypoint = 2f;           // 地点に着いてから、次へ向かうまでの待ち時間
+    public float routineArriveDistance = 6f;    // 地点に着いたとみなす距離
+    public float routineSpeedRatio = 0.6f;      // 平時の移動速度の割合（最高速度に対して）
+    private int waypointIndex = 0;
+    private bool patrolForward = true;
+    private float waitTimer = 0f;
 
     // プレイヤー用
     private bool isFiringButton = false;  // Input用フラグ
@@ -327,6 +340,12 @@ public class TankController : MonoBehaviour
         {
             turret.SetAimPosition(transform.position + alertDirection * 100f);
         }
+        else if (state == AIState.Idle)
+        {
+            // 平時：砲塔と砲身は、車体の前方に戻しておく
+            turret.SetAimPosition(transform.position + transform.forward * 100f);
+            barrel.SetTargetPosition(firePoint.transform.position + transform.forward * 1000f);
+        }
         else if (state != AIState.Idle && vision != null && memory != null && memory.TryGetAimPosition(out Vector3 aimPos))
         {
             turret.SetAimPosition(aimPos);
@@ -345,6 +364,7 @@ public class TankController : MonoBehaviour
         Vector3 destination = Vector3.zero;
         float stopDist = stopDistance;
         float safeDist = safeDistance;
+        float speedRatio = 1f;    // 速度の割合
 
         //if (state != AIState.Idle && memory != null && memory.TryGetAimPosition(out Vector3 movePos))
         if ((state == AIState.Engage || state == AIState.Search) && memory != null && memory.TryGetAimPosition(out Vector3 movePos))
@@ -357,6 +377,14 @@ public class TankController : MonoBehaviour
                 stopDist = searchArriveDistance;
                 safeDist = 0f;
             }
+        }
+        else if (state == AIState.Idle && TryGetRoutineDestination(out Vector3 routineDest))
+        {
+            destination = routineDest;
+            hasDestination = true;
+            stopDist = routineArriveDistance;
+            safeDist = 0f;
+            speedRatio = routineSpeedRatio;
         }
 
         if (!hasDestination)
@@ -419,8 +447,8 @@ public class TankController : MonoBehaviour
             tacticalZ = 0f;
         }
 
-        // 戦術判断（近づく/離れる/静止）と操舵の前後成分(crossProductFB)を合成
-        float z = tacticalZ * crossProductFB;
+        // 戦術判断（近づく/離れる/静止）と操舵の前後成分(crossProductFB)を合成。最高速度に対する割合の速度を合成。
+        float z = tacticalZ * crossProductFB * speedRatio;
 
         MoveTank(x, z);
 
@@ -769,6 +797,89 @@ public class TankController : MonoBehaviour
         {
             alertTimer = 0f;
             ChangeState(AIState.Alert);
+        }
+    }
+    // 平時の移動先を返す。移動先がない（待機、地点で待っている）ときはfalse
+    private bool TryGetRoutineDestination(out Vector3 dest)
+    {
+        dest = Vector3.zero;
+        if (routine != Routine.Patrol || waypoints == null || waypoints.Length == 0) return false;
+
+        Transform wp = waypoints[waypointIndex];
+        if (wp == null)
+        {
+            AdvanceWaypoint();
+            return false;
+        }
+
+        Vector3 to = wp.position - transform.position;
+        to.y = 0f;
+
+        if (to.magnitude <= routineArriveDistance)
+        {
+            // 到着：待ってから、次の地点へ
+            waitTimer += Time.deltaTime;
+            if (waitTimer >= waitAtWaypoint)
+            {
+                waitTimer = 0f;
+                AdvanceWaypoint();
+            }
+            return false;
+        }
+
+        waitTimer = 0f;
+        dest = wp.position;
+        return true;
+    }
+
+    private void AdvanceWaypoint()
+    {
+        switch (patrolMode)
+        {
+            case PatrolMode.Loop:
+                waypointIndex = (waypointIndex + 1) % waypoints.Length;
+                break;
+
+            case PatrolMode.PingPong:
+                if (waypoints.Length <= 1) break;
+                waypointIndex += patrolForward ? 1 : -1;
+                if (waypointIndex >= waypoints.Length - 1) { waypointIndex = waypoints.Length - 1; patrolForward = false; }
+                else if (waypointIndex <= 0) { waypointIndex = 0; patrolForward = true; }
+                break;
+
+            case PatrolMode.Once:
+                if (waypointIndex >= waypoints.Length - 1) routine = Routine.Hold;
+                else waypointIndex++;
+                break;
+        }
+    }
+
+    // TriggerZoneなどから呼ぶ（Inspectorで割り当て可能）
+    public void BeginPatrol()
+    {
+        if (waypoints == null || waypoints.Length == 0) return;
+        routine = Routine.Patrol;
+        waitTimer = 0f;
+    }
+
+    public void StopPatrol()
+    {
+        routine = Routine.Hold;
+    }
+
+    // 地点の確認用：敵を選択すると、シーンビューに巡回ルートが出る
+    void OnDrawGizmosSelected()
+    {
+        if (waypoints == null) return;
+        Gizmos.color = Color.cyan;
+        for (int i = 0; i < waypoints.Length; i++)
+        {
+            if (waypoints[i] == null) continue;
+            Gizmos.DrawWireSphere(waypoints[i].position, 1.5f);
+            if (i + 1 < waypoints.Length && waypoints[i + 1] != null)
+            {
+                Gizmos.DrawLine(waypoints[i].position, waypoints[i + 1].position);
+            }
         }
     }
 }
