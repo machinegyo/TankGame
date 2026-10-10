@@ -64,6 +64,20 @@ public class TankController : MonoBehaviour
     private TargetMemory memory;
     private MoveTurret turret;
 
+    // ステート用
+    [Header("AIステート")]
+    public AIState state = AIState.Idle;        // 初期ステート（個体ごとにInspectorで変えられる）
+    public float reactionTimeIdle = 1.0f;       // 待機中に発見するまでの反応時間
+    public float reactionTimeSearch = 0.3f;     // 捜索中に再発見するまでの反応時間
+    public float lostSightDelay = 0.5f;         // 見失ってから交戦をやめるまでの猶予
+    public float searchDuration = 15f;          // 捜索を続ける時間
+    public float searchArriveDistance = 8f;     // 捜索地点に着いたとみなす距離
+    private float seenTimer = 0f;
+    private float lostTimer = 0f;
+    private float searchTimer = 0f;
+    public enum AIState { Idle, Engage, Search }    // ステートの種類
+
+
     // プレイヤー用
     private bool isFiringButton = false;  // Input用フラグ
     private bool isDead = false;    // 勝敗判定用
@@ -297,7 +311,11 @@ public class TankController : MonoBehaviour
         //}
         //shooter.Update();
 
-        if (vision != null && memory != null && memory.TryGetAimPosition(out Vector3 aimPos))
+        UpdateAIState();
+
+        //if (vision != null && memory != null && memory.TryGetAimPosition(out Vector3 aimPos))
+        // 照準と射撃：待機中は狙わない。発砲は、交戦中で、今見えているときだけ
+        if (state != AIState.Idle && vision != null && memory != null && memory.TryGetAimPosition(out Vector3 aimPos))
         {
             turret.SetAimPosition(aimPos);
             bool aligned = AimBarrelAt(aimPos);
@@ -311,11 +329,43 @@ public class TankController : MonoBehaviour
         }
         shooter.Update();
 
+        // 移動先の決定
+        bool hasDestination = false;
+        Vector3 destination = Vector3.zero;
+        float stopDist = stopDistance;
+        float safeDist = safeDistance;
+
+        if (state != AIState.Idle && memory != null && memory.TryGetAimPosition(out Vector3 movePos))
+        {
+            destination = movePos;
+            hasDestination = true;
+
+            if (state == AIState.Search)
+            {
+                stopDist = searchArriveDistance;
+                safeDist = 0f;
+            }
+        }
+
+        if (!hasDestination)
+        {
+            // 待機：その場に止まり、NavMeshAgentも車体の位置に戻しておく
+            if (navAgent != null && navAgent.isOnNavMesh)
+            {
+                navAgent.ResetPath();
+                navAgent.nextPosition = transform.position;
+            }
+            MoveTank(0f, 0f);
+            return;
+        }
+
         Vector3 targetDirection = Vector3.zero;
         if (navAgent != null && navAgent.isOnNavMesh)
         {
-            // エージェントの目的地をプレイヤーに設定
-            navAgent.SetDestination(target.position);
+            TrySetDestination(destination);
+
+            //// エージェントの目的地をプレイヤーに設定
+            //navAgent.SetDestination(target.position);
 
             // 高度（Y軸）の差で旋回が狂うのを防ぐため、水平ベクトルにする
             Vector3 agentPosHorizontal = new Vector3(navAgent.nextPosition.x, 0, navAgent.nextPosition.z);
@@ -325,8 +375,8 @@ public class TankController : MonoBehaviour
             {
                 targetDirection = (agentPosHorizontal - tankPosHorizontal).normalized;
             }
+            Debug.DrawRay(navAgent.nextPosition, Vector3.up * 4f, Color.yellow);
         }
-        Debug.DrawRay(navAgent.nextPosition, Vector3.up * 4f, Color.yellow);
 
         // 目標が左右どちらにあるか判断
         Vector3 separationDirection = CalculateSeparationDirection();    // 分離ベクトル
@@ -513,6 +563,14 @@ public class TankController : MonoBehaviour
 
         currentHitPoint -= damage; // ヒットポイントを減らす
 
+        // 仮：撃たれた敵は、プレイヤーの位置を知って、捜索に入る
+        // （後で、撃たれた方向だけを知る形に変える）
+        if (!isPlayer && memory != null && target != null)
+        {
+            memory.ReportPosition(target.position + Vector3.up * 1.5f);
+            if (state == AIState.Idle) ChangeState(AIState.Search);
+        }
+
         if (currentHitPoint <= 0)
         {
             // 破壊
@@ -600,5 +658,72 @@ public class TankController : MonoBehaviour
 
         // 3. 現在の砲身角度と比較して近似しているかを判定
         return AreVectorsApproximatelyEqual(aimDirection, barrel.transform.forward);
+    }
+
+    private void UpdateAIState()
+    {
+        if (vision == null || memory == null) return;
+        bool seen = vision.canSee;
+
+        switch (state)
+        {
+            case AIState.Idle:
+            case AIState.Search:
+                {
+                    float need = (state == AIState.Idle) ? reactionTimeIdle : reactionTimeSearch;
+                    if (seen)
+                    {
+                        seenTimer += Time.deltaTime;
+                        if (seenTimer >= need)
+                        {
+                            ChangeState(AIState.Engage);
+                            break;
+                        }
+                    }
+                    else
+                    {
+                        seenTimer = 0f;
+                    }
+
+                    if (state == AIState.Search)
+                    {
+                        searchTimer += Time.deltaTime;
+                        if (searchTimer >= searchDuration) ChangeState(AIState.Idle);
+                    }
+                    break;
+                }
+            case AIState.Engage:
+                if (seen)
+                {
+                    lostTimer = 0f;
+                }
+                else
+                {
+                    lostTimer += Time.deltaTime;
+                    if (lostTimer >= lostSightDelay) ChangeState(AIState.Search);
+                }
+                break;
+        }
+    }
+
+    private void ChangeState(AIState next)
+    {
+        if (state == next) return;
+        Debug.Log($"{name}: {state} → {next}");
+        state = next;
+        seenTimer = 0f;
+        lostTimer = 0f;
+        searchTimer = 0f;
+    }
+
+    // 目的地をNavMesh上の点に補正してから設定する
+    private bool TrySetDestination(Vector3 worldPos)
+    {
+        if (navAgent == null || !navAgent.isOnNavMesh) return false;
+        if (NavMesh.SamplePosition(worldPos, out NavMeshHit hit, 15f, NavMesh.AllAreas))
+        {
+            return navAgent.SetDestination(hit.position);
+        }
+        return false;
     }
 }

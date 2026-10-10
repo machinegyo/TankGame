@@ -17,7 +17,7 @@ public class TargetMemory : MonoBehaviour
     private VisionSensor sensor;
     private Vector3 prevCenter;
     private bool hasPrev;
-    private float heightAbovePivot;    // 車体の中心が、基準位置(底面)よりどれだけ上か
+    private float heightAbovePivot = 1.5f;    // 車体の中心が、基準位置(底面)よりどれだけ上か
 
     void Awake()
     {
@@ -81,5 +81,15 @@ public class TargetMemory : MonoBehaviour
             Gizmos.color = (sensor != null && sensor.canSee) ? Color.green : Color.yellow;
             Gizmos.DrawWireSphere(p, 1f);
         }
+    }
+
+    // 外部からの情報（被弾、音、味方の報告など）で、相手の位置を教える
+    public void ReportPosition(Vector3 pos)
+    {
+        LastKnownCenter = pos;
+        LastKnownVelocity = Vector3.zero;
+        LastSeenTime = Time.time;
+        HasMemory = true;
+        hasPrev = false;
     }
 }
