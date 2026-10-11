@@ -100,6 +100,8 @@ public class TankController : MonoBehaviour
     private bool patrolForward = true;
     private float waitTimer = 0f;
 
+    private PathDriver driver;
+
     // プレイヤー用
     private bool isFiringButton = false;  // Input用フラグ
     private bool isDead = false;    // 勝敗判定用
@@ -165,6 +167,10 @@ public class TankController : MonoBehaviour
             vision = GetComponent<VisionSensor>();
             memory = GetComponent<TargetMemory>();
             turret = GetComponentInChildren<MoveTurret>();
+
+            // PathDriver用
+            driver = GetComponent<PathDriver>();
+            if (driver == null) driver = gameObject.AddComponent<PathDriver>();
         }
 
         if (!isPlayer && MissionObjective.Current != null)
@@ -257,15 +263,21 @@ public class TankController : MonoBehaviour
         }
         float targetSpeed = vehicleData.tankSpeed * slopeMultiplier * z;
 
-        // 加速・減速
-        if (z != 0f)
-        {
-            currentSpeed = Mathf.MoveTowards(currentSpeed, targetSpeed, vehicleData.acceleration * Time.deltaTime);
-        }
-        else
-        {
-            currentSpeed = Mathf.MoveTowards(currentSpeed, 0f, vehicleData.deceleration * Time.deltaTime);
-        }
+        //// 加速・減速
+        //if (z != 0f)
+        //{
+        //    currentSpeed = Mathf.MoveTowards(currentSpeed, targetSpeed, vehicleData.acceleration * Time.deltaTime);
+        //}
+        //else
+        //{
+        //    currentSpeed = Mathf.MoveTowards(currentSpeed, 0f, vehicleData.deceleration * Time.deltaTime);
+        //}
+
+        // 加速・減速：目標の速度が、今より遅い（または逆向き）なら減速度、速いなら加速度を使う
+        bool speedingUp = Mathf.Abs(targetSpeed) > Mathf.Abs(currentSpeed)
+                          && (currentSpeed == 0f || Mathf.Sign(targetSpeed) == Mathf.Sign(currentSpeed));
+        float rate = speedingUp ? vehicleData.acceleration : vehicleData.deceleration;
+        currentSpeed = Mathf.MoveTowards(currentSpeed, targetSpeed, rate * Time.deltaTime);
 
         // 前後移動
         Vector3 wantedPosition = transform.position + (transform.forward * currentSpeed * Time.deltaTime);
@@ -383,118 +395,144 @@ public class TankController : MonoBehaviour
         {
             destination = routineDest;
             hasDestination = true;
-            stopDist = routineArriveDistance;
+            //stopDist = routineArriveDistance;
+            stopDist = Mathf.Max(1f, routineArriveDistance - 2f);    // routineArriveDistanceの内側で止まる
             safeDist = 0f;
             speedRatio = routineSpeedRatio;
         }
 
         if (!hasDestination)
         {
-            // 待機：その場に止まり、NavMeshAgentも車体の位置に戻しておく
-            if (navAgent != null && navAgent.isOnNavMesh)
+            //// 待機：その場に止まり、NavMeshAgentも車体の位置に戻しておく
+            //if (navAgent != null && navAgent.isOnNavMesh)
+            //{
+            //    navAgent.ResetPath();
+            //    navAgent.nextPosition = transform.position;
+            //}
+            //MoveTank(0f, 0f);
+            //return;
+
+            if (!hasDestination)
             {
-                navAgent.ResetPath();
-                navAgent.nextPosition = transform.position;
+                driver.ResetPath();
+                MoveTank(0f, 0f);
+                return;
             }
-            MoveTank(0f, 0f);
-            return;
         }
 
-        Vector3 targetDirection = Vector3.zero;
-        if (navAgent != null && navAgent.isOnNavMesh)
+        // 近づきすぎたら、まっすぐ下がって距離を取る（交戦中だけ。経路は使わない）
+        if (safeDist > 0f)
         {
-            TrySetDestination(destination);
-
-            //// エージェントの目的地をプレイヤーに設定
-            //navAgent.SetDestination(target.position);
-
-            // 高度（Y軸）の差で旋回が狂うのを防ぐため、水平ベクトルにする
-            Vector3 agentPosHorizontal = new Vector3(navAgent.nextPosition.x, 0, navAgent.nextPosition.z);
-            Vector3 tankPosHorizontal = new Vector3(transform.position.x, 0, transform.position.z);
-
-            if (Vector3.Distance(agentPosHorizontal, tankPosHorizontal) > agentDistanceThreshold)
+            Vector3 toDest = destination - transform.position;
+            toDest.y = 0f;
+            if (toDest.magnitude < safeDist)
             {
-                targetDirection = (agentPosHorizontal - tankPosHorizontal).normalized;
+                driver.ResetPath();
+                MoveTank(0f, -0.5f);
+                return;
             }
-            Debug.DrawRay(navAgent.nextPosition, Vector3.up * 4f, Color.yellow);
         }
 
-        // 目標が左右どちらにあるか判断
-        Vector3 separationDirection = CalculateSeparationDirection();    // 分離ベクトル
-        Vector3 finalDirection = (targetDirection + separationDirection).normalized;
-        //float x = Vector3.Cross(transform.forward, finalDirection).y;    // 自身の前方ベクトルと移動方向の外積で左右判断（操舵：旋回成分）
-        // 進みたい方向までの角度（右が+、-180〜180度）
-        float angle = Vector3.SignedAngle(transform.forward, finalDirection, Vector3.up);
-
-        // 旋回：角度が大きいうちは全力で回り、45度以内に入ったら角度に比例して弱める
-        float x = Mathf.Clamp(angle / 45f, -1f, 1f);
-
-        // 向きの合い具合（正面=1、真横=0、真後ろ=-1）
-        float facing = Mathf.Cos(angle * Mathf.Deg2Rad);
-
-        // 目標が前後どちらにあるか判断
-        float crossProductFB = Vector3.Cross(-(transform.right), finalDirection).y;  // 自身の横方向ベクトルと移動方向の外積で前後判断
-        crossProductFB = Mathf.Clamp(crossProductFB, -1.0f, 1.0f);  // 正規化
-
-        // 目標との距離に応じて近づくか離れるかを決める
-        float distanceToTarget = Vector3.Distance(transform.position, target.position); // 目標までの距離を計算
-
-        float tacticalZ;    // 戦術判断（近づく/離れる/静止）
-        if (distanceToTarget < safeDistance)
-        {
-            // 近づきすぎたら離れる
-            tacticalZ = -1.0f;
-        }
-        else if (distanceToTarget > stopDistance)
-        {
-            // 離れすぎたら近づく
-            tacticalZ = 1.0f;
-        }
-        else
-        {
-            // 移動しない
-            tacticalZ = 0f;
-        }
-
-        // 到着の減速：目的地の手前で止まれる速度までに制限する
-        float remaining = Mathf.Max(0f, distanceToTarget - stopDist);
-        float vLimit = Mathf.Sqrt(2f * vehicleData.deceleration * 0.8f * remaining);    // 0.8は余裕
-        float arriveRatio = Mathf.Clamp01(vLimit / vehicleData.tankSpeed);
-
-        // 戦術判断（近づく/離れる/静止）と操舵の前後成分(crossProductFB)を合成。最高速度に対する割合の速度を合成。
-        //float z = tacticalZ * crossProductFB * speedRatio;
-        float z;
-        if (tacticalZ > 0f)
-        {
-            // 近づくとき：向きが合っている分だけ進む。後ろの目標には、バックせず、その場で向きを変える
-            //z = Mathf.Max(0f, facing) * speedRatio;
-            z = Mathf.Max(0f, facing) * Mathf.Min(speedRatio, arriveRatio);
-        }
-        else
-        {
-            // 離れるとき・止まるとき（今までの動き：目標を向いたままバックして離れる）
-            z = tacticalZ * facing * speedRatio;
-        }
-
+        driver.Drive(vehicleData, currentSpeed, destination, stopDist, speedRatio, out float x, out float z);
         MoveTank(x, z);
 
-        if (navAgent != null && navAgent.isOnNavMesh)
-        {
-            float currentLeadDistance = Vector3.Distance(navAgent.nextPosition, transform.position);
-            // エージェントが離れすぎたら呼び戻す
-            if (currentLeadDistance > maxAgentLeadDistance)
-            {
-                navAgent.nextPosition = transform.position;
-            }
+        #region NavAgentを使った方式
+        //Vector3 targetDirection = Vector3.zero;
+        //if (navAgent != null && navAgent.isOnNavMesh)
+        //{
+        //    TrySetDestination(destination);
 
-            // 時間が経過しすぎたら呼び戻す
-            agentAwayTimer += Time.deltaTime;
-            if (agentAwayTimer >= agentpullbackTime)
-            {
-                navAgent.nextPosition = transform.position;
-                agentAwayTimer = 0f;
-            }
-        }
+        //    //// エージェントの目的地をプレイヤーに設定
+        //    //navAgent.SetDestination(target.position);
+
+        //    // 高度（Y軸）の差で旋回が狂うのを防ぐため、水平ベクトルにする
+        //    Vector3 agentPosHorizontal = new Vector3(navAgent.nextPosition.x, 0, navAgent.nextPosition.z);
+        //    Vector3 tankPosHorizontal = new Vector3(transform.position.x, 0, transform.position.z);
+
+        //    if (Vector3.Distance(agentPosHorizontal, tankPosHorizontal) > agentDistanceThreshold)
+        //    {
+        //        targetDirection = (agentPosHorizontal - tankPosHorizontal).normalized;
+        //    }
+        //    Debug.DrawRay(navAgent.nextPosition, Vector3.up * 4f, Color.yellow);
+        //}
+
+        //// 目標が左右どちらにあるか判断
+        //Vector3 separationDirection = CalculateSeparationDirection();    // 分離ベクトル
+        //Vector3 finalDirection = (targetDirection + separationDirection).normalized;
+        ////float x = Vector3.Cross(transform.forward, finalDirection).y;    // 自身の前方ベクトルと移動方向の外積で左右判断（操舵：旋回成分）
+        //// 進みたい方向までの角度（右が+、-180〜180度）
+        //float angle = Vector3.SignedAngle(transform.forward, finalDirection, Vector3.up);
+
+        //// 旋回：角度が大きいうちは全力で回り、45度以内に入ったら角度に比例して弱める
+        //float x = Mathf.Clamp(angle / 45f, -1f, 1f);
+
+        //// 向きの合い具合（正面=1、真横=0、真後ろ=-1）
+        //float facing = Mathf.Cos(angle * Mathf.Deg2Rad);
+
+        //// 目標が前後どちらにあるか判断
+        //float crossProductFB = Vector3.Cross(-(transform.right), finalDirection).y;  // 自身の横方向ベクトルと移動方向の外積で前後判断
+        //crossProductFB = Mathf.Clamp(crossProductFB, -1.0f, 1.0f);  // 正規化
+
+        //// 目標との距離に応じて近づくか離れるかを決める
+        //float distanceToTarget = Vector3.Distance(transform.position, target.position); // 目標までの距離を計算
+
+        //float tacticalZ;    // 戦術判断（近づく/離れる/静止）
+        //if (distanceToTarget < safeDistance)
+        //{
+        //    // 近づきすぎたら離れる
+        //    tacticalZ = -1.0f;
+        //}
+        //else if (distanceToTarget > stopDistance)
+        //{
+        //    // 離れすぎたら近づく
+        //    tacticalZ = 1.0f;
+        //}
+        //else
+        //{
+        //    // 移動しない
+        //    tacticalZ = 0f;
+        //}
+
+        //// 到着の減速：目的地の手前で止まれる速度までに制限する
+        //float remaining = Mathf.Max(0f, distanceToTarget - stopDist);
+        //float vLimit = Mathf.Sqrt(2f * vehicleData.deceleration * 0.8f * remaining);    // 0.8は余裕
+        //float arriveRatio = Mathf.Clamp01(vLimit / vehicleData.tankSpeed);
+
+        //// 戦術判断（近づく/離れる/静止）と操舵の前後成分(crossProductFB)を合成。最高速度に対する割合の速度を合成。
+        ////float z = tacticalZ * crossProductFB * speedRatio;
+        //float z;
+        //if (tacticalZ > 0f)
+        //{
+        //    // 近づくとき：向きが合っている分だけ進む。後ろの目標には、バックせず、その場で向きを変える
+        //    //z = Mathf.Max(0f, facing) * speedRatio;
+        //    z = Mathf.Max(0f, facing) * Mathf.Min(speedRatio, arriveRatio);
+        //}
+        //else
+        //{
+        //    // 離れるとき・止まるとき（今までの動き：目標を向いたままバックして離れる）
+        //    z = tacticalZ * facing * speedRatio;
+        //}
+
+        //MoveTank(x, z);
+
+        //if (navAgent != null && navAgent.isOnNavMesh)
+        //{
+        //    float currentLeadDistance = Vector3.Distance(navAgent.nextPosition, transform.position);
+        //    // エージェントが離れすぎたら呼び戻す
+        //    if (currentLeadDistance > maxAgentLeadDistance)
+        //    {
+        //        navAgent.nextPosition = transform.position;
+        //    }
+
+        //    // 時間が経過しすぎたら呼び戻す
+        //    agentAwayTimer += Time.deltaTime;
+        //    if (agentAwayTimer >= agentpullbackTime)
+        //    {
+        //        navAgent.nextPosition = transform.position;
+        //        agentAwayTimer = 0f;
+        //    }
+        //}
+        #endregion
     }
 
     //private bool CanFireAtTarget(Transform target)
@@ -811,6 +849,8 @@ public class TankController : MonoBehaviour
         searchTimer = 0f;
         alertTimer = 0f;
         if (next == AIState.Idle) attackedCount = 0;    // 落ち着いたら、被弾の記憶はリセット
+
+        if (driver != null) driver.ResetPath();    // 状態が変わったら、古い経路を捨てるため
     }
 
     // 目的地をNavMesh上の点に補正してから設定する

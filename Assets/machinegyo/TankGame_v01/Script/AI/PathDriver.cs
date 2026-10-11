@@ -1,0 +1,256 @@
+﻿using UnityEngine;
+using UnityEngine.AI;
+
+// NavMeshで経路を1回引き、先読み点(pure pursuit)を目指して走るための入力(旋回x、前後z)を出す。
+// 「先に走るエージェントを追いかける」方式の代わりに使う。
+public class PathDriver : MonoBehaviour
+{
+    [Header("経路")]
+    public float repathInterval = 0.5f;       // 経路を引き直す最短間隔（秒）
+    public float repathGoalDistance = 4f;     // 目的地がこれ以上動いたら、引き直す
+    public float maxOffPathDistance = 15f;    // 経路からこれ以上外れたら、引き直す
+
+    [Header("先読み")]
+    public float lookaheadTime = 1.0f;        // 速度 × この秒数だけ先を見る
+    public float minLookahead = 6f;
+    public float maxLookahead = 60f;
+
+    [Header("操舵")]
+    public float steerRampAngle = 25f;        // この角度のずれで、旋回入力が最大になる
+    public float steerRate = 4f;              // 旋回入力が変化できる速さ（1/秒）
+    public float pivotEnterAngle = 60f;       // これ以上ずれたら、止まってその場で向きを変える
+    public float pivotExitAngle = 20f;        // これ以下になったら、走り出す
+
+    [Header("速度計画")]
+    public float cornerSpeedRatio = 0.25f;    // 90度以上の曲がり角を通る速度（最高速度に対する割合）
+    public float brakeMargin = 0.8f;          // 減速度の何割を使って、減速を計画するか
+
+    private const int MaxCorners = 64;
+    private readonly Vector3[] corners = new Vector3[MaxCorners];
+    private int cornerCount = 0;
+    private int segment = 0;                  // 今いる区間（corners[segment] → corners[segment+1]）
+    private NavMeshPath path;
+    private int agentTypeId = 0;
+
+    private Vector3 goal;
+    private bool hasGoal = false;
+    private float nextRepathTime = 0f;
+    private bool pivoting = false;
+    private float steer = 0f;
+    private Vector3 lastLookPoint;
+
+    void Awake()
+    {
+        path = new NavMeshPath();
+        NavMeshAgent agent = GetComponent<NavMeshAgent>();
+        if (agent != null) agentTypeId = agent.agentTypeID;
+    }
+
+    // 状態が変わったときなどに、経路を捨てる
+    public void ResetPath()
+    {
+        cornerCount = 0;
+        hasGoal = false;
+        pivoting = false;
+        steer = 0f;
+    }
+
+    private static Vector3 Flat(Vector3 v)
+    {
+        v.y = 0f;
+        return v;
+    }
+
+    // 目的地へ向かうための入力を出す。stopDistanceは、終点のどれだけ手前で止まるか
+    public void Drive(VehicleData data, float currentSpeed, Vector3 destination,
+                      float stopDistance, float maxSpeedRatio, out float x, out float z)
+    {
+        x = 0f;
+        z = 0f;
+        Vector3 pos = transform.position;
+
+        // 1. 経路：必要なときだけ、一定間隔で引き直す
+        bool offPath = false;
+        if (cornerCount >= 2)
+        {
+            Project(pos, out float distToPath);
+            offPath = distToPath > maxOffPathDistance;
+        }
+        bool goalMoved = !hasGoal
+            || Flat(destination - goal).sqrMagnitude > repathGoalDistance * repathGoalDistance;
+
+        if ((cornerCount < 2 || goalMoved || offPath) && Time.time >= nextRepathTime)
+        {
+            nextRepathTime = Time.time + repathInterval;
+            BuildPath(pos, destination);
+        }
+        if (cornerCount < 2) return;
+
+        // 2. 経路上の現在地、先読み点、終点までの残り距離
+        Vector3 proj = Project(pos, out _);
+        float lookDist = Mathf.Clamp(Mathf.Abs(currentSpeed) * lookaheadTime, minLookahead, maxLookahead);
+        Vector3 lookPoint = Lookahead(proj, lookDist, out float remaining);
+        lastLookPoint = lookPoint;
+
+        // 3. 到着：止まる
+        if (remaining <= stopDistance)
+        {
+            pivoting = false;
+            steer = Mathf.MoveTowards(steer, 0f, steerRate * Time.deltaTime);
+            x = steer;
+            return;
+        }
+
+        // 4. 向きのずれ（右が+）。大きくずれたら、止まってその場で向きを変える
+        Vector3 toLook = Flat(lookPoint - pos);
+        float angle = toLook.sqrMagnitude > 0.0001f
+            ? Vector3.SignedAngle(Flat(transform.forward), toLook, Vector3.up)
+            : 0f;
+        float absAngle = Mathf.Abs(angle);
+
+        if (!pivoting && absAngle > pivotEnterAngle) pivoting = true;
+        else if (pivoting && absAngle < pivotExitAngle) pivoting = false;
+
+        // 5. 旋回：角度に比例させて、変化もなめらかに
+        float xTarget = pivoting ? Mathf.Sign(angle) : Mathf.Clamp(angle / steerRampAngle, -1f, 1f);
+        steer = Mathf.MoveTowards(steer, xTarget, steerRate * Time.deltaTime);
+        x = steer;
+
+        // 6. 速度計画：終点、曲がり角、向きのずれのうち、一番遅いものに合わせる
+        float vMax = data.tankSpeed;
+        float vPlan = PlanSpeed(proj, vMax, data.deceleration, stopDistance, remaining);
+        float headingFactor = pivoting ? 0f : Mathf.Clamp01(1f - absAngle / pivotEnterAngle);
+        float vDesired = Mathf.Min(vPlan, vMax * maxSpeedRatio) * headingFactor;
+        z = Mathf.Clamp01(vDesired / vMax);
+    }
+
+    private void BuildPath(Vector3 from, Vector3 to)
+    {
+        hasGoal = true;
+        goal = to;
+        segment = 0;
+        cornerCount = 0;
+
+        NavMeshQueryFilter filter = new NavMeshQueryFilter
+        {
+            agentTypeID = agentTypeId,
+            areaMask = NavMesh.AllAreas
+        };
+
+        if (NavMesh.SamplePosition(from, out NavMeshHit h0, 20f, filter)
+            && NavMesh.SamplePosition(to, out NavMeshHit h1, 20f, filter)
+            && NavMesh.CalculatePath(h0.position, h1.position, filter, path)
+            && path.status != NavMeshPathStatus.PathInvalid)
+        {
+            cornerCount = path.GetCornersNonAlloc(corners);
+        }
+
+        if (cornerCount < 2)
+        {
+            // 経路が引けない：直線で向かう（止まるよりよい）
+            corners[0] = from;
+            corners[1] = to;
+            cornerCount = 2;
+        }
+        else
+        {
+            corners[0] = from;    // 始点は、実際の車体の位置にそろえる
+        }
+    }
+
+    // 車体に一番近い経路上の点を返す。通り過ぎた区間は読み飛ばす
+    private Vector3 Project(Vector3 pos, out float distanceToPath)
+    {
+        Vector3 p = Flat(pos);
+
+        while (segment < cornerCount - 2)
+        {
+            Vector3 a = Flat(corners[segment]);
+            Vector3 ab = Flat(corners[segment + 1]) - a;
+            if (Vector3.Dot(p - a, ab) >= ab.sqrMagnitude) segment++;
+            else break;
+        }
+
+        Vector3 a0 = Flat(corners[segment]);
+        Vector3 ab0 = Flat(corners[segment + 1]) - a0;
+        float t = ab0.sqrMagnitude > 0.0001f
+            ? Mathf.Clamp01(Vector3.Dot(p - a0, ab0) / ab0.sqrMagnitude)
+            : 0f;
+        Vector3 proj = a0 + ab0 * t;
+        distanceToPath = (p - proj).magnitude;
+        return proj;
+    }
+
+    // 経路上を先読み距離だけ進んだ点と、終点までの残り距離を返す
+    private Vector3 Lookahead(Vector3 proj, float lookDist, out float remainingToEnd)
+    {
+        Vector3 cur = proj;
+        float left = lookDist;
+        float total = 0f;
+        Vector3 result = Flat(corners[cornerCount - 1]);
+        bool found = false;
+
+        for (int j = segment; j < cornerCount - 1; j++)
+        {
+            Vector3 end = Flat(corners[j + 1]);
+            Vector3 d = end - cur;
+            float len = d.magnitude;
+
+            if (!found)
+            {
+                if (len >= left)
+                {
+                    result = len > 0.0001f ? cur + d / len * left : cur;
+                    found = true;
+                }
+                else
+                {
+                    left -= len;
+                }
+            }
+            total += len;
+            cur = end;
+        }
+
+        remainingToEnd = total;
+        return result;
+    }
+
+    // 今出してよい最高の速度。終点で止まれて、曲がり角を曲がれる速度まで
+    private float PlanSpeed(Vector3 proj, float vMax, float decel, float stopDistance, float remaining)
+    {
+        float a = Mathf.Max(0.1f, decel * brakeMargin);
+
+        // 終点：stopDistance手前で止まる
+        float distToStop = Mathf.Max(0f, remaining - stopDistance);
+        float v = Mathf.Sqrt(2f * a * distToStop);
+
+        // 途中の曲がり角：角度が大きいほど、遅く通る
+        float dist = (Flat(corners[segment + 1]) - proj).magnitude;    // 次の角までの距離
+        for (int j = segment + 1; j < cornerCount - 1; j++)
+        {
+            Vector3 din = Flat(corners[j]) - Flat(corners[j - 1]);
+            Vector3 dout = Flat(corners[j + 1]) - Flat(corners[j]);
+            float angle = Vector3.Angle(din, dout);
+            float vc = Mathf.Lerp(vMax, vMax * cornerSpeedRatio, Mathf.Clamp01(angle / 90f));
+
+            v = Mathf.Min(v, Mathf.Sqrt(vc * vc + 2f * a * dist));
+
+            dist += dout.magnitude;
+            if (dist > 300f) break;
+        }
+        return v;
+    }
+
+    // 敵を選ぶと、シーンビューに経路（水色）と先読み点（マゼンタ）が出る
+    void OnDrawGizmosSelected()
+    {
+        Gizmos.color = Color.cyan;
+        for (int i = 0; i < cornerCount - 1; i++)
+        {
+            Gizmos.DrawLine(corners[i] + Vector3.up, corners[i + 1] + Vector3.up);
+        }
+        Gizmos.color = Color.magenta;
+        Gizmos.DrawWireSphere(lastLookPoint + Vector3.up, 1.5f);
+    }
+}
