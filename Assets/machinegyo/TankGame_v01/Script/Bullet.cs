@@ -16,6 +16,13 @@ public class BulletController : MonoBehaviour
     public float minExitSpeed = 5.0f;       // これを下回ったら装甲内で止まる(めり込み扱い)
     private int bounceCount = 0;
 
+    // 統計・通知用：この弾が、すでに当たった戦車（同じ戦車への2回目以降は、数えない）
+    private readonly HashSet<TankController> notifiedTanks = new HashSet<TankController>();
+
+    // 物理用：貫通して、中にいるコライダー（外へ出たら、衝突を元に戻す）
+    private readonly List<Collider> passedColliders = new List<Collider>();
+    private Collider[] bulletColliders;
+
     // 装甲の抵抗力の定数(N/m^2)。Tiger/Pantherの実測データから逆算した資料値の平均
     private const float ArmorResistance = 4700000000f;
 
@@ -28,10 +35,16 @@ public class BulletController : MonoBehaviour
     void Start()
     {
     }
+    void Awake()
+    {
+        bulletColliders = GetComponentsInChildren<Collider>();
+    }
 
     // Update is called once per frame
     void Update()
     {
+        RestoreExitedColliders();
+
         lifeTime -= Time.deltaTime;
         if (lifeTime <= 0)
         {
@@ -54,8 +67,21 @@ public class BulletController : MonoBehaviour
 
         if (tank == null) return;
 
-        // 撃たれた側に、被弾を知らせる（貫通でも跳弾でも、衝撃は感じる）。誤射では反応させない
-        if (shooterTag == "Player") tank.OnAttacked(transform.forward);
+        //// 撃たれた側に、被弾を知らせる（貫通でも跳弾でも、衝撃は感じる）。誤射では反応させない
+        //if (shooterTag == "Player") tank.OnAttacked(transform.forward);
+        if (shooterTag == "Player")
+        {
+            // 同じ戦車（親）への接触は、1発につき1回だけ処理する
+            if (notifiedTanks.Add(tank))
+            {
+                tank.OnAttacked(transform.forward);
+
+                if (collision.gameObject.CompareTag("Enemy") && GameManager.instance != null)
+                {
+                    GameManager.instance.hitCount++;
+                }
+            }
+        }
 
         ContactPoint contact = collision.contacts[0];
         Vector3 normal = contact.normal;    // 装甲面の法線（外向き）
@@ -81,11 +107,10 @@ public class BulletController : MonoBehaviour
 
         if (penetrationDepthM >= apparentThicknessM)
         {
-            // 貫通：ヒット判定・ダメージ・プレイヤーの弾が敵に当たった場合のみカウント
-            if (shooterTag == "Player" && collision.gameObject.CompareTag("Enemy"))
-            {
-                if (GameManager.instance != null) GameManager.instance.hitCount++;
-            }
+            // 貫通：命中数は、上の「同じ戦車（親）への接触」で数え済み
+            // 通り抜けた面（コライダー）の中にいる間だけ、その面との衝突を無視する
+            IgnoreCollider(collision.collider);
+
             tank.OnBulletHit(damage);
             Instantiate(particleObject, contact.point, Quaternion.identity);
 
@@ -122,6 +147,7 @@ public class BulletController : MonoBehaviour
             Vector3 reflectDir = Vector3.Reflect(impactDir, normal).normalized;
             float speedAfterBounce = impactSpeed * bounceSpeedRetain;
             rb.linearVelocity = reflectDir * speedAfterBounce;
+            transform.rotation = Quaternion.LookRotation(reflectDir);
             transform.position = contact.point + reflectDir * 0.05f;
         }
 
@@ -180,7 +206,39 @@ public class BulletController : MonoBehaviour
     //    //Debug.Log("1 / 2 * 質量(kg) * 速度(m/s) * 速度(m/s) = 断面積(m^2) * 抵抗力(N/m^2) * 侵徹長(m): ");
     //    //Debug.Log($"1 / 2 * {mass}(kg) * {speed}(m/s) * {speed}(m/s) = {area}(m^2) * {ArmorResistance}(N/m^2) * {penetrationDepthM}(m)");
     //    //Debug.Log("見かけ上の装甲厚: " + apparentThicknessM);
-        
+
     //    return penetrationDepthM >= apparentThicknessM;
     //}
+
+    private void IgnoreCollider(Collider passed)
+    {
+        if (passed == null || passedColliders.Contains(passed)) return;
+        passedColliders.Add(passed);
+        foreach (Collider b in bulletColliders)
+        {
+            Physics.IgnoreCollision(b, passed, true);
+        }
+    }
+
+    // Update() の中で呼ぶ：弾が、通り抜けたコライダーの外へ出たら、衝突を元に戻す
+    private void RestoreExitedColliders()
+    {
+        for (int i = passedColliders.Count - 1; i >= 0; i--)
+        {
+            Collider c = passedColliders[i];
+            if (c == null)
+            {
+                passedColliders.RemoveAt(i);
+                continue;
+            }
+            if (!c.bounds.Contains(transform.position))
+            {
+                foreach (Collider b in bulletColliders)
+                {
+                    Physics.IgnoreCollision(b, c, false);
+                }
+                passedColliders.RemoveAt(i);
+            }
+        }
+    }
 }
