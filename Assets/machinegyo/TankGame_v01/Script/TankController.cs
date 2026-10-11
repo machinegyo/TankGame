@@ -282,6 +282,22 @@ public class TankController : MonoBehaviour
         // 前後移動
         Vector3 wantedPosition = transform.position + (transform.forward * currentSpeed * Time.deltaTime);
 
+        // 敵のみ：進む先がNavMesh外なら、その場で止まる（安全装置）
+        if (!isPlayer && driver != null && Mathf.Abs(currentSpeed) > 0.01f)
+        {
+            Vector3 dir = currentSpeed > 0f ? transform.forward : -transform.forward;
+            Vector3 probe = transform.position + dir * 3f;   // 3m先を調べる
+
+            bool aheadOk = driver.IsWalkable(probe, 2f);
+            bool hereOk = driver.IsWalkable(transform.position, 2f);
+
+            if (hereOk && !aheadOk)
+            {
+                currentSpeed = 0f;
+                wantedPosition = transform.position;
+            }
+        }
+
         // 地形の高さに合わせる
         wantedPosition.y = Terrain.activeTerrain.SampleHeight(wantedPosition) + vehicleData.hoverHeight;
         transform.position = wantedPosition;
@@ -383,6 +399,7 @@ public class TankController : MonoBehaviour
         if ((state == AIState.Engage || state == AIState.Search) && memory != null && memory.TryGetAimPosition(out Vector3 movePos))
         {
             destination = movePos;
+            if (driver.ClampToMesh(movePos, out Vector3 clamped)) destination = clamped;    // 目標がメッシュ外にいても目的地がその最寄りのメッシュ点に
             hasDestination = true;
 
             if (state == AIState.Search)
@@ -427,9 +444,14 @@ public class TankController : MonoBehaviour
             toDest.y = 0f;
             if (toDest.magnitude < safeDist)
             {
-                driver.ResetPath();
-                MoveTank(0f, -0.5f);
-                return;
+                Vector3 behind = transform.position - transform.forward * 3f;
+                if (driver.IsWalkable(behind, 2f))
+                {
+                    driver.ResetPath();
+                    MoveTank(0f, -0.5f);
+                    return;
+                }
+                // 後ろがメッシュ外なら後退せず、下の通常処理（Drive）へ進む
             }
         }
 

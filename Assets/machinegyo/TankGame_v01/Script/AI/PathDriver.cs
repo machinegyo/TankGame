@@ -1,5 +1,6 @@
 ﻿using UnityEngine;
 using UnityEngine.AI;
+using static UnityEditor.Searcher.Searcher.AnalyticsEvent;
 
 // NavMeshで経路を1回引き、先読み点(pure pursuit)を目指して走るための入力(旋回x、前後z)を出す。
 // 「先に走るエージェントを追いかける」方式の代わりに使う。
@@ -30,14 +31,19 @@ public class PathDriver : MonoBehaviour
     private int cornerCount = 0;
     private int segment = 0;                  // 今いる区間（corners[segment] → corners[segment+1]）
     private NavMeshPath path;
-    private int agentTypeId = 0;
+    private int agentTypeId = 0;    // 0 は NavMesh の既定エージェント（Humanoid）
 
     private Vector3 goal;
     private bool hasGoal = false;
     private float nextRepathTime = 0f;
     private bool pivoting = false;
+    public bool isPartial;               // 部分経路かどうか
+    private Vector3 lastValidPos;        // 最後にNavMesh上にいた位置
+    private bool hasValidPos = false;
     private float steer = 0f;
     private Vector3 lastLookPoint;
+
+    private Vector3[] cornerBuffer = new Vector3[64];
 
     void Awake()
     {
@@ -68,6 +74,24 @@ public class PathDriver : MonoBehaviour
         x = 0f;
         z = 0f;
         Vector3 pos = transform.position;
+
+        // 自分がNavMesh上か。外にいたら、最寄りのメッシュ点へ低速で戻る
+        if (IsWalkable(pos, 2f))
+        {
+            lastValidPos = pos;
+            hasValidPos = true;
+        }
+        else
+        {
+            // メッシュ外：最寄りのメッシュ点へ低速で戻る
+            Vector3 back = pos;
+            if (ClampToMesh(pos, out Vector3 near, 80f)) back = near;
+            else if (hasValidPos) back = lastValidPos;
+
+            destination = back;
+            stopDistance = 1f;
+            maxSpeedRatio = 0.4f;
+        }
 
         // 1. 経路：必要なときだけ、一定間隔で引き直す
         bool offPath = false;
@@ -124,37 +148,46 @@ public class PathDriver : MonoBehaviour
         z = Mathf.Clamp01(vDesired / vMax);
     }
 
+    // 経路が作れたか。false なら Drive は停止を出力する
     private void BuildPath(Vector3 from, Vector3 to)
     {
         hasGoal = true;
         goal = to;
         segment = 0;
         cornerCount = 0;
+        isPartial = false;
 
-        NavMeshQueryFilter filter = new NavMeshQueryFilter
-        {
-            agentTypeID = agentTypeId,
-            areaMask = NavMesh.AllAreas
-        };
+        NavMeshQueryFilter filter = MakeFilter();
 
-        if (NavMesh.SamplePosition(from, out NavMeshHit h0, 20f, filter)
-            && NavMesh.SamplePosition(to, out NavMeshHit h1, 20f, filter)
+        if (NavMesh.SamplePosition(from, out NavMeshHit h0, 30f, filter)
+            && NavMesh.SamplePosition(to, out NavMeshHit h1, 60f, filter)
             && NavMesh.CalculatePath(h0.position, h1.position, filter, path)
             && path.status != NavMeshPathStatus.PathInvalid)
         {
             cornerCount = path.GetCornersNonAlloc(corners);
+            isPartial = path.status == NavMeshPathStatus.PathPartial;
         }
 
-        if (cornerCount < 2)
+        //bool ok0 = NavMesh.SamplePosition(from, out NavMeshHit h0, 30f, filter);
+        //bool ok1 = NavMesh.SamplePosition(to, out NavMeshHit h1, 60f, filter);
+        //float snap = ok1 ? Vector3.Distance(to, h1.position) : -1f;
+
+        //if (ok0 && ok1 && NavMesh.CalculatePath(h0.position, h1.position, filter, path)
+        //    && path.status != NavMeshPathStatus.PathInvalid)
+        //{
+        //    cornerCount = path.GetCornersNonAlloc(corners);
+        //    isPartial = path.status == NavMeshPathStatus.PathPartial;
+        //}
+
+        //Debug.Log($"[{name}] 始点OK={ok0} 目的地OK={ok1} 目的地のずれ={snap:F1}m 状態={path.status} 角数={cornerCount}");
+
+        if (cornerCount >= 2)
         {
-            // 経路が引けない：直線で向かう（止まるよりよい）
-            corners[0] = from;
-            corners[1] = to;
-            cornerCount = 2;
+            corners[0] = from;    // 始点は、実際の車体の位置にそろえる
         }
         else
         {
-            corners[0] = from;    // 始点は、実際の車体の位置にそろえる
+            cornerCount = 0;      // 経路なし：Drive は停止を出力する
         }
     }
 
@@ -252,5 +285,28 @@ public class PathDriver : MonoBehaviour
         }
         Gizmos.color = Color.magenta;
         Gizmos.DrawWireSphere(lastLookPoint + Vector3.up, 1.5f);
+    }
+    private NavMeshQueryFilter MakeFilter()
+    {
+        NavMeshQueryFilter f = new NavMeshQueryFilter();
+        f.agentTypeID = agentTypeId;
+        f.areaMask = NavMesh.AllAreas;
+        return f;
+    }
+
+    public bool IsWalkable(Vector3 p, float tol = 1.5f)
+    {
+        return NavMesh.SamplePosition(p, out _, tol, MakeFilter());
+    }
+
+    public bool ClampToMesh(Vector3 p, out Vector3 result, float radius = 60f)
+    {
+        if (NavMesh.SamplePosition(p, out NavMeshHit hit, radius, MakeFilter()))
+        {
+            result = hit.position;
+            return true;
+        }
+        result = p;
+        return false;
     }
 }
