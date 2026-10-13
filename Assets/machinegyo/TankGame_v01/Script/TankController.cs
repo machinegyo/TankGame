@@ -84,10 +84,13 @@ public class TankController : MonoBehaviour
     public float firstHitUncertainty = 90f;   // 最初の被弾で分かる方向の誤差（±度）
     public float uncertaintyDecay = 0.65f;    // 被弾ごとに、誤差に掛ける倍率
     public float minHitUncertainty = 15f;     // これ以上は、精度が上がらない
-    public float alertDuration = 10f;         // 警戒を続ける時間
+    public float alertDuration = 10f;         // 警戒を続ける時間。alertLookTimeのあと一周見終える時間が必要。短いと見終わる前に終わる。
     private Vector3 alertDirection = Vector3.forward;
     private float alertTimer = 0f;
     private int attackedCount = 0;
+
+    private CommanderHead commander;
+    [SerializeField] private float alertLookTime = 1.5f;    // 被弾方向や最後の目撃位置を注視している時間。過ぎたら全周警戒へ
 
     [Header("平時の行動")]
     public Routine routine = Routine.Hold;
@@ -101,9 +104,6 @@ public class TankController : MonoBehaviour
     private float waitTimer = 0f;
 
     private PathDriver driver;
-
-    private CommanderHead commander;
-    [SerializeField] private float alertLookTime = 1.5f;    // 被弾方向や最後の目撃位置を見ている時間。過ぎたら全周警戒へ
 
     // プレイヤー用
     private bool isFiringButton = false;  // Input用フラグ
@@ -886,7 +886,6 @@ public class TankController : MonoBehaviour
     private bool TrySetDestination(Vector3 worldPos)
     {
         if (navAgent == null || !navAgent.isOnNavMesh) return false;
-
         if (NavMesh.SamplePosition(worldPos, out NavMeshHit hit, 15f, NavMesh.AllAreas))
         {
             return navAgent.SetDestination(hit.position);
