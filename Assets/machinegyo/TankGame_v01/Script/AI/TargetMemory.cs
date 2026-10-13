@@ -14,19 +14,39 @@ public class TargetMemory : MonoBehaviour
     public float LastSeenTime { get; private set; } = -999f;
     public float TimeSinceSeen => Time.time - LastSeenTime;
 
-    private VisionSensor sensor;
+    // 自分と子のVisionSensorのうち、どれか1つでも目標が見えているか
+    public bool AnySeeing => TryGetSeeingSensor(out _);
+
+    private VisionSensor[] sensors;
     private Vector3 prevCenter;
     private bool hasPrev;
     private float heightAbovePivot = 1.5f;    // 車体の中心が、基準位置(底面)よりどれだけ上か
 
     void Awake()
     {
-        sensor = GetComponent<VisionSensor>();
+        // 自分自身と、子オブジェクト（車長・砲手の目など）のセンサーを全部集める
+        sensors = GetComponentsInChildren<VisionSensor>();
+    }
+
+    // 目標が見えているセンサーを1つ返す（先に見つかったもの）
+    private bool TryGetSeeingSensor(out VisionSensor seeing)
+    {
+        seeing = null;
+        if (sensors == null) return false;
+        foreach (VisionSensor s in sensors)
+        {
+            if (s != null && s.canSee)
+            {
+                seeing = s;
+                return true;
+            }
+        }
+        return false;
     }
 
     void Update()
     {
-        if (sensor.canSee && sensor.TryGetTargetCenter(out Vector3 center))
+        if (TryGetSeeingSensor(out VisionSensor sensor) && sensor.TryGetTargetCenter(out Vector3 center))
         {
             if (hasPrev && Time.deltaTime > 0f)
             {
@@ -54,7 +74,7 @@ public class TargetMemory : MonoBehaviour
         pos = Vector3.zero;
         if (!HasMemory) return false;
 
-        if (sensor.canSee && sensor.TryGetTargetCenter(out Vector3 center))
+        if (TryGetSeeingSensor(out VisionSensor s) && s.TryGetTargetCenter(out Vector3 center))
         {
             pos = center;
             return true;
@@ -76,9 +96,10 @@ public class TargetMemory : MonoBehaviour
     void OnDrawGizmos()
     {
         if (!Application.isPlaying) return;
+
         if (TryGetAimPosition(out Vector3 p))
         {
-            Gizmos.color = (sensor != null && sensor.canSee) ? Color.green : Color.yellow;
+            Gizmos.color = AnySeeing ? Color.green : Color.yellow;
             Gizmos.DrawWireSphere(p, 1f);
         }
     }

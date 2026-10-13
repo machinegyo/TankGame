@@ -4,7 +4,7 @@ using UnityEngine;
 public class VisionSensor : MonoBehaviour
 {
     [Header("センサーの設定")]
-    public Transform eye;                   // 位置と向きの基準（車体や砲塔の子オブジェクト）
+    public Transform eye;                   // 位置と向きの基準（車体や砲塔の子オブジェクト、空なら設置した階層自身のTransform が起点）
     public float horizontalFov = 120f;      // 水平視野角（全体の角度）
     public float verticalFov = 60f;         // 垂直視野角（全体の角度）
     public float maxDistance = 300f;        // 最大視認距離

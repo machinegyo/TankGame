@@ -1847,6 +1847,10 @@ PrefabInstance:
       propertyPath: 'waypoints.Array.data[2]'
       value: 
       objectReference: {fileID: 2000623855}
+    - target: {fileID: 5605459766503199051, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
+      propertyPath: m_Name
+      value: CommanderEye
+      objectReference: {fileID: 0}
     - target: {fileID: 6270032785049276220, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
       propertyPath: m_Name
       value: M4_Sherman
