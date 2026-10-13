@@ -60,11 +60,6 @@ public class TankController : MonoBehaviour
 
     private NavMeshAgent navAgent;
 
-    // TargetMemory用
-    private VisionSensor vision;
-    private TargetMemory memory;
-    private MoveTurret turret;
-
     // ステート用
     [Header("AIステート")]
     public AIState state = AIState.Idle;        // 初期ステート（個体ごとにInspectorで変えられる）
@@ -89,7 +84,17 @@ public class TankController : MonoBehaviour
     private float alertTimer = 0f;
     private int attackedCount = 0;
 
+    // TargetMemory用
+    private VisionSensor vision;
+    private TargetMemory memory;
+    private MoveTurret turret;
+    private bool GunnerLocked => gunnerLockTimer >= gunnerAcquireTime;
     private CommanderHead commander;
+    private VisionSensor gunnerSensor;
+    [SerializeField] private float gunnerAcquireTime = 1.0f;    // 砲手が目標を捉え続けてから、撃てるようになるまでの秒数
+    [SerializeField] private float gunnerLockGrace = 0.3f;      // 一瞬見失っても、ロックを保つ猶予（秒）
+    private float gunnerLockTimer = 0f;
+    private float gunnerLostTimer = 0f;
     [SerializeField] private float alertLookTime = 1.5f;    // 被弾方向や最後の目撃位置を注視している時間。過ぎたら全周警戒へ
 
     [Header("平時の行動")]
@@ -168,14 +173,25 @@ public class TankController : MonoBehaviour
 
             // TargetMemory用
             vision = GetComponent<VisionSensor>();
+            // 砲手のセンサー：自分の子のうち、車長用（vision）以外のVisionSensor
+            foreach (VisionSensor sensor in GetComponentsInChildren<VisionSensor>())
+            {
+                if (sensor != vision)
+                {
+                    gunnerSensor = sensor;
+                    break;
+                }
+            }
             memory = GetComponent<TargetMemory>();
             turret = GetComponentInChildren<MoveTurret>();
+            commander = GetComponentInChildren<CommanderHead>();
 
             // PathDriver用
             driver = GetComponent<PathDriver>();
-            if (driver == null) driver = gameObject.AddComponent<PathDriver>();
-
-            commander = GetComponentInChildren<CommanderHead>();
+            if (driver == null)
+            {
+                driver = gameObject.AddComponent<PathDriver>();
+            }
         }
 
         if (!isPlayer && MissionObjective.Current != null)
@@ -367,8 +383,8 @@ public class TankController : MonoBehaviour
         //shooter.Update();
 
         UpdateAIState();
-        UpdateAIState();
         UpdateCommander();
+        UpdateGunnerLock();
 
         //if (vision != null && memory != null && memory.TryGetAimPosition(out Vector3 aimPos))
         // 照準と射撃：警戒中は撃たれた方向を向く。発砲は、交戦中で、今見えているときだけ
@@ -388,7 +404,7 @@ public class TankController : MonoBehaviour
             bool aligned = AimBarrelAt(aimPos);
             bool inRange = Vector3.Distance(transform.position, aimPos) <= maxFireDistance;
 
-            if (state == AIState.Engage && aligned && inRange && vision.canSee)
+            if (state == AIState.Engage && aligned && inRange && GunnerLocked)
             {
                 shooter.Fire();
             }
@@ -871,12 +887,16 @@ public class TankController : MonoBehaviour
     private void ChangeState(AIState next)
     {
         if (state == next) return;
+
         Debug.Log($"{name}: {state} → {next}");
         state = next;
         seenTimer = 0f;
         lostTimer = 0f;
         searchTimer = 0f;
         alertTimer = 0f;
+        gunnerLockTimer = 0f;
+        gunnerLostTimer = 0f;
+
         if (next == AIState.Idle) attackedCount = 0;    // 落ち着いたら、被弾の記憶はリセット
 
         if (driver != null) driver.ResetPath();    // 状態が変わったら、古い経路を捨てるため
@@ -1065,4 +1085,23 @@ public class TankController : MonoBehaviour
                 break;
         }
     }
+
+    // 砲手が目標を捉えている時間を数える。一瞬の見失いでは、リセットしない
+    private void UpdateGunnerLock()
+    {
+        bool sees = gunnerSensor != null ? gunnerSensor.canSee
+                                         : (vision != null && vision.canSee);    // 砲手のセンサーがなければ車長で代用
+
+        if (sees)
+        {
+            gunnerLockTimer += Time.deltaTime;
+            gunnerLostTimer = 0f;
+        }
+        else
+        {
+            gunnerLostTimer += Time.deltaTime;
+            if (gunnerLostTimer > gunnerLockGrace) gunnerLockTimer = 0f;
+        }
+    }
+
 }
