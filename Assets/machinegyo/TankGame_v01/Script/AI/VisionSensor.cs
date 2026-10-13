@@ -19,8 +19,6 @@ public class VisionSensor : MonoBehaviour
     [Header("結果（確認用。外から書き換えない）")]
     public bool canSee;
     public float exposure;                  // 見えているサンプル点の割合（0〜1）
-    //public Vector3 lastSeenPosition;
-    //public float lastSeenTime = -999f;
 
     public Transform Target => target;
 
@@ -68,13 +66,8 @@ public class VisionSensor : MonoBehaviour
         }
 
         exposure = points.Count > 0 ? (float)visible / points.Count : 0f;
+        
         bool nowSee = visible > 0;
-
-        //if (nowSee)
-        //{
-        //    lastSeenPosition = target.position;
-        //    lastSeenTime = Time.time;
-        //}
         if (nowSee != canSee)
         {
             Debug.Log($"{name}: {(nowSee ? "発見" : "見失った")} (露出度 {exposure:F2})");
