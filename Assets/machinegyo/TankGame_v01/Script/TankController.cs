@@ -102,6 +102,9 @@ public class TankController : MonoBehaviour
 
     private PathDriver driver;
 
+    private CommanderHead commander;
+    [SerializeField] private float alertLookTime = 1.5f;    // 被弾方向や最後の目撃位置を見ている時間。過ぎたら全周警戒へ
+
     // プレイヤー用
     private bool isFiringButton = false;  // Input用フラグ
     private bool isDead = false;    // 勝敗判定用
@@ -171,6 +174,8 @@ public class TankController : MonoBehaviour
             // PathDriver用
             driver = GetComponent<PathDriver>();
             if (driver == null) driver = gameObject.AddComponent<PathDriver>();
+
+            commander = GetComponentInChildren<CommanderHead>();
         }
 
         if (!isPlayer && MissionObjective.Current != null)
@@ -362,6 +367,8 @@ public class TankController : MonoBehaviour
         //shooter.Update();
 
         UpdateAIState();
+        UpdateAIState();
+        UpdateCommander();
 
         //if (vision != null && memory != null && memory.TryGetAimPosition(out Vector3 aimPos))
         // 照準と射撃：警戒中は撃たれた方向を向く。発砲は、交戦中で、今見えているときだけ
@@ -457,6 +464,104 @@ public class TankController : MonoBehaviour
 
         driver.Drive(vehicleData, currentSpeed, destination, stopDist, speedRatio, out float x, out float z);
         MoveTank(x, z);
+
+        #region NavAgentを使った方式
+        //Vector3 targetDirection = Vector3.zero;
+        //if (navAgent != null && navAgent.isOnNavMesh)
+        //{
+        //    TrySetDestination(destination);
+
+        //    //// エージェントの目的地をプレイヤーに設定
+        //    //navAgent.SetDestination(target.position);
+
+        //    // 高度（Y軸）の差で旋回が狂うのを防ぐため、水平ベクトルにする
+        //    Vector3 agentPosHorizontal = new Vector3(navAgent.nextPosition.x, 0, navAgent.nextPosition.z);
+        //    Vector3 tankPosHorizontal = new Vector3(transform.position.x, 0, transform.position.z);
+
+        //    if (Vector3.Distance(agentPosHorizontal, tankPosHorizontal) > agentDistanceThreshold)
+        //    {
+        //        targetDirection = (agentPosHorizontal - tankPosHorizontal).normalized;
+        //    }
+        //    Debug.DrawRay(navAgent.nextPosition, Vector3.up * 4f, Color.yellow);
+        //}
+
+        //// 目標が左右どちらにあるか判断
+        //Vector3 separationDirection = CalculateSeparationDirection();    // 分離ベクトル
+        //Vector3 finalDirection = (targetDirection + separationDirection).normalized;
+        ////float x = Vector3.Cross(transform.forward, finalDirection).y;    // 自身の前方ベクトルと移動方向の外積で左右判断（操舵：旋回成分）
+        //// 進みたい方向までの角度（右が+、-180〜180度）
+        //float angle = Vector3.SignedAngle(transform.forward, finalDirection, Vector3.up);
+
+        //// 旋回：角度が大きいうちは全力で回り、45度以内に入ったら角度に比例して弱める
+        //float x = Mathf.Clamp(angle / 45f, -1f, 1f);
+
+        //// 向きの合い具合（正面=1、真横=0、真後ろ=-1）
+        //float facing = Mathf.Cos(angle * Mathf.Deg2Rad);
+
+        //// 目標が前後どちらにあるか判断
+        //float crossProductFB = Vector3.Cross(-(transform.right), finalDirection).y;  // 自身の横方向ベクトルと移動方向の外積で前後判断
+        //crossProductFB = Mathf.Clamp(crossProductFB, -1.0f, 1.0f);  // 正規化
+
+        //// 目標との距離に応じて近づくか離れるかを決める
+        //float distanceToTarget = Vector3.Distance(transform.position, target.position); // 目標までの距離を計算
+
+        //float tacticalZ;    // 戦術判断（近づく/離れる/静止）
+        //if (distanceToTarget < safeDistance)
+        //{
+        //    // 近づきすぎたら離れる
+        //    tacticalZ = -1.0f;
+        //}
+        //else if (distanceToTarget > stopDistance)
+        //{
+        //    // 離れすぎたら近づく
+        //    tacticalZ = 1.0f;
+        //}
+        //else
+        //{
+        //    // 移動しない
+        //    tacticalZ = 0f;
+        //}
+
+        //// 到着の減速：目的地の手前で止まれる速度までに制限する
+        //float remaining = Mathf.Max(0f, distanceToTarget - stopDist);
+        //float vLimit = Mathf.Sqrt(2f * vehicleData.deceleration * 0.8f * remaining);    // 0.8は余裕
+        //float arriveRatio = Mathf.Clamp01(vLimit / vehicleData.tankSpeed);
+
+        //// 戦術判断（近づく/離れる/静止）と操舵の前後成分(crossProductFB)を合成。最高速度に対する割合の速度を合成。
+        ////float z = tacticalZ * crossProductFB * speedRatio;
+        //float z;
+        //if (tacticalZ > 0f)
+        //{
+        //    // 近づくとき：向きが合っている分だけ進む。後ろの目標には、バックせず、その場で向きを変える
+        //    //z = Mathf.Max(0f, facing) * speedRatio;
+        //    z = Mathf.Max(0f, facing) * Mathf.Min(speedRatio, arriveRatio);
+        //}
+        //else
+        //{
+        //    // 離れるとき・止まるとき（今までの動き：目標を向いたままバックして離れる）
+        //    z = tacticalZ * facing * speedRatio;
+        //}
+
+        //MoveTank(x, z);
+
+        //if (navAgent != null && navAgent.isOnNavMesh)
+        //{
+        //    float currentLeadDistance = Vector3.Distance(navAgent.nextPosition, transform.position);
+        //    // エージェントが離れすぎたら呼び戻す
+        //    if (currentLeadDistance > maxAgentLeadDistance)
+        //    {
+        //        navAgent.nextPosition = transform.position;
+        //    }
+
+        //    // 時間が経過しすぎたら呼び戻す
+        //    agentAwayTimer += Time.deltaTime;
+        //    if (agentAwayTimer >= agentpullbackTime)
+        //    {
+        //        navAgent.nextPosition = transform.position;
+        //        agentAwayTimer = 0f;
+        //    }
+        //}
+        #endregion
     }
 
     //private bool CanFireAtTarget(Transform target)
@@ -781,6 +886,7 @@ public class TankController : MonoBehaviour
     private bool TrySetDestination(Vector3 worldPos)
     {
         if (navAgent == null || !navAgent.isOnNavMesh) return false;
+
         if (NavMesh.SamplePosition(worldPos, out NavMeshHit hit, 15f, NavMesh.AllAreas))
         {
             return navAgent.SetDestination(hit.position);
@@ -854,10 +960,23 @@ public class TankController : MonoBehaviour
                 break;
 
             case PatrolMode.PingPong:
-                if (waypoints.Length <= 1) break;
+                if (waypoints.Length <= 1)
+                {
+                    break;
+                }
+
                 waypointIndex += patrolForward ? 1 : -1;
-                if (waypointIndex >= waypoints.Length - 1) { waypointIndex = waypoints.Length - 1; patrolForward = false; }
-                else if (waypointIndex <= 0) { waypointIndex = 0; patrolForward = true; }
+                
+                if (waypointIndex >= waypoints.Length - 1)
+                {
+                    waypointIndex = waypoints.Length - 1;
+                    patrolForward = false;
+                }
+                else if (waypointIndex <= 0)
+                {
+                    waypointIndex = 0;
+                    patrolForward = true;
+                }
                 break;
 
             case PatrolMode.Once:
@@ -884,15 +1003,67 @@ public class TankController : MonoBehaviour
     void OnDrawGizmosSelected()
     {
         if (waypoints == null) return;
+
         Gizmos.color = Color.cyan;
+        
         for (int i = 0; i < waypoints.Length; i++)
         {
             if (waypoints[i] == null) continue;
+
             Gizmos.DrawWireSphere(waypoints[i].position, 1.5f);
             if (i + 1 < waypoints.Length && waypoints[i + 1] != null)
             {
                 Gizmos.DrawLine(waypoints[i].position, waypoints[i + 1].position);
             }
+        }
+    }
+
+    // 状態に応じて、車長がどこを見るかを決める
+    private void UpdateCommander()
+    {
+        if (commander == null) return;
+
+        switch (state)
+        {
+            case AIState.Idle:
+                commander.SetScan();
+                break;
+
+            case AIState.Alert:
+                // 被弾直後は撃たれた方向を見る。見つからなければ全周警戒
+                if (alertTimer < alertLookTime)
+                {
+                    commander.SetLookDirection(alertDirection);
+                }
+                else
+                {
+                    commander.SetFullScan();
+                }
+                break;
+
+            case AIState.Search:
+                // 見失った位置を見る。見つからなければ全周警戒
+                if (memory != null && searchTimer < alertLookTime && memory.TryGetAimPosition(out Vector3 p))
+                {
+                    commander.SetLookAt(p);
+                }
+                else
+                {
+                    commander.SetFullScan();
+                }
+                break;
+
+            case AIState.Engage:
+                // 交戦中は、目標から目を離さない
+                if (memory != null && memory.TryGetAimPosition(out Vector3 q))
+                {
+                    commander.SetLookAt(q);
+                }
+                else
+                {
+                    commander.SetScan();
+                }
+                break;
         }
     }
 }
