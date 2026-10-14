@@ -7,6 +7,7 @@ public class VehicleData : ScriptableObject
     public float tankSpeed = 15.0f;
     public float acceleration = 5.0f;
     public float deceleration = 8.0f;
+    public float brakeDeceleration = 30.0f;    // ブレーキ時の減速度（通常の減速度より大きくする）
     public float maxClimbAngle = 35.0f;
     public float minSpeedMultiplier = 0.05f;
     public float slopeSpeedBoost = 0.5f;

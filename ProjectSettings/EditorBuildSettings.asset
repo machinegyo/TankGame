@@ -30,5 +30,5 @@ EditorBuildSettings:
     path: Assets/machinegyo/TankGame_v01/Scene/Result.unity
     guid: 1d3a0db02aaa5254b8f6ba54d941e5b4
   m_configObjects:
-    com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+    com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 4b4c70c60e61cdf41b443a06537d73a4, type: 3}
   m_UseUCBPForAssetBundles: 0

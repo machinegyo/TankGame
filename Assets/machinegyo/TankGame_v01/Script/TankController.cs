@@ -72,8 +72,17 @@ public class TankController : MonoBehaviour
     private float lostTimer = 0f;
     private float searchTimer = 0f;
     public enum AIState { Idle, Engage, Search, Alert }    // ステートの種類
+    public enum EngageStyle { StopAndShoot, Chase }
     public enum Routine { Hold, Patrol }
     public enum PatrolMode { Loop, PingPong, Once }
+
+    [Header("交戦")]
+    public EngageStyle engageStyle = EngageStyle.StopAndShoot;    // 停止射撃（基本）/ 追撃（常に追い続ける）
+    public float holdRangeRatio = 0.9f;       // 射程のこの割合以内なら、止まって撃つ
+    public float holdResumeRatio = 1.1f;      // 射程のこの割合を超えたら、動き出す
+    public float holdLostSightTime = 0.5f;    // 射線がこの秒数以上切れたら、動き出す
+    private bool holding = false;             // 今、停止射撃で止まっているか
+    private float noLineTimer = 0f;
 
     [Header("被弾への反応")]
     public float firstHitUncertainty = 90f;   // 最初の被弾で分かる方向の誤差（±度）
@@ -119,6 +128,9 @@ public class TankController : MonoBehaviour
     // Input System用
     private Vector2 moveInput = Vector2.zero;
     private UnityEngine.InputSystem.PlayerInput playerInput;
+    private bool isBraking = false;
+    private void OnBrakePerformed(InputAction.CallbackContext context) { isBraking = true; }
+    private void OnBrakeCanceled(InputAction.CallbackContext context) { isBraking = false; }
     private void Awake()
     {
         // PlayerInput コンポーネントは同 GameObject にアタッチしておく
@@ -155,6 +167,8 @@ public class TankController : MonoBehaviour
             // Move：値が変化するたびに呼ばれる
             playerInput.actions["Move"].performed += OnMovePerformed;
             playerInput.actions["Move"].canceled += OnMoveCanceled;
+            playerInput.actions["Brake"].performed += OnBrakePerformed;
+            playerInput.actions["Brake"].canceled += OnBrakeCanceled;
         }
 
         // NPCのターゲットとなるオブジェクトを取得し設定
@@ -240,7 +254,7 @@ public class TankController : MonoBehaviour
     }
 
     // 共通の移動・地形追従処理（x=旋回入力, z=前後入力）
-    private void MoveTank(float x, float z)
+    private void MoveTank(float x, float z, bool brake = false)
     {
         // 旋回（速度が出ているときの旋回はゆっくり）
         float speedRatio = Mathf.Abs(currentSpeed) / vehicleData.tankSpeed;
@@ -284,7 +298,7 @@ public class TankController : MonoBehaviour
             // 上り：速度が落ちる
             slopeMultiplier = Mathf.Max(vehicleData.minSpeedMultiplier, 1f - Mathf.Clamp01(slope / vehicleData.maxClimbAngle));
         }
-        float targetSpeed = vehicleData.tankSpeed * slopeMultiplier * z;
+        float targetSpeed = vehicleData.tankSpeed * slopeMultiplier * (brake ? 0f : z);
 
         //// 加速・減速
         //if (z != 0f)
@@ -299,7 +313,8 @@ public class TankController : MonoBehaviour
         // 加速・減速：目標の速度が、今より遅い（または逆向き）なら減速度、速いなら加速度を使う
         bool speedingUp = Mathf.Abs(targetSpeed) > Mathf.Abs(currentSpeed)
                           && (currentSpeed == 0f || Mathf.Sign(targetSpeed) == Mathf.Sign(currentSpeed));
-        float rate = speedingUp ? vehicleData.acceleration : vehicleData.deceleration;
+        float rate = brake ? vehicleData.brakeDeceleration
+                   : (speedingUp ? vehicleData.acceleration : vehicleData.deceleration);
         currentSpeed = Mathf.MoveTowards(currentSpeed, targetSpeed, rate * Time.deltaTime);
 
         // 前後移動
@@ -341,7 +356,7 @@ public class TankController : MonoBehaviour
         }
         shooter.Update();
 
-        MoveTank(x, z);
+        MoveTank(x, z, isBraking);
 
         // レティクルの先の座標を取得
         Vector3 lookAtPos = TpsCamera.tpsCamera.GetLookAtPos(vehicleData.sphearCastRadius, 3000.0f);
@@ -490,6 +505,14 @@ public class TankController : MonoBehaviour
                 }
                 // 後ろがメッシュ外なら後退せず、下の通常処理（Drive）へ進む
             }
+        }
+
+        // 停止射撃：射線が通っていて射程内なら、強くブレーキをかけて止まる
+        if (state == AIState.Engage && engageStyle == EngageStyle.StopAndShoot && ShouldHold(destination))
+        {
+            driver.ResetPath();
+            MoveTank(0f, 0f, true);
+            return;
         }
 
         driver.Drive(vehicleData, currentSpeed, destination, stopDist, speedRatio, out float x, out float z);
@@ -799,6 +822,8 @@ public class TankController : MonoBehaviour
             playerInput.actions["Fire"].canceled -= OnFireCanceled;
             playerInput.actions["Move"].performed -= OnMovePerformed;
             playerInput.actions["Move"].canceled -= OnMoveCanceled;
+            playerInput.actions["Brake"].performed -= OnBrakePerformed;
+            playerInput.actions["Brake"].canceled -= OnBrakeCanceled;
             playerInput.actions.Disable();
         }
     }
@@ -910,6 +935,8 @@ public class TankController : MonoBehaviour
         alertTimer = 0f;
         gunnerLockTimer = 0f;
         gunnerLostTimer = 0f;
+        holding = false;
+        noLineTimer = 0f;
         alertTurretReacted = false;
 
         if (next == AIState.Idle) attackedCount = 0;    // 落ち着いたら、被弾の記憶はリセット
@@ -1117,6 +1144,24 @@ public class TankController : MonoBehaviour
             gunnerLostTimer += Time.deltaTime;
             if (gunnerLostTimer > gunnerLockGrace) gunnerLockTimer = 0f;
         }
+    }
+
+    private bool ShouldHold(Vector3 targetPos)
+    {
+        float dist = Vector3.Distance(transform.position, targetPos);
+        bool lineClear = vision != null && vision.canSee;
+
+        if (lineClear) noLineTimer = 0f; else noLineTimer += Time.deltaTime;
+
+        if (!holding)
+        {
+            if (lineClear && dist <= maxFireDistance * holdRangeRatio) holding = true;
+        }
+        else
+        {
+            if (noLineTimer >= holdLostSightTime || dist > maxFireDistance * holdResumeRatio) holding = false;
+        }
+        return holding;
     }
 
 }
