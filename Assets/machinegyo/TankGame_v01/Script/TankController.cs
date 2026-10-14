@@ -83,6 +83,8 @@ public class TankController : MonoBehaviour
     private Vector3 alertDirection = Vector3.forward;
     private float alertTimer = 0f;
     private int attackedCount = 0;
+    [SerializeField] private float alertTurretDelay = 1.0f;    // 被弾してから、砲塔が反応して動き出すまでの秒数
+    private bool alertTurretReacted = false;                   // 反応して、動き出したか
 
     // TargetMemory用
     private VisionSensor vision;
@@ -390,7 +392,19 @@ public class TankController : MonoBehaviour
         // 照準と射撃：警戒中は撃たれた方向を向く。発砲は、交戦中で、今見えているときだけ
         if (state == AIState.Alert)
         {
-            turret.SetAimPosition(transform.position + alertDirection * 100f);
+            // 反応時間が過ぎたら、撃たれた方向へ向ける。一度反応したら、警戒が終わるまで保つ
+            if (alertTimer >= alertTurretDelay)
+            {
+                alertTurretReacted = true;
+            }
+            if (alertTurretReacted)
+            {
+                turret.SetAimPosition(transform.position + alertDirection * 100f);
+            }
+            else
+            {
+                turret.SetAimPosition(turret.transform.position + turret.transform.forward * 100f);    // 反応するまでは、今の向きを保つ
+            }
         }
         else if (state == AIState.Idle)
         {
@@ -896,6 +910,7 @@ public class TankController : MonoBehaviour
         alertTimer = 0f;
         gunnerLockTimer = 0f;
         gunnerLostTimer = 0f;
+        alertTurretReacted = false;
 
         if (next == AIState.Idle) attackedCount = 0;    // 落ち着いたら、被弾の記憶はリセット
 
