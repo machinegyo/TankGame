@@ -47,6 +47,14 @@ public class PathDriver : MonoBehaviour
 
     private NavMeshPath probePath;    // 到達確認専用（通常の経路 path とは別に持つ）
 
+    [Header("後退")]
+    public float reverseMaxDistance = 40f;     // 残りがこれ以下なら、後退を検討する
+    public float reverseEnterAngle = 100f;     // 目的地が、正面からこの角度以上ずれていたら、後退する
+    public float reverseExitAngle = 80f;       // 後退中に、この角度より小さくなったら、前進に戻す
+    public float reverseEnterSpeed = 6f;       // これ以下の速度でしか、後退に入らない
+    public float reverseSpeedRatio = 0.35f;    // 後退の最高速度の割合（最高速度に対して）
+    private bool reversing = false;
+
     void Awake()
     {
         path = new NavMeshPath();
@@ -61,6 +69,7 @@ public class PathDriver : MonoBehaviour
         hasGoal = false;
         pivoting = false;
         steer = 0f;
+        reversing = false;
     }
 
     private static Vector3 Flat(Vector3 v)
@@ -71,7 +80,8 @@ public class PathDriver : MonoBehaviour
 
     // 目的地へ向かうための入力を出す。stopDistanceは、終点のどれだけ手前で止まるか
     public void Drive(VehicleData data, float currentSpeed, Vector3 destination,
-                      float stopDistance, float maxSpeedRatio, out float x, out float z)
+                  float stopDistance, float maxSpeedRatio, out float x, out float z,
+                  bool allowReverse = false)
     {
         x = 0f;
         z = 0f;
@@ -129,8 +139,35 @@ public class PathDriver : MonoBehaviour
 
         // 4. 向きのずれ（右が+）。大きくずれたら、止まってその場で向きを変える
         Vector3 toLook = Flat(lookPoint - pos);
-        float angle = toLook.sqrMagnitude > 0.0001f
+
+        // 正面から見たずれ（後退を使うかの判断用）
+        float fwdAngle = toLook.sqrMagnitude > 0.0001f
             ? Vector3.SignedAngle(Flat(transform.forward), toLook, Vector3.up)
+            : 0f;
+
+        // 後退するかどうか：短い移動で、目的地が後ろ側にあるときだけ
+        if (!allowReverse)
+        {
+            reversing = false;
+        }
+        else if (!reversing)
+        {
+            if (remaining <= reverseMaxDistance
+                && Mathf.Abs(fwdAngle) > reverseEnterAngle
+                && Mathf.Abs(currentSpeed) < reverseEnterSpeed)
+            {
+                reversing = true;
+            }
+        }
+        else if (remaining > reverseMaxDistance * 1.2f || Mathf.Abs(fwdAngle) < reverseExitAngle)
+        {
+            reversing = false;
+        }
+
+        // 後退中は、後ろ向きを基準に、向きのずれを計算する
+        Vector3 refDir = reversing ? -transform.forward : transform.forward;
+        float angle = toLook.sqrMagnitude > 0.0001f
+            ? Vector3.SignedAngle(Flat(refDir), toLook, Vector3.up)
             : 0f;
         float absAngle = Mathf.Abs(angle);
 
@@ -147,7 +184,9 @@ public class PathDriver : MonoBehaviour
         float vPlan = PlanSpeed(proj, vMax, data.deceleration, stopDistance, remaining);
         float headingFactor = pivoting ? 0f : Mathf.Clamp01(1f - absAngle / pivotEnterAngle);
         float vDesired = Mathf.Min(vPlan, vMax * maxSpeedRatio) * headingFactor;
+
         z = Mathf.Clamp01(vDesired / vMax);
+        if (reversing) z = -Mathf.Min(z, reverseSpeedRatio);    // 後退は、遅く
     }
 
     // 経路が作れたか。false なら Drive は停止を出力する

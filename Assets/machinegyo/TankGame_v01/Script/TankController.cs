@@ -1367,9 +1367,9 @@ public class TankController : MonoBehaviour
         return false;
     }
 
-    private void DriveTo(Vector3 dest, float speedRatio)
+    private void DriveTo(Vector3 dest, float speedRatio, bool allowReverse = false)
     {
-        driver.Drive(vehicleData, currentSpeed, dest, 2f, speedRatio, out float x, out float z);
+        driver.Drive(vehicleData, currentSpeed, dest, 2f, speedRatio, out float x, out float z, allowReverse);
         MoveTank(x, z);
     }
 
@@ -1396,7 +1396,7 @@ public class TankController : MonoBehaviour
                     phase = EngagePhase.Hold;
                     return false;
                 }
-                DriveTo(phaseDest, relocateSpeedRatio);
+                DriveTo(phaseDest, relocateSpeedRatio, true);    // Relocate
                 return true;
 
             case EngagePhase.Retreat:
@@ -1412,7 +1412,7 @@ public class TankController : MonoBehaviour
                     phase = EngagePhase.Hold;    // 間に合わなかった：その場で応戦
                     return false;
                 }
-                DriveTo(phaseDest, retreatSpeedRatio);
+                DriveTo(phaseDest, retreatSpeedRatio, true);     // Retreat
                 return true;
 
             case EngagePhase.Cover:
@@ -1445,7 +1445,7 @@ public class TankController : MonoBehaviour
                     phase = EngagePhase.Hold;
                     return false;
                 }
-                DriveTo(phaseDest, advanceSpeedRatio);
+                DriveTo(phaseDest, advanceSpeedRatio, true);     // Advance
                 return true;
         }
         return false;
