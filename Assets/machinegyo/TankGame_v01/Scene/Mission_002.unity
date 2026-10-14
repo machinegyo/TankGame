@@ -2828,6 +2828,14 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 4601592079037477404, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
+      propertyPath: m_Height
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 4601592079037477404, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
+      propertyPath: m_Radius
+      value: 4
+      objectReference: {fileID: 0}
     - target: {fileID: 5300877964113715121, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
       propertyPath: 'waypoints.Array.data[0]'
       value: 
@@ -2840,17 +2848,9 @@ PrefabInstance:
       propertyPath: 'waypoints.Array.data[2]'
       value: 
       objectReference: {fileID: 2000623855}
-    - target: {fileID: 5605459766503199051, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
-      propertyPath: m_Name
-      value: CommanderEye
-      objectReference: {fileID: 0}
     - target: {fileID: 6270032785049276220, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
       propertyPath: m_Name
       value: M4_Sherman
-      objectReference: {fileID: 0}
-    - target: {fileID: 6270032785049276220, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
-      propertyPath: m_IsActive
-      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 9064909055076653838, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
       propertyPath: m_LocalPosition.x
