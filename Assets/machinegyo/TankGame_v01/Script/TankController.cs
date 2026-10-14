@@ -73,7 +73,7 @@ public class TankController : MonoBehaviour
     private float searchTimer = 0f;
     public enum AIState { Idle, Engage, Search, Alert }    // ステートの種類
     public enum EngageStyle { StopAndShoot, Chase }
-    public enum EngagePhase { Hold, Relocate, Retreat, Cover, Advance }
+    public enum EngagePhase { Hold, Relocate, Retreat, Cover, Advance, Evade }
     private enum SpotKind { Cover, HullDown, Exposed }
     private struct Spot { public Vector3 pos; public float cost; }
     public enum Routine { Hold, Patrol }
@@ -123,6 +123,13 @@ public class TankController : MonoBehaviour
     private int attackedCount = 0;
     [SerializeField] private float alertTurretDelay = 1.0f;    // 被弾してから、砲塔が反応して動き出すまでの秒数
     private bool alertTurretReacted = false;                   // 反応して、動き出したか
+
+    [Header("被弾して位置を変える")]
+    public float evadeAssumedRange = 120f;    // 撃った相手までの距離の仮定（遮蔽の判定に使う）
+    public float evadeMaxTime = 6f;           // 移動にかける最大の秒数
+    public float evadeSpeedRatio = 1.0f;
+    public float evadeCooldown = 8f;          // 一度動いたら、この秒数は、また動かない
+    private float nextEvadeTime = 0f;
 
     // TargetMemory用
     private VisionSensor vision;
@@ -502,6 +509,10 @@ public class TankController : MonoBehaviour
             speedRatio = routineSpeedRatio;
         }
 
+        // 被弾して位置を変える（状態に関係なく動く）
+        if (phase == EngagePhase.Evade && HandleEngagePhase(destination)) return;
+
+        // Alert のときは、hasDestination が false
         if (!hasDestination)
         {
             //// 待機：その場に止まり、NavMeshAgentも車体の位置に戻しておく
@@ -512,13 +523,10 @@ public class TankController : MonoBehaviour
             //}
             //MoveTank(0f, 0f);
             //return;
-
-            if (!hasDestination)
-            {
-                driver.ResetPath();
-                MoveTank(0f, 0f);
-                return;
-            }
+            
+            driver.ResetPath();
+            MoveTank(0f, 0f);
+            return;
         }
 
         // 近づきすぎたら、まっすぐ下がって距離を取る（交戦中だけ。経路は使わない）
@@ -1035,6 +1043,14 @@ public class TankController : MonoBehaviour
             alertTimer = 0f;
             ChangeState(AIState.Alert);
         }
+
+        // 撃たれたが、撃った相手を見つけられていないなら、位置を変える
+        if (memory != null && !memory.AnySeeing
+            && (phase == EngagePhase.Hold || phase == EngagePhase.Cover)
+            && Time.time >= nextEvadeTime)
+        {
+            BeginEvade();
+        }
     }
     // 平時の移動先を返す。移動先がない（待機、地点で待っている）ときはfalse
     private bool TryGetRoutineDestination(out Vector3 dest)
@@ -1376,7 +1392,8 @@ public class TankController : MonoBehaviour
     // 交戦中の、停止射撃以外の動き。動きを出したらtrue（呼び出し側はreturnする）
     private bool HandleEngagePhase(Vector3 targetPos)
     {
-        if (state != AIState.Engage || phase == EngagePhase.Hold) return false;
+        if (phase == EngagePhase.Hold) return false;
+        if (state != AIState.Engage && phase != EngagePhase.Evade) return false;
 
         phaseTimer += Time.deltaTime;
         bool canSee = vision != null && vision.canSee;
@@ -1447,8 +1464,83 @@ public class TankController : MonoBehaviour
                 }
                 DriveTo(phaseDest, advanceSpeedRatio, true);     // Advance
                 return true;
+
+            case EngagePhase.Evade:
+                if (arrived || phaseTimer >= evadeMaxTime)
+                {
+                    phase = EngagePhase.Hold;
+                    return false;
+                }
+                DriveTo(phaseDest, evadeSpeedRatio, true);    // 近ければ後退も使う
+                return true;
         }
         return false;
+    }
+
+    // 撃たれた方向（脅威の方向）からの射線を遮る位置を探す。
+    // 撃った相手の位置は不明なので、方向だけで判定する
+    private bool TryFindCoverFromDirection(Vector3 threatDir, out Vector3 spot)
+    {
+        spot = Vector3.zero;
+        if (driver == null) return false;
+
+        Vector3 origin = transform.position;
+        spotBuffer.Clear();
+
+        foreach (float radius in spotRadii)
+        {
+            for (int a = 0; a < 16; a++)
+            {
+                float ang = a * 22.5f * Mathf.Deg2Rad;
+                Vector3 dir = new Vector3(Mathf.Sin(ang), 0f, Mathf.Cos(ang));
+                if (Vector3.Dot(dir, threatDir) > 0.3f) continue;    // 撃ってきた方へは動かない
+
+                if (!driver.ClampToMesh(origin + dir * radius, out Vector3 p, 6f)) continue;
+
+                Vector3 hullPt = p + Vector3.up * hullHeight;
+                Vector3 turretPt = p + Vector3.up * turretHeight;
+                bool hullBlocked = IsBlocked(hullPt, hullPt + threatDir * evadeAssumedRange, null);
+                bool turretBlocked = IsBlocked(turretPt, turretPt + threatDir * evadeAssumedRange, null);
+                if (!(hullBlocked && turretBlocked)) continue;
+
+                spotBuffer.Add(new Spot { pos = p, cost = (p - origin).sqrMagnitude });
+            }
+        }
+
+        if (spotBuffer.Count == 0) return false;
+        spotBuffer.Sort((s1, s2) => s1.cost.CompareTo(s2.cost));
+
+        int tries = Mathf.Min(3, spotBuffer.Count);
+        for (int i = 0; i < tries; i++)
+        {
+            if (driver.IsReachable(origin, spotBuffer[i].pos))
+            {
+                spot = spotBuffer[i].pos;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // 撃たれた方向から外れる位置へ動き出す。遮蔽がなければ、斜めにずれる
+    private void BeginEvade()
+    {
+        if (driver == null) return;
+
+        Vector3 threat = alertDirection;    // 水平で、正規化済み
+
+        if (!TryFindCoverFromDirection(threat, out Vector3 dest))
+        {
+            Vector3 assumedShooter = transform.position + threat * evadeAssumedRange;
+            if (!TryPickRelocatePoint(assumedShooter, out dest)) return;    // どちらも見つからない：動かない
+        }
+
+        phaseDest = dest;
+        phase = EngagePhase.Evade;
+        phaseTimer = 0f;
+        holding = false;
+        nextEvadeTime = Time.time + evadeCooldown;
+        driver.ResetPath();
     }
 
 }
