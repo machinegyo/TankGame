@@ -45,6 +45,8 @@ public class PathDriver : MonoBehaviour
 
     private Vector3[] cornerBuffer = new Vector3[64];
 
+    private NavMeshPath probePath;    // 到達確認専用（通常の経路 path とは別に持つ）
+
     void Awake()
     {
         path = new NavMeshPath();
@@ -297,6 +299,18 @@ public class PathDriver : MonoBehaviour
     public bool IsWalkable(Vector3 p, float tol = 1.5f)
     {
         return NavMesh.SamplePosition(p, out _, tol, MakeFilter());
+    }
+
+    // from から to まで、メッシュ上でつながっているか（部分経路は不可）
+    public bool IsReachable(Vector3 from, Vector3 to)
+    {
+        NavMeshQueryFilter f = MakeFilter();
+        if (!NavMesh.SamplePosition(from, out NavMeshHit a, 30f, f)) return false;
+        if (!NavMesh.SamplePosition(to, out NavMeshHit b, 8f, f)) return false;
+
+        if (probePath == null) probePath = new NavMeshPath();
+        return NavMesh.CalculatePath(a.position, b.position, f, probePath)
+               && probePath.status == NavMeshPathStatus.PathComplete;
     }
 
     public bool ClampToMesh(Vector3 p, out Vector3 result, float radius = 60f)

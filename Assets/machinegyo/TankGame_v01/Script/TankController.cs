@@ -73,6 +73,9 @@ public class TankController : MonoBehaviour
     private float searchTimer = 0f;
     public enum AIState { Idle, Engage, Search, Alert }    // ステートの種類
     public enum EngageStyle { StopAndShoot, Chase }
+    public enum EngagePhase { Hold, Relocate, Retreat, Cover, Advance }
+    private enum SpotKind { Cover, HullDown, Exposed }
+    private struct Spot { public Vector3 pos; public float cost; }
     public enum Routine { Hold, Patrol }
     public enum PatrolMode { Loop, PingPong, Once }
 
@@ -83,6 +86,32 @@ public class TankController : MonoBehaviour
     public float holdLostSightTime = 0.5f;    // 射線がこの秒数以上切れたら、動き出す
     private bool holding = false;             // 今、停止射撃で止まっているか
     private float noLineTimer = 0f;
+
+    [Header("撃ったら動く")]
+    public float relocateDistance = 35f;          // 横へ動く距離
+    public float relocateArriveDistance = 6f;     // 着いたとみなす距離
+    public float relocateMaxTime = 8f;            // 移動にかける最大の秒数
+    public float relocateSpeedRatio = 0.6f;       // 移動の速度の割合
+    public float fireSpeedLimit = 4f;             // 停止射撃タイプは、この速度以下でないと撃たない
+    private EngagePhase phase = EngagePhase.Hold;
+
+    private Vector3 phaseDest;
+    private float phaseTimer = 0f;
+    private float coverWait = 0f;
+    private bool advanceIsHullDown = false;
+    private int coverRayMask;
+    private readonly List<Spot> spotBuffer = new List<Spot>();
+
+    [Header("遮蔽と再進出")]
+    public float hullHeight = 1.3f;           // 車体の高さ（遮蔽判定のレイの高さ）
+    public float turretHeight = 2.3f;         // 砲塔・車長の目の高さ
+    public float[] spotRadii = { 20f, 40f, 60f };    // 遮蔽を探す距離
+    public float retreatSpeedRatio = 0.9f;
+    public float retreatMaxTime = 10f;
+    public float coverWaitMin = 0.5f;         // 装填後、隠れたまま待つ秒数（最小）
+    public float coverWaitMax = 2.0f;         // 同（最大）
+    public float advanceSpeedRatio = 0.7f;
+    public float advanceMaxTime = 12f;
 
     [Header("被弾への反応")]
     public float firstHitUncertainty = 90f;   // 最初の被弾で分かる方向の誤差（±度）
@@ -214,6 +243,8 @@ public class TankController : MonoBehaviour
         {
             MissionObjective.Current.RegisterEnemy(this);
         }
+
+        coverRayMask = ~LayerMask.GetMask("Vehicle");
     }
 
     private void OnFirePerformed(InputAction.CallbackContext context)
@@ -433,9 +464,10 @@ public class TankController : MonoBehaviour
             bool aligned = AimBarrelAt(aimPos);
             bool inRange = Vector3.Distance(transform.position, aimPos) <= maxFireDistance;
 
-            if (state == AIState.Engage && aligned && inRange && GunnerLocked)
+            bool slowEnough = engageStyle == EngageStyle.Chase || Mathf.Abs(currentSpeed) <= fireSpeedLimit;
+            if (state == AIState.Engage && aligned && inRange && GunnerLocked && slowEnough)
             {
-                shooter.Fire();
+                if (shooter.Fire()) BeginRetreat();
             }
         }
         shooter.Update();
@@ -507,8 +539,31 @@ public class TankController : MonoBehaviour
             }
         }
 
+        //// 撃ったあとの移動：装填の間に横へ動く。着いた、装填が終わって射線が通った、時間切れのいずれかで終わる
+        //if (state == AIState.Engage && phase == EngagePhase.Relocate)
+        //{
+        //    relocateTimer += Time.deltaTime;
+        //    Vector3 toRel = relocateDest - transform.position;
+        //    toRel.y = 0f;
+
+        //    bool arrived = toRel.magnitude <= relocateArriveDistance;
+        //    bool readyToFire = !shooter.IsReloading() && vision != null && vision.canSee;
+
+        //    if (arrived || readyToFire || relocateTimer >= relocateMaxTime)
+        //    {
+        //        phase = EngagePhase.Hold;
+        //    }
+        //    else
+        //    {
+        //        driver.Drive(vehicleData, currentSpeed, relocateDest, 2f, relocateSpeedRatio, out float rx, out float rz);
+        //        MoveTank(rx, rz);
+        //        return;
+        //    }
+        //}
+        if (HandleEngagePhase(destination)) return;
+
         // 停止射撃：射線が通っていて射程内なら、強くブレーキをかけて止まる
-        if (state == AIState.Engage && engageStyle == EngageStyle.StopAndShoot && ShouldHold(destination))
+        if (state == AIState.Engage && phase == EngagePhase.Hold && engageStyle == EngageStyle.StopAndShoot && ShouldHold(destination))
         {
             driver.ResetPath();
             MoveTank(0f, 0f, true);
@@ -910,7 +965,7 @@ public class TankController : MonoBehaviour
                     break;
                 }
             case AIState.Engage:
-                if (seen)
+                if (seen || phase != EngagePhase.Hold)
                 {
                     lostTimer = 0f;
                 }
@@ -933,11 +988,13 @@ public class TankController : MonoBehaviour
         lostTimer = 0f;
         searchTimer = 0f;
         alertTimer = 0f;
+        alertTurretReacted = false;
         gunnerLockTimer = 0f;
         gunnerLostTimer = 0f;
         holding = false;
         noLineTimer = 0f;
-        alertTurretReacted = false;
+        phase = EngagePhase.Hold;
+        phaseTimer = 0f;
 
         if (next == AIState.Idle) attackedCount = 0;    // 落ち着いたら、被弾の記憶はリセット
 
@@ -1162,6 +1219,236 @@ public class TankController : MonoBehaviour
             if (noLineTimer >= holdLostSightTime || dist > maxFireDistance * holdResumeRatio) holding = false;
         }
         return holding;
+    }
+
+    // 目標の方向に直角の横へ動く。到達できて、射程内で、近すぎない点を探す
+    private bool TryPickRelocatePoint(Vector3 targetPos, out Vector3 point)
+    {
+        point = Vector3.zero;
+        Vector3 toTarget = targetPos - transform.position;
+        toTarget.y = 0f;
+        if (toTarget.sqrMagnitude < 1f) return false;
+
+        Vector3 right = Vector3.Cross(Vector3.up, toTarget.normalized);
+        float side = UnityEngine.Random.value < 0.5f ? -1f : 1f;
+
+        for (int i = 0; i < 4; i++)
+        {
+            float s = (i % 2 == 0) ? side : -side;               // 両側を試す
+            float dist = relocateDistance * (i < 2 ? 1f : 0.5f);  // だめなら、近い距離も試す
+            Vector3 cand = transform.position + right * s * dist;
+
+            if (!driver.ClampToMesh(cand, out Vector3 snapped, 8f)) continue;
+            if (!driver.IsReachable(transform.position, snapped)) continue;
+
+            float d = Vector3.Distance(snapped, targetPos);
+            if (d > maxFireDistance * holdRangeRatio || d < safeDistance * 2f) continue;
+
+            point = snapped;
+            return true;
+        }
+        return false;
+    }
+
+    // 撃った直後に呼ぶ。装填の間に、横へ動き出す
+    // 撃った直後に呼ぶ。遮蔽へ退避する。遮蔽がなければ、横へ動く
+    private void BeginRetreat()
+    {
+        if (engageStyle != EngageStyle.StopAndShoot) return;
+        if (memory == null || !memory.TryGetAimPosition(out Vector3 tp)) return;
+
+        holding = false;
+
+        if (TryFindSpot(SpotKind.Cover, tp, out Vector3 cover))
+        {
+            phaseDest = cover;
+            phase = EngagePhase.Retreat;
+        }
+        else if (TryPickRelocatePoint(tp, out Vector3 p))
+        {
+            phaseDest = p;
+            phase = EngagePhase.Relocate;
+        }
+        else
+        {
+            return;    // どちらも見つからない：その場で撃ち続ける
+        }
+
+        phaseTimer = 0f;
+        driver.ResetPath();
+    }
+
+    // 隠れていた状態から、射撃位置へ出る。ハルダウンできる位置を優先する
+    private void BeginAdvance(Vector3 targetPos)
+    {
+        advanceIsHullDown = false;
+        Vector3 spot;
+
+        if (TryFindSpot(SpotKind.HullDown, targetPos, out spot))
+        {
+            advanceIsHullDown = true;
+        }
+        else if (!TryFindSpot(SpotKind.Exposed, targetPos, out spot))
+        {
+            phase = EngagePhase.Hold;    // 位置が見つからない：普通の交戦（目標へ向かう）に戻る
+            return;
+        }
+
+        phaseDest = spot;
+        phase = EngagePhase.Advance;
+        phaseTimer = 0f;
+        driver.ResetPath();
+    }
+
+    // 遮蔽判定：fromからtoの間に、目標以外のものがあれば、遮られている
+    private bool IsBlocked(Vector3 from, Vector3 to, Transform targetRoot)
+    {
+        if (Physics.Linecast(from, to, out RaycastHit hit, coverRayMask, QueryTriggerInteraction.Ignore))
+        {
+            return hit.collider.transform.root != targetRoot;
+        }
+        return false;
+    }
+
+    // 周囲のNavMesh上の候補点を調べて、条件に合う、近くて到達できる点を返す
+    //  Cover    : 車体も砲塔も、目標から見えない
+    //  HullDown : 砲塔は目標が見えるが、車体は隠れる（稜線の陰から砲塔だけ出す）
+    //  Exposed  : 車体も砲塔も見える（普通の射撃位置）
+    private bool TryFindSpot(SpotKind kind, Vector3 targetPos, out Vector3 spot)
+    {
+        spot = Vector3.zero;
+        if (driver == null || vision == null || vision.Target == null) return false;
+
+        Transform targetRoot = vision.Target.root;
+        Vector3 origin = transform.position;
+        spotBuffer.Clear();
+
+        foreach (float radius in spotRadii)
+        {
+            for (int a = 0; a < 16; a++)
+            {
+                float ang = a * 22.5f * Mathf.Deg2Rad;
+                Vector3 cand = origin + new Vector3(Mathf.Sin(ang), 0f, Mathf.Cos(ang)) * radius;
+                if (!driver.ClampToMesh(cand, out Vector3 p, 6f)) continue;
+
+                float dist = Vector3.Distance(p, targetPos);
+                if (dist < safeDistance * 2f) continue;
+                if (kind != SpotKind.Cover && dist > maxFireDistance * holdRangeRatio) continue;
+
+                bool hullBlocked = IsBlocked(p + Vector3.up * hullHeight, targetPos, targetRoot);
+                bool turretBlocked = IsBlocked(p + Vector3.up * turretHeight, targetPos, targetRoot);
+
+                bool ok;
+                switch (kind)
+                {
+                    case SpotKind.Cover: ok = hullBlocked && turretBlocked; break;
+                    case SpotKind.HullDown: ok = hullBlocked && !turretBlocked; break;
+                    default: ok = !hullBlocked && !turretBlocked; break;
+                }
+                if (!ok) continue;
+
+                spotBuffer.Add(new Spot { pos = p, cost = (p - origin).sqrMagnitude });
+            }
+        }
+
+        if (spotBuffer.Count == 0) return false;
+        spotBuffer.Sort((s1, s2) => s1.cost.CompareTo(s2.cost));    // 近い順
+
+        // 近い方から数点だけ、実際に到達できるかを確認する
+        int tries = Mathf.Min(3, spotBuffer.Count);
+        for (int i = 0; i < tries; i++)
+        {
+            if (driver.IsReachable(origin, spotBuffer[i].pos))
+            {
+                spot = spotBuffer[i].pos;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void DriveTo(Vector3 dest, float speedRatio)
+    {
+        driver.Drive(vehicleData, currentSpeed, dest, 2f, speedRatio, out float x, out float z);
+        MoveTank(x, z);
+    }
+
+    // 交戦中の、停止射撃以外の動き。動きを出したらtrue（呼び出し側はreturnする）
+    private bool HandleEngagePhase(Vector3 targetPos)
+    {
+        if (state != AIState.Engage || phase == EngagePhase.Hold) return false;
+
+        phaseTimer += Time.deltaTime;
+        bool canSee = vision != null && vision.canSee;
+        bool reloading = shooter.IsReloading();
+
+        Vector3 toDest = phaseDest - transform.position;
+        toDest.y = 0f;
+        bool arrived = toDest.magnitude <= relocateArriveDistance;
+
+        Debug.DrawLine(transform.position + Vector3.up * 2f, phaseDest + Vector3.up * 2f, Color.cyan);
+
+        switch (phase)
+        {
+            case EngagePhase.Relocate:
+                if (arrived || (!reloading && canSee) || phaseTimer >= relocateMaxTime)
+                {
+                    phase = EngagePhase.Hold;
+                    return false;
+                }
+                DriveTo(phaseDest, relocateSpeedRatio);
+                return true;
+
+            case EngagePhase.Retreat:
+                if (arrived)
+                {
+                    phase = EngagePhase.Cover;
+                    phaseTimer = 0f;
+                    coverWait = UnityEngine.Random.Range(coverWaitMin, coverWaitMax);
+                    return false;
+                }
+                if (phaseTimer >= retreatMaxTime)
+                {
+                    phase = EngagePhase.Hold;    // 間に合わなかった：その場で応戦
+                    return false;
+                }
+                DriveTo(phaseDest, retreatSpeedRatio);
+                return true;
+
+            case EngagePhase.Cover:
+                // 装填済みで、相手が見えたら、すぐ撃つ
+                if (!reloading && canSee)
+                {
+                    phase = EngagePhase.Hold;
+                    return false;
+                }
+                // 装填が終わって、少し待ったら、再進出
+                if (!reloading && phaseTimer >= coverWait)
+                {
+                    BeginAdvance(targetPos);
+                    return false;
+                }
+                driver.ResetPath();
+                MoveTank(0f, 0f, true);    // 隠れて待つ（強くブレーキ）
+                return true;
+
+            case EngagePhase.Advance:
+                if (arrived || phaseTimer >= advanceMaxTime)
+                {
+                    phase = EngagePhase.Hold;
+                    return false;
+                }
+                // ハルダウン位置を目指しているとき以外は、射線が通ったらその場で止まって撃つ
+                if (!advanceIsHullDown && canSee
+                    && Vector3.Distance(transform.position, targetPos) <= maxFireDistance * holdRangeRatio)
+                {
+                    phase = EngagePhase.Hold;
+                    return false;
+                }
+                DriveTo(phaseDest, advanceSpeedRatio);
+                return true;
+        }
+        return false;
     }
 
 }
