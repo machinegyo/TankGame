@@ -192,6 +192,21 @@ public class PathDriver : MonoBehaviour
     // 経路が作れたか。false なら Drive は停止を出力する
     private void BuildPath(Vector3 from, Vector3 to)
     {
+
+        bool sOk = NavMesh.SamplePosition(from, out var sHit, 30f, MakeFilter());
+        bool gOk = NavMesh.SamplePosition(to, out var gHit, 60f, MakeFilter());
+        Debug.Log($"始点: ok={sOk} 水平ずれ={(sOk ? Vector2.Distance(new Vector2(from.x, from.z), new Vector2(sHit.position.x, sHit.position.z)) : -1):F2} 高さずれ={(sOk ? from.y - sHit.position.y : 0):F2} / " +
+                  $"終点: ok={gOk} 水平ずれ={(gOk ? Vector2.Distance(new Vector2(to.x, to.z), new Vector2(gHit.position.x, gHit.position.z)) : -1):F2} 高さずれ={(gOk ? to.y - gHit.position.y : 0):F2}");
+        if (sOk && gOk)
+        {
+            bool blocked = NavMesh.Raycast(sHit.position, gHit.position, out var rh, MakeFilter());
+            Debug.Log($"直線: 遮られ={blocked} 位置={(blocked ? rh.position.ToString() : "-")}");
+        }
+        if (!sOk || !gOk)
+        {
+            Debug.LogWarning($"[{name}] サンプル失敗 type={agentTypeId} from={from} to={to} 始点ok={sOk} 終点ok={gOk}");
+        }
+
         hasGoal = true;
         goal = to;
         segment = 0;
@@ -205,6 +220,9 @@ public class PathDriver : MonoBehaviour
             && NavMesh.CalculatePath(h0.position, h1.position, filter, path)
             && path.status != NavMeshPathStatus.PathInvalid)
         {
+            Debug.Log($"状態={path.status} 実際の角数={path.corners.Length} 保持した角数={cornerCount} " +
+          $"終点とゴールの距離={Vector3.Distance(path.corners[path.corners.Length - 1], to):F1}m");
+
             cornerCount = path.GetCornersNonAlloc(corners);
             isPartial = path.status == NavMeshPathStatus.PathPartial;
         }
