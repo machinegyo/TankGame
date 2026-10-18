@@ -66,7 +66,9 @@ public class TankController : MonoBehaviour
     public float reactionTimeIdle = 1.0f;       // 待機中に発見するまでの反応時間
     public float reactionTimeSearch = 0.3f;     // 捜索中に再発見するまでの反応時間
     public float lostSightDelay = 0.5f;         // 見失ってから交戦をやめるまでの猶予
-    public float searchDuration = 15f;          // 捜索を続ける時間
+    public float searchDuration = 15f;          // 目的地に着いてから数える、捜索を続ける時間の上限
+    private float searchTotalTimer = 0f;        // Search に入ってから数える、捜索を続ける時間
+    public float searchTotalMax = 60f;　　　　　// Search に入ってから数える、捜索を続ける時間の上限
     public float searchArriveDistance = 8f;     // 捜索地点に着いたとみなす距離
     private float seenTimer = 0f;
     private float lostTimer = 0f;
@@ -967,8 +969,19 @@ public class TankController : MonoBehaviour
                     }
                     else if (state == AIState.Search)
                     {
-                        searchTimer += Time.deltaTime;
-                        if (searchTimer >= searchDuration) ChangeState(AIState.Idle);
+                        // 目的地に着くまでは数えない（遠いと、着く前に諦めてしまうため）
+                        bool arrived = true;
+                        if (memory.TryGetAimPosition(out Vector3 sp))
+                        {
+                            Vector3 d = sp - transform.position;
+                            d.y = 0f;
+                            arrived = d.magnitude <= searchArriveDistance + 2f;
+                        }
+
+                        if (arrived) searchTimer += Time.deltaTime;
+                        searchTotalTimer += Time.deltaTime;
+                        if (searchTimer >= searchDuration || searchTotalTimer >= searchTotalMax) ChangeState(AIState.Idle);
+
                     }
                     break;
                 }
@@ -995,6 +1008,7 @@ public class TankController : MonoBehaviour
         seenTimer = 0f;
         lostTimer = 0f;
         searchTimer = 0f;
+        searchTotalTimer = 0f;
         alertTimer = 0f;
         alertTurretReacted = false;
         gunnerLockTimer = 0f;
