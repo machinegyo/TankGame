@@ -327,25 +327,9 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
-    - target: {fileID: 3928183902103438468, guid: a58f381a2da181d4f9ba35cd16137502, type: 3}
-      propertyPath: vehicleData
-      value: 
-      objectReference: {fileID: 11400000, guid: 4d7f21598364f4f4ebede3a899c94683, type: 2}
-    - target: {fileID: 3928183902103438468, guid: a58f381a2da181d4f9ba35cd16137502, type: 3}
-      propertyPath: armorThicknessMm
-      value: 100
-      objectReference: {fileID: 0}
     - target: {fileID: 5270155261142075851, guid: a58f381a2da181d4f9ba35cd16137502, type: 3}
       propertyPath: m_Name
       value: PzKpfw_VI_Tiger_E
-      objectReference: {fileID: 0}
-    - target: {fileID: 5270155261142075851, guid: a58f381a2da181d4f9ba35cd16137502, type: 3}
-      propertyPath: m_IsActive
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 5589023721189883914, guid: a58f381a2da181d4f9ba35cd16137502, type: 3}
-      propertyPath: m_Convex
-      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 7768608159890310553, guid: a58f381a2da181d4f9ba35cd16137502, type: 3}
       propertyPath: m_LocalPosition.x
