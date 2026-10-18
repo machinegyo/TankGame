@@ -75,7 +75,7 @@ public class TankController : MonoBehaviour
     private float searchTimer = 0f;
     public enum AIState { Idle, Engage, Search, Alert }    // ステートの種類
     public enum EngageStyle { StopAndShoot, Chase }
-    public enum EngagePhase { Hold, Relocate, Retreat, Cover, Advance, Evade }
+    public enum EngagePhase { Hold, Relocate, Retreat, Cover, Advance, Evade, Reaim, Rout }
     private enum SpotKind { Cover, HullDown, Exposed }
     private struct Spot { public Vector3 pos; public float cost; }
     public enum Routine { Hold, Patrol }
@@ -139,6 +139,31 @@ public class TankController : MonoBehaviour
     public float evadeSpeedRatio = 1.0f;
     public float evadeCooldown = 8f;          // 一度動いたら、この秒数は、また動かない
     private float nextEvadeTime = 0f;
+
+    [Header("仰角・俯角の限界")]
+    public float aimLimitMargin = 1.0f;       // 限界の少し手前で「届かない」と判断する余裕（度）
+    public float unreachableAimTime = 1.5f;   // 届かない状態がこの秒数続いたら、対処する
+    private bool aimOutOfLimits = false;
+    private float aimLocalAngle = 0f;
+    private float aimOutTimer = 0f;
+
+    [Header("撃てる位置への移動")]
+    public float aimSpotMargin = 2.0f;           // 位置の判断では、角度に余裕を多めに見る（度）。車体のロールを無視した推定のため
+    public float[] reaimRadii = { 8f, 16f, 30f };    // 近い所から探す
+    public float reaimMaxTime = 8f;
+    public float reaimSpeedRatio = 0.7f;
+    public int maxReaimAttempts = 3;             // 移動しても撃てない場合はEngagePhase{ Rout }
+    private int aimFailCount = 0;
+
+    [Header("撃てない時の対処")]
+    public float aimChaseMinDistance = 50f;    // これ以上遠ければ、まず詰める
+    public float aimChaseTime = 6f;
+    public float routSpeedRatio = 1.0f;
+    public float routMaxTime = 12f;
+    public float routWaitTime = 8f;            // 敗走先で隠れて待つ秒数
+    public float[] routRadii = { 40f, 70f, 100f };
+    private float chaseUntil = 0f;
+    private bool aimChaseTried = false;
 
     // TargetMemory用
     private VisionSensor vision;
@@ -347,8 +372,8 @@ public class TankController : MonoBehaviour
             slopeMultiplier = Mathf.Max(vehicleData.minSpeedMultiplier, 1f - Mathf.Clamp01(slope / vehicleData.maxClimbAngle));
         }
         float targetSpeed = vehicleData.tankSpeed * slopeMultiplier * (brake ? 0f : z);
-        if (Mathf.Abs(z) > 0.1f && Mathf.Abs(currentSpeed) < 0.1f)
-            Debug.LogWarning($"[停止内訳] {name} 斜度={slope:F1}° 傾斜係数={slopeMultiplier:F2} 目標速度={targetSpeed:F2}");
+        //if (Mathf.Abs(z) > 0.1f && Mathf.Abs(currentSpeed) < 0.1f)
+        //    Debug.LogWarning($"[停止内訳] {name} 斜度={slope:F1}° 傾斜係数={slopeMultiplier:F2} 目標速度={targetSpeed:F2}");
 
         //// 加速・減速
         //if (z != 0f)
@@ -485,12 +510,24 @@ public class TankController : MonoBehaviour
         {
             turret.SetAimPosition(aimPos);
             bool aligned = AimBarrelAt(aimPos);
+
+            if (state == AIState.Engage && vision.canSee && aimOutOfLimits) aimOutTimer += Time.deltaTime;
+            else aimOutTimer = 0f;
+
+            if (aimOutTimer >= unreachableAimTime)
+            {
+                TryGetRequiredElevationAt(transform.position, aimPos, out float est);
+                Debug.LogWarning($"[仰角俯角の範囲外] {name} 実測={-aimLocalAngle:F1}° 推定={est:F1}° (上向き正。上限+{barrel.maxElevation} / 下限-{barrel.maxDepression})");
+                aimOutTimer = 0f;
+                BeginReaim(aimPos);
+            }
+
             bool inRange = Vector3.Distance(transform.position, aimPos) <= maxFireDistance;
 
-            bool slowEnough = engageStyle == EngageStyle.Chase || Mathf.Abs(currentSpeed) <= fireSpeedLimit;
+            bool slowEnough = engageStyle == EngageStyle.Chase || Time.time < chaseUntil || Mathf.Abs(currentSpeed) <= fireSpeedLimit;
             if (state == AIState.Engage && aligned && inRange && GunnerLocked && slowEnough)
             {
-                if (shooter.Fire()) BeginRetreat();
+                if (shooter.Fire()) { aimFailCount = 0; aimChaseTried = false; BeginRetreat(); }
             }
         }
         shooter.Update();
@@ -587,7 +624,7 @@ public class TankController : MonoBehaviour
         if (HandleEngagePhase(destination)) return;
 
         // 停止射撃：射線が通っていて射程内なら、強くブレーキをかけて止まる
-        if (state == AIState.Engage && phase == EngagePhase.Hold && engageStyle == EngageStyle.StopAndShoot && ShouldHold(destination))
+        if (state == AIState.Engage && phase == EngagePhase.Hold && engageStyle == EngageStyle.StopAndShoot && Time.time >= chaseUntil && ShouldHold(destination))
         {
             driver.ResetPath();
             // 最後に見た位置のある方へ、車体を向ける（許容角度以内なら、そのまま）
@@ -942,11 +979,12 @@ public class TankController : MonoBehaviour
         float targetDistance = horizontalDir.magnitude;
 
         float? theta = CalculateFiringAngle(bulletSpeed, targetHeight, targetDistance);
-        if (!theta.HasValue) return false;
+        if (!theta.HasValue) { aimOutOfLimits = false; return false; }
 
         // Quaternion.AngleAxisで水平方向にthetaの仰角をつける
         Vector3 aimDirection = horizontalDir.normalized;
         aimDirection = Quaternion.AngleAxis(Mathf.Rad2Deg * (float)theta, Vector3.Cross(aimDirection, Vector3.up)) * aimDirection;
+        aimOutOfLimits = !barrel.IsDirectionWithinLimits(aimDirection, aimLimitMargin, out aimLocalAngle);
         barrel.SetTargetPosition(firePoint.transform.position + aimDirection * 1000f);
 
         // 3. 現在の砲身角度と比較して近似しているかを判定
@@ -1034,6 +1072,11 @@ public class TankController : MonoBehaviour
         noLineTimer = 0f;
         phase = EngagePhase.Hold;
         phaseTimer = 0f;
+        aimFailCount = 0;
+        aimOutTimer = 0f;
+        aimFailCount = 0;
+        aimChaseTried = false;
+        chaseUntil = 0f;
 
         if (next == AIState.Idle) attackedCount = 0;    // 落ち着いたら、被弾の記憶はリセット
 
@@ -1368,7 +1411,7 @@ public class TankController : MonoBehaviour
     //  Cover    : 車体も砲塔も、目標から見えない
     //  HullDown : 砲塔は目標が見えるが、車体は隠れる（稜線の陰から砲塔だけ出す）
     //  Exposed  : 車体も砲塔も見える（普通の射撃位置）
-    private bool TryFindSpot(SpotKind kind, Vector3 targetPos, out Vector3 spot)
+    private bool TryFindSpot(SpotKind kind, Vector3 targetPos, out Vector3 spot, float[] radii = null)
     {
         spot = Vector3.zero;
         if (driver == null || vision == null || vision.Target == null) return false;
@@ -1377,7 +1420,7 @@ public class TankController : MonoBehaviour
         Vector3 origin = transform.position;
         spotBuffer.Clear();
 
-        foreach (float radius in spotRadii)
+        foreach (float radius in (radii ?? spotRadii))
         {
             for (int a = 0; a < 16; a++)
             {
@@ -1400,6 +1443,7 @@ public class TankController : MonoBehaviour
                     default: ok = !hullBlocked && !turretBlocked; break;
                 }
                 if (!ok) continue;
+                if (kind != SpotKind.Cover && !AimFeasibleAt(p, targetPos, aimSpotMargin)) continue;    // ハルダウン・射撃位置は、撃てる位置だけ
 
                 spotBuffer.Add(new Spot { pos = p, cost = (p - origin).sqrMagnitude });
             }
@@ -1511,6 +1555,29 @@ public class TankController : MonoBehaviour
                 }
                 DriveTo(phaseDest, evadeSpeedRatio, true);    // 近ければ後退も使う
                 return true;
+
+            case EngagePhase.Reaim:
+                // 撃てる状態になった、着いた、時間切れのいずれかで終わる（0.5秒は、移動直後のぶれを避ける）
+                if (arrived || phaseTimer >= reaimMaxTime || (phaseTimer > 0.5f && !aimOutOfLimits && canSee))
+                {
+                    phase = EngagePhase.Hold;
+                    return false;
+                }
+                DriveTo(phaseDest, reaimSpeedRatio, true);
+                return true;
+
+            case EngagePhase.Rout:
+                if (arrived || phaseTimer >= routMaxTime)
+                {
+                    phase = EngagePhase.Cover;     // 隠れて、長めに待つ
+                    phaseTimer = 0f;
+                    coverWait = routWaitTime;
+                    aimFailCount = 0;              // 次の交戦では、また最初から試す
+                    aimChaseTried = false;
+                    return false;
+                }
+                DriveTo(phaseDest, routSpeedRatio, true);
+                return true;
         }
         return false;
     }
@@ -1595,7 +1662,7 @@ public class TankController : MonoBehaviour
     }
 
     // 遮蔽がない時の退避点。敵と反対側（後ろ）へ、まっすぐ下がれる点を探す
-    private bool TryPickBackoffPoint(Vector3 threatPos, out Vector3 point)
+    private bool TryPickBackoffPoint(Vector3 threatPos, out Vector3 point, bool requireAim = true)
     {
         point = Vector3.zero;
         Vector3 away = transform.position - threatPos;
@@ -1626,13 +1693,123 @@ public class TankController : MonoBehaviour
 
                 float dist = Vector3.Distance(snapped, threatPos);
                 if (dist < nowDist) continue;                                         // 敵に近づく点は使わない
-                if (dist > maxFireDistance * holdRangeRatio) continue;                // 射程から外れる点は使わない
+                // 敗走では、射程と撃てるかを問わない
+                if (requireAim)
+                {
+                    if (dist > maxFireDistance * holdRangeRatio) continue;                // 射程から外れる点は使わない
 
+                    if (!AimFeasibleAt(snapped, threatPos, aimSpotMargin)) continue;    // ハルダウン・射撃位置は、撃てる位置だけ
+                }
                 point = snapped;
                 return true;
             }
         }
         return false;
+    }
+
+    // pos から目標を撃つ場合に、砲身に必要な上下角（度、上向きが正）。出せなければ false
+    private bool TryGetRequiredElevationAt(Vector3 pos, Vector3 targetPos, out float elevation)
+    {
+        elevation = 0f;
+        Vector3 to = targetPos - pos;
+        to.y = 0f;
+        if (to.magnitude < 1f) return false;
+        Vector3 bearing = to.normalized;
+
+        // 砲身の付け根の高さと、付け根から砲口までの長さ
+        float trunnionHeight = barrel.transform.position.y - transform.position.y;
+        float barrelLength = Vector3.Distance(barrel.transform.position, firePoint.transform.position);
+        float speed = shooter.GetBulletSpeed();
+
+        // 砲口の位置は砲身の角度で変わり、角度は砲口の位置で変わる。数回繰り返して収束させる
+        float world = 0f;    // 水平から見た上向きの角度(ラジアン)
+        for (int i = 0; i < 3; i++)
+        {
+            Vector3 dir = bearing * Mathf.Cos(world) + Vector3.up * Mathf.Sin(world);
+            Vector3 muzzle = pos + Vector3.up * trunnionHeight + dir * barrelLength;
+            Vector3 toT = targetPos - muzzle;
+            float dist = new Vector2(toT.x, toT.z).magnitude;
+            if (dist < 0.5f) return false;
+
+            float? theta = CalculateFiringAngle(speed, toT.y, dist);
+            if (!theta.HasValue) return false;
+            world = theta.Value;
+        }
+
+        // その位置の地面の傾きから、車体の前後の傾き（鼻上がりが正）を推定する
+        float pitch = 0f;
+        if (Physics.Raycast(pos + Vector3.up * vehicleData.groundCheckOffset, Vector3.down, out RaycastHit hit,
+                            vehicleData.groundCheckDistance, coverRayMask, QueryTriggerInteraction.Ignore))
+        {
+            Vector3 tangent = Vector3.ProjectOnPlane(bearing, hit.normal).normalized;
+            pitch = Mathf.Asin(Mathf.Clamp(tangent.y, -1f, 1f)) * Mathf.Rad2Deg;
+        }
+
+        elevation = world * Mathf.Rad2Deg - pitch;
+        return true;
+    }
+
+    private bool AimFeasibleAt(Vector3 pos, Vector3 targetPos, float margin)
+    {
+        if (!TryGetRequiredElevationAt(pos, targetPos, out float e)) return false;
+        return e <= barrel.maxElevation - margin && e >= -(barrel.maxDepression - margin);
+    }
+    private void BeginReaim(Vector3 targetPos)
+    {
+        if (phase != EngagePhase.Hold || driver == null) return;
+
+        if (aimFailCount >= maxReaimAttempts)
+        {
+            Debug.LogWarning($"[撃てる位置が見つからない] {name} 移動を{aimFailCount}回試した");
+            EscalateAim(targetPos);
+            return;
+        }
+        aimFailCount++;
+
+        if (TryFindSpot(SpotKind.Exposed, targetPos, out Vector3 spot, reaimRadii)
+            || TryFindSpot(SpotKind.HullDown, targetPos, out spot, reaimRadii))
+        {
+            phaseDest = spot;
+            phase = EngagePhase.Reaim;
+            phaseTimer = 0f;
+            holding = false;
+            driver.ResetPath();
+        }
+    }
+
+    private void EscalateAim(Vector3 targetPos)
+    {
+        Vector3 d = targetPos - transform.position;
+        d.y = 0f;
+
+        if (d.magnitude >= aimChaseMinDistance && !aimChaseTried)
+        {
+            aimChaseTried = true;
+            chaseUntil = Time.time + aimChaseTime;    // この間は、停止射撃をせず、目標へ近づく
+            Debug.Log($"[詰める] {name} 距離={d.magnitude:F0}m");
+            holding = false;
+            driver.ResetPath();
+            return;
+        }
+        BeginRout(targetPos);
+    }
+
+    private void BeginRout(Vector3 threatPos)
+    {
+        Vector3 dest;
+        if (!TryFindSpot(SpotKind.Cover, threatPos, out dest, routRadii)
+            && !TryPickBackoffPoint(threatPos, out dest, false))
+        {
+            Debug.LogWarning($"[敗走先なし] {name}");
+            return;    // どこにも行けない：その場にとどまる
+        }
+
+        phaseDest = dest;
+        phase = EngagePhase.Rout;
+        phaseTimer = 0f;
+        holding = false;
+        chaseUntil = 0f;
+        driver.ResetPath();
     }
 
     private float stuckTimer = 0f;

@@ -130,4 +130,13 @@ public class MoveBarrel : MonoBehaviour
 
         transform.localEulerAngles = new Vector3(x, 0, 0);
     }
+
+    // 目標の方向が、仰角・俯角の範囲に入っているか（砲塔のローカルで判定）
+    // localAngle: 負=上向き(仰角)、正=下向き(俯角)
+    public bool IsDirectionWithinLimits(Vector3 worldDirection, float margin, out float localAngle)
+    {
+        Vector3 local = transform.parent.InverseTransformDirection(worldDirection.normalized);
+        localAngle = Mathf.Atan2(-local.y, local.z) * Mathf.Rad2Deg;
+        return localAngle >= -(maxElevation - margin) && localAngle <= (maxDepression - margin);
+    }
 }
