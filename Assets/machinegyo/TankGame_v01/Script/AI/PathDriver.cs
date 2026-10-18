@@ -408,4 +408,13 @@ public class PathDriver : MonoBehaviour
     {
         return $"角数={cornerCount} 区間={segment} 旋回中={pivoting} 後退中={reversing} steer={steer:F2} 先読み点={lastLookPoint}";
     }
+
+    // from から to まで、メッシュ上をまっすぐ行けるか（迂回が要らないか）
+    public bool IsStraightWalkable(Vector3 from, Vector3 to)
+    {
+        NavMeshQueryFilter f = MakeFilter();
+        if (!NavMesh.SamplePosition(from, out NavMeshHit a, 4f, f)) return false;
+        if (!NavMesh.SamplePosition(to, out NavMeshHit b, 4f, f)) return false;
+        return !NavMesh.Raycast(a.position, b.position, out _, f);
+    }
 }

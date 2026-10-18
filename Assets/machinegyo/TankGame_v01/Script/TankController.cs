@@ -104,6 +104,13 @@ public class TankController : MonoBehaviour
     private int coverRayMask;
     private readonly List<Spot> spotBuffer = new List<Spot>();
 
+    [Header("停止射撃中の向き")]
+    public float hullFacingTolerance = 30f;    // 敵の方向からこの角度以内なら、車体の向きは変えない
+
+    [Header("開けた場所での後退")]
+    public float backoffDistance = 20f;       // 下がる距離
+    public float backoffConeAngle = 30f;      // 敵と反対の方向から、この角度の範囲で探す（±この角度）
+
     [Header("遮蔽と再進出")]
     public float hullHeight = 1.3f;           // 車体の高さ（遮蔽判定のレイの高さ）
     public float turretHeight = 2.3f;         // 砲塔・車長の目の高さ
@@ -583,7 +590,9 @@ public class TankController : MonoBehaviour
         if (state == AIState.Engage && phase == EngagePhase.Hold && engageStyle == EngageStyle.StopAndShoot && ShouldHold(destination))
         {
             driver.ResetPath();
-            MoveTank(0f, 0f, true);
+            // 最後に見た位置のある方へ、車体を向ける（許容角度以内なら、そのまま）
+            Vector3 facePos = (memory != null && memory.HasMemory) ? memory.LastKnownCenter : destination;
+            MoveTank(HullFacingInput(facePos), 0f, true);
             return;
         }
 
@@ -1246,7 +1255,14 @@ public class TankController : MonoBehaviour
         float dist = Vector3.Distance(transform.position, targetPos);
         bool lineClear = vision != null && vision.canSee;
 
-        if (lineClear) noLineTimer = 0f; else noLineTimer += Time.deltaTime;
+        if (lineClear)
+        {
+            noLineTimer = 0f;
+        }
+        else
+        {
+            noLineTimer += Time.deltaTime;
+        }
 
         if (!holding)
         {
@@ -1302,7 +1318,7 @@ public class TankController : MonoBehaviour
             phaseDest = cover;
             phase = EngagePhase.Retreat;
         }
-        else if (TryPickRelocatePoint(tp, out Vector3 p))
+        else if (TryPickBackoffPoint(tp, out Vector3 p))
         {
             phaseDest = p;
             phase = EngagePhase.Relocate;
@@ -1563,6 +1579,60 @@ public class TankController : MonoBehaviour
         holding = false;
         nextEvadeTime = Time.time + evadeCooldown;
         driver.ResetPath();
+    }
+
+    // 目標の方向へ車体を向けるための旋回入力。許容角度以内なら0
+    private float HullFacingInput(Vector3 worldPos)
+    {
+        Vector3 to = worldPos - transform.position;
+        to.y = 0f;
+        if (to.sqrMagnitude < 1f) return 0f;
+
+        Vector3 fwd = Vector3.ProjectOnPlane(transform.forward, Vector3.up);
+        float angle = Vector3.SignedAngle(fwd, to, Vector3.up);    // 右が+
+        if (Mathf.Abs(angle) <= hullFacingTolerance) return 0f;
+        return Mathf.Clamp(angle / 45f, -1f, 1f);
+    }
+
+    // 遮蔽がない時の退避点。敵と反対側（後ろ）へ、まっすぐ下がれる点を探す
+    private bool TryPickBackoffPoint(Vector3 threatPos, out Vector3 point)
+    {
+        point = Vector3.zero;
+        Vector3 away = transform.position - threatPos;
+        away.y = 0f;
+        if (away.sqrMagnitude < 1f) return false;
+        away.Normalize();
+
+        float nowDist = Vector3.Distance(transform.position, threatPos);
+
+        // 真後ろから試して、左右に振る（0, +15, -15, +30, -30 度）
+        for (int i = 0; i < 5; i++)
+        {
+            float a = (i == 0) ? 0f : ((i + 1) / 2) * (backoffConeAngle * 0.5f) * (i % 2 == 1 ? 1f : -1f);
+            Vector3 dir = Quaternion.AngleAxis(a, Vector3.up) * away;
+
+            // 遠い点を先に、だめなら近い点
+            for (int k = 0; k < 2; k++)
+            {
+                float d = backoffDistance * (k == 0 ? 1f : 0.5f);
+                Vector3 cand = transform.position + dir * d;
+
+                if (!driver.ClampToMesh(cand, out Vector3 snapped, 6f)) continue;
+
+                Vector3 shift = snapped - cand;
+                shift.y = 0f;
+                if (shift.magnitude > 4f) continue;                                  // 補正で大きくずれる点は、後ろではない
+                if (!driver.IsStraightWalkable(transform.position, snapped)) continue;    // まっすぐ行けない点は使わない
+
+                float dist = Vector3.Distance(snapped, threatPos);
+                if (dist < nowDist) continue;                                         // 敵に近づく点は使わない
+                if (dist > maxFireDistance * holdRangeRatio) continue;                // 射程から外れる点は使わない
+
+                point = snapped;
+                return true;
+            }
+        }
+        return false;
     }
 
     private float stuckTimer = 0f;
