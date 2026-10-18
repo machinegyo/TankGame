@@ -68,10 +68,10 @@ public class VisionSensor : MonoBehaviour
         exposure = points.Count > 0 ? (float)visible / points.Count : 0f;
         
         bool nowSee = visible > 0;
-        if (nowSee != canSee)
-        {
-            Debug.Log($"{name}: {(nowSee ? "発見" : "見失った")} (露出度 {exposure:F2})");
-        }
+        //if (nowSee != canSee)
+        //{
+        //    Debug.Log($"{name}: {(nowSee ? "発見" : "見失った")} (露出度 {exposure:F2})");
+        //}
         canSee = nowSee;
     }
 

@@ -158,6 +158,7 @@ public class TankController : MonoBehaviour
     private float waitTimer = 0f;
 
     private PathDriver driver;
+    public bool edgeProbe = true;
 
     // プレイヤー用
     private bool isFiringButton = false;  // Input用フラグ
@@ -339,6 +340,8 @@ public class TankController : MonoBehaviour
             slopeMultiplier = Mathf.Max(vehicleData.minSpeedMultiplier, 1f - Mathf.Clamp01(slope / vehicleData.maxClimbAngle));
         }
         float targetSpeed = vehicleData.tankSpeed * slopeMultiplier * (brake ? 0f : z);
+        if (Mathf.Abs(z) > 0.1f && Mathf.Abs(currentSpeed) < 0.1f)
+            Debug.LogWarning($"[停止内訳] {name} 斜度={slope:F1}° 傾斜係数={slopeMultiplier:F2} 目標速度={targetSpeed:F2}");
 
         //// 加速・減速
         //if (z != 0f)
@@ -361,16 +364,20 @@ public class TankController : MonoBehaviour
         Vector3 wantedPosition = transform.position + (transform.forward * currentSpeed * Time.deltaTime);
 
         // 敵のみ：進む先がNavMesh外なら、その場で止まる（安全装置）
-        if (!isPlayer && driver != null && Mathf.Abs(currentSpeed) > 0.01f)
+        //if (!isPlayer && driver != null && Mathf.Abs(currentSpeed) > 0.01f)
+        if (edgeProbe && !isPlayer && driver != null && Mathf.Abs(currentSpeed) > 0.01f)
         {
             Vector3 dir = currentSpeed > 0f ? transform.forward : -transform.forward;
-            Vector3 probe = transform.position + dir * 3f;   // 3m先を調べる
+            Vector3 probe = transform.position + dir * 3f;   // 3m先を調べる（車体長等から決めたい）
 
-            bool aheadOk = driver.IsWalkable(probe, 2f);
-            bool hereOk = driver.IsWalkable(transform.position, 2f);
+            bool aheadOk = driver.IsWalkableXZ(probe);
+            bool hereOk = driver.IsWalkableXZ(transform.position);
 
             if (hereOk && !aheadOk)
             {
+                bool near = NavMesh.SamplePosition(probe, out NavMeshHit ph, 15f, new NavMeshQueryFilter { agentTypeID = navAgent != null ? navAgent.agentTypeID : 0, areaMask = NavMesh.AllAreas });
+                //Debug.LogWarning($"[縁プローブ停止] {name} 3m先のメッシュまで={(near ? ph.distance : -1):F2}m 高さ差={(near ? probe.y - ph.position.y : 0):F2} 前方のy成分={transform.forward.y:F2}");
+                ////Debug.LogWarning($"[縁プローブ停止] {name} 位置={transform.position} 3m先={probe}");
                 currentSpeed = 0f;
                 wantedPosition = transform.position;
             }
@@ -539,7 +546,7 @@ public class TankController : MonoBehaviour
             if (toDest.magnitude < safeDist)
             {
                 Vector3 behind = transform.position - transform.forward * 3f;
-                if (driver.IsWalkable(behind, 2f))
+                if (driver.IsWalkableXZ(behind))
                 {
                     driver.ResetPath();
                     MoveTank(0f, -0.5f);
@@ -582,6 +589,7 @@ public class TankController : MonoBehaviour
 
         driver.Drive(vehicleData, currentSpeed, destination, stopDist, speedRatio, out float x, out float z);
         MoveTank(x, z);
+        //LogStuck(x, z, hasDestination, destination);
 
         #region NavAgentを使った方式
         //Vector3 targetDirection = Vector3.zero;
@@ -1003,7 +1011,7 @@ public class TankController : MonoBehaviour
     {
         if (state == next) return;
 
-        Debug.Log($"{name}: {state} → {next}");
+        //Debug.Log($"{name}: {state} → {next}");
         state = next;
         seenTimer = 0f;
         lostTimer = 0f;
@@ -1557,4 +1565,16 @@ public class TankController : MonoBehaviour
         driver.ResetPath();
     }
 
+    private float stuckTimer = 0f;
+    private void LogStuck(float x, float z, bool hasDest, Vector3 dest)
+    {
+        if (!hasDest || Mathf.Abs(currentSpeed) > 0.5f) { stuckTimer = 0f; return; }
+        stuckTimer += Time.fixedDeltaTime;
+        if (stuckTimer < 3f) return;
+        stuckTimer = 0f;   // 3秒ごとに出力
+        Vector3 d = dest - transform.position; d.y = 0f;
+        Debug.LogWarning($"[停止] {name} state={state} phase={phase} holding={holding} brake={isBraking} " +
+                         $"命令 x={x:F2} z={z:F2} 速度={currentSpeed:F2} 目的地まで={d.magnitude:F1}m 部分経路={driver.isPartial}" + 
+                         $" | {driver.DebugInfo()}");
+    }
 }

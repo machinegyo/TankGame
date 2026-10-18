@@ -135,7 +135,7 @@ public class BulletController : MonoBehaviour
         {
             // 非貫通：跳弾
             bounceCount++;
-            Debug.Log("跳弾 " + bounceCount + "回目: " + tank.name);
+            //Debug.Log("跳弾 " + bounceCount + "回目: " + tank.name);
 
             if (bounceCount > maxBounces)
             {

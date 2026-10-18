@@ -1,6 +1,5 @@
 ﻿using UnityEngine;
 using UnityEngine.AI;
-using static UnityEditor.Searcher.Searcher.AnalyticsEvent;
 
 // NavMeshで経路を1回引き、先読み点(pure pursuit)を目指して走るための入力(旋回x、前後z)を出す。
 // 「先に走るエージェントを追いかける」方式の代わりに使う。
@@ -88,7 +87,7 @@ public class PathDriver : MonoBehaviour
         Vector3 pos = transform.position;
 
         // 自分がNavMesh上か。外にいたら、最寄りのメッシュ点へ低速で戻る
-        if (IsWalkable(pos, 2f))
+        if (IsWalkableXZ(pos))
         {
             lastValidPos = pos;
             hasValidPos = true;
@@ -126,6 +125,21 @@ public class PathDriver : MonoBehaviour
         Vector3 proj = Project(pos, out _);
         float lookDist = Mathf.Clamp(Mathf.Abs(currentSpeed) * lookaheadTime, minLookahead, maxLookahead);
         Vector3 lookPoint = Lookahead(proj, lookDist, out float remaining);
+
+        // 先読み点までの直線がメッシュの縁を越えるなら、先読み距離を縮めて、角を切らないようにする
+        NavMeshQueryFilter qf = MakeFilter();
+        if (NavMesh.SamplePosition(pos, out NavMeshHit selfHit, 2f, qf))
+        {
+            for (int i = 0; i < 4 && lookDist > 1.5f; i++)
+            {
+                if (!NavMesh.SamplePosition(new Vector3(lookPoint.x, selfHit.position.y, lookPoint.z),
+                                            out NavMeshHit lookHit, 6f, qf)) break;
+                if (!NavMesh.Raycast(selfHit.position, lookHit.position, out _, qf)) break;    // 遮られていない：OK
+                lookDist *= 0.5f;
+                lookPoint = Lookahead(proj, lookDist, out remaining);
+            }
+        }
+
         lastLookPoint = lookPoint;
 
         // 3. 到着：止まる
@@ -193,19 +207,19 @@ public class PathDriver : MonoBehaviour
     private void BuildPath(Vector3 from, Vector3 to)
     {
 
-        bool sOk = NavMesh.SamplePosition(from, out var sHit, 30f, MakeFilter());
-        bool gOk = NavMesh.SamplePosition(to, out var gHit, 60f, MakeFilter());
-        Debug.Log($"始点: ok={sOk} 水平ずれ={(sOk ? Vector2.Distance(new Vector2(from.x, from.z), new Vector2(sHit.position.x, sHit.position.z)) : -1):F2} 高さずれ={(sOk ? from.y - sHit.position.y : 0):F2} / " +
-                  $"終点: ok={gOk} 水平ずれ={(gOk ? Vector2.Distance(new Vector2(to.x, to.z), new Vector2(gHit.position.x, gHit.position.z)) : -1):F2} 高さずれ={(gOk ? to.y - gHit.position.y : 0):F2}");
-        if (sOk && gOk)
-        {
-            bool blocked = NavMesh.Raycast(sHit.position, gHit.position, out var rh, MakeFilter());
-            Debug.Log($"直線: 遮られ={blocked} 位置={(blocked ? rh.position.ToString() : "-")}");
-        }
-        if (!sOk || !gOk)
-        {
-            Debug.LogWarning($"[{name}] サンプル失敗 type={agentTypeId} from={from} to={to} 始点ok={sOk} 終点ok={gOk}");
-        }
+        //bool sOk = NavMesh.SamplePosition(from, out var sHit, 30f, MakeFilter());
+        //bool gOk = NavMesh.SamplePosition(to, out var gHit, 60f, MakeFilter());
+        //Debug.Log($"始点: ok={sOk} 水平ずれ={(sOk ? Vector2.Distance(new Vector2(from.x, from.z), new Vector2(sHit.position.x, sHit.position.z)) : -1):F2} 高さずれ={(sOk ? from.y - sHit.position.y : 0):F2} / " +
+        //          $"終点: ok={gOk} 水平ずれ={(gOk ? Vector2.Distance(new Vector2(to.x, to.z), new Vector2(gHit.position.x, gHit.position.z)) : -1):F2} 高さずれ={(gOk ? to.y - gHit.position.y : 0):F2}");
+        //if (sOk && gOk)
+        //{
+        //    bool blocked = NavMesh.Raycast(sHit.position, gHit.position, out var rh, MakeFilter());
+        //    Debug.Log($"直線: 遮られ={blocked} 位置={(blocked ? rh.position.ToString() : "-")}");
+        //}
+        //if (!sOk || !gOk)
+        //{
+        //    Debug.LogWarning($"[{name}] サンプル失敗 type={agentTypeId} from={from} to={to} 始点ok={sOk} 終点ok={gOk}");
+        //}
 
         hasGoal = true;
         goal = to;
@@ -220,8 +234,8 @@ public class PathDriver : MonoBehaviour
             && NavMesh.CalculatePath(h0.position, h1.position, filter, path)
             && path.status != NavMeshPathStatus.PathInvalid)
         {
-            Debug.Log($"状態={path.status} 実際の角数={path.corners.Length} 保持した角数={cornerCount} " +
-          $"終点とゴールの距離={Vector3.Distance(path.corners[path.corners.Length - 1], to):F1}m");
+          //  Debug.Log($"状態={path.status} 実際の角数={path.corners.Length} 保持した角数={cornerCount} " +
+          //$"終点とゴールの距離={Vector3.Distance(path.corners[path.corners.Length - 1], to):F1}m");
 
             cornerCount = path.GetCornersNonAlloc(corners);
             isPartial = path.status == NavMeshPathStatus.PathPartial;
@@ -379,5 +393,19 @@ public class PathDriver : MonoBehaviour
         }
         result = p;
         return false;
+    }
+
+    // 水平方向だけで、メッシュ上かを判定する。高さは上下 vertRange まで許容する
+    // （斜面や段差で、点の高さがずれても、誤判定しないため）
+    public bool IsWalkableXZ(Vector3 p, float horizTol = 1.5f, float vertRange = 6f)
+    {
+        if (!NavMesh.SamplePosition(p, out NavMeshHit hit, vertRange, MakeFilter())) return false;
+        float dx = hit.position.x - p.x;
+        float dz = hit.position.z - p.z;
+        return dx * dx + dz * dz <= horizTol * horizTol;
+    }
+    public string DebugInfo()
+    {
+        return $"角数={cornerCount} 区間={segment} 旋回中={pivoting} 後退中={reversing} steer={steer:F2} 先読み点={lastLookPoint}";
     }
 }
