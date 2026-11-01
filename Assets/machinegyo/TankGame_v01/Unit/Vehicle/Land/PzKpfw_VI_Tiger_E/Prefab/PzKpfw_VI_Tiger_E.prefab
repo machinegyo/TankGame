@@ -662,7 +662,7 @@ Transform:
   m_GameObject: {fileID: 4708066717284474164}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -0.25, y: 0, z: -0.15}
+  m_LocalPosition: {x: -0.25, y: 0, z: 0.15}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -771,6 +771,7 @@ MonoBehaviour:
   firePoint: {fileID: 8341771191815495071}
   particleObject: {fileID: 3558900739651054054, guid: a4bd60bd62bab8341a60828cd38e8de9, type: 3}
   spawnManager: {fileID: 0}
+  scopeAnchor: {fileID: 864569523746435205}
   vehicleData: {fileID: 11400000, guid: 4d7f21598364f4f4ebede3a899c94683, type: 2}
   armorThicknessMm: 100
   agentSpeed: 15

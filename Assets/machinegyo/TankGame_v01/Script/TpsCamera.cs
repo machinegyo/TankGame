@@ -167,4 +167,12 @@ public class TpsCamera : MonoBehaviour
         }
     }
 
+    // 追従する車両を切り替える
+    public void SetFollowTarget(Transform newTarget, Transform newScopeTarget)
+    {
+        target = newTarget;
+        normalTarget = newTarget;
+        if (newScopeTarget != null) scopeTarget = newScopeTarget;
+    }
+
 }

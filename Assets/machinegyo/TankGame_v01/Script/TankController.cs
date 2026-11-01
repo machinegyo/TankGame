@@ -20,6 +20,9 @@ public class TankController : MonoBehaviour
     public SpawnManager spawnManager;       // スポーンマネージャーに敵の破壊を教えるため
     private bool isPlayer => Control == ControlMode.Player;    // Control を見る読み取り専用
     public enum ControlMode { Player, AI }
+
+    public Transform scopeAnchor;    // スコープ時のカメラ位置。TpsCameraのscopeTargetに入れているものと同じ物を、各車両で設定する
+
     // 生成直後にプレイヤー扱いにならないよう、初期値をAIに
     public ControlMode Control { get; private set; } = ControlMode.AI;
     private Vector3 lastHitNormal = Vector3.up;  // 前回の地形法線（初期値は水平）
@@ -277,12 +280,6 @@ public class TankController : MonoBehaviour
 
     void Update()
     {
-        // 【仮】動作確認用。確認後に削除する
-        if (!CompareTag("Player")) return;    // タグが Player の車両だけで反応する
-        if (Keyboard.current != null && Keyboard.current.f1Key.wasPressedThisFrame)
-        {
-            SetControl(Control == ControlMode.Player ? ControlMode.AI : ControlMode.Player);
-        }
     }
 
     // 共通の移動・地形追従処理（x=旋回入力, z=前後入力）
@@ -425,11 +422,6 @@ public class TankController : MonoBehaviour
 
     protected virtual void HandleEnemyMovement()
     {
-        if (target == null)
-        {
-            return;
-        }
-
         //if (CanFireAtTarget(target))
         //{
         //    // Debug.Log("射撃可能");

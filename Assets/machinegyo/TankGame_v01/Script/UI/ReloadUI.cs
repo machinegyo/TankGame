@@ -6,31 +6,17 @@ public class ReloadUI : MonoBehaviour
     public Image reloadImage;
     private Shooter shooter;
 
-    void Start()
-    {
-        // Playerタグの戦車からShooterを取得
-        GameObject playerObject = GameObject.FindGameObjectWithTag("Player");
-        if (playerObject != null)
-        {
-            TankController tank = playerObject.GetComponent<TankController>();
-            if (tank != null)
-            {
-                shooter = tank.GetShooter();
-            }
-        }
-    }
-
     void Update()
     {
-        if (shooter == null || reloadImage == null) return;
+        if (reloadImage == null) return;
 
-        if (shooter.IsReloading())
+        // 今操作している車両のShooterを使う（乗り換えにも追従する）
+        if (PlayerController.Current != null && PlayerController.Current.possessed != null)
         {
-            reloadImage.fillAmount = shooter.GetReloadProgress();
+            shooter = PlayerController.Current.possessed.GetShooter();
         }
-        else
-        {
-            reloadImage.fillAmount = 1f;
-        }
+        if (shooter == null) return;
+
+        reloadImage.fillAmount = shooter.IsReloading() ? shooter.GetReloadProgress() : 1f;
     }
 }
