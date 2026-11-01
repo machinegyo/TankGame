@@ -3,11 +3,12 @@ using UnityEngine.Events;
 
 public class TriggerZone : MonoBehaviour
 {
-    public enum ActorFilter { Player, Enemy, Any }
-
     [Header("反応する対象")]
     public bool anyTeam = false;    // ONなら、どのチームの車両でも反応する
     public int teamId = 0;          // anyTeam がOFFのとき、このチームの車両だけ反応する
+
+    [Header("個体で絞り込む（空なら、チームだけで判定）")]
+    public string vehicleId;        // 指定すると、その vehicleId の車両だけが反応する。チーム設定は無視される
 
     [Header("一度だけ発動するか")]
     public bool triggerOnce = true;
@@ -22,7 +23,15 @@ public class TriggerZone : MonoBehaviour
 
         VehicleIdentity v = other.GetComponentInParent<VehicleIdentity>();
         if (v == null) return;
-        if (!anyTeam && v.teamId != teamId) return;
+
+        if (!string.IsNullOrEmpty(vehicleId))
+        {
+            if (v.vehicleId != vehicleId) return;
+        }
+        else if (!anyTeam && v.teamId != teamId)
+        {
+            return;
+        }
 
         hasTriggered = true;
         onTriggered?.Invoke();
