@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using UnityEngine;
+using static UnityEngine.UI.Image;
 
 public class VisionSensor : MonoBehaviour
 {
@@ -23,11 +24,15 @@ public class VisionSensor : MonoBehaviour
     public Transform Target => target;
 
     private Transform target;
+    private VehicleIdentity myIdentity;
     private Collider[] targetColliders;
     private float nextCheckTime;
     private readonly RaycastHit[] hitBuffer = new RaycastHit[16];
     private readonly List<Vector3> points = new List<Vector3>();
-    
+    void Awake()
+    {
+        myIdentity = GetComponentInParent<VehicleIdentity>();
+    }
 
     void Update()
     {
@@ -38,10 +43,24 @@ public class VisionSensor : MonoBehaviour
 
     private void AcquireTarget()
     {
-        GameObject player = GameObject.FindGameObjectWithTag("Player");
-        if (player == null) { target = null; return; }
-        target = player.transform;
-        targetColliders = player.GetComponentsInChildren<Collider>();
+        target = null;
+        if (myIdentity == null) return;
+
+        float best = float.MaxValue;
+        VehicleIdentity bestV = null;
+
+        foreach (VehicleIdentity v in VehicleIdentity.All)
+        {
+            if (v == null || v == myIdentity) continue;
+            if (VehicleIdentity.GetRelation(myIdentity.teamId, v.teamId) != Relation.Hostile) continue;
+
+            float d = (v.transform.position - transform.position).sqrMagnitude;
+            if (d < best) { best = d; bestV = v; }
+        }
+
+        if (bestV == null) return;
+        target = bestV.transform;
+        targetColliders = bestV.GetComponentsInChildren<Collider>();
     }
 
     private void Evaluate()

@@ -118,7 +118,8 @@ public class Shooter
                 BulletController bc = bullet.GetComponent<BulletController>();
                 if (bc != null)
                 {
-                    bc.shooterTag = firePoint.transform.root.tag;
+                    VehicleIdentity id = firePoint.GetComponentInParent<VehicleIdentity>();
+                    bc.shooterTeamId = id != null ? id.teamId : -1;
                     bc.mass = currentBullet.mass;       // 貫通計算用の質量
                     bc.caliber = currentBullet.caliber; // 貫通計算用の口径
                     bc.damage = currentBullet.damage;

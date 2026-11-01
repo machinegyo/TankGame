@@ -6,7 +6,8 @@ public class TriggerZone : MonoBehaviour
     public enum ActorFilter { Player, Enemy, Any }
 
     [Header("反応する対象")]
-    public ActorFilter actorFilter = ActorFilter.Player;
+    public bool anyTeam = false;    // ONなら、どのチームの車両でも反応する
+    public int teamId = 0;          // anyTeam がOFFのとき、このチームの車両だけ反応する
 
     [Header("一度だけ発動するか")]
     public bool triggerOnce = true;
@@ -19,20 +20,11 @@ public class TriggerZone : MonoBehaviour
     {
         if (triggerOnce && hasTriggered) return;
 
-        GameObject rootObject = other.transform.root.gameObject;    // root（一番上の親）のタグを取得して判定する
+        VehicleIdentity v = other.GetComponentInParent<VehicleIdentity>();
+        if (v == null) return;
+        if (!anyTeam && v.teamId != teamId) return;
 
-        bool matches = actorFilter switch
-        {
-            ActorFilter.Player => rootObject.CompareTag("Player"),
-            ActorFilter.Enemy => rootObject.CompareTag("Enemy"),
-            ActorFilter.Any => rootObject.CompareTag("Player") || rootObject.CompareTag("Enemy"),
-            _ => false
-        };
-        
-        if (!matches) return;
-        
         hasTriggered = true;
-        //Debug.Log($"[判定チェック] フィルター: {actorFilter} | 触れたタグ: {rootObject.tag} | 一致したか: {matches}");
         onTriggered?.Invoke();
     }
 }

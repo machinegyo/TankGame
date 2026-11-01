@@ -7,7 +7,7 @@
             "id": "1c7f4d13-26d9-4514-b0ae-cc99e69ee473",
             "actions": [
                 {
-                    "name": "MOVE",
+                    "name": "Move",
                     "type": "Value",
                     "id": "7680e5f7-579a-4cc2-bee0-d811e7c2837a",
                     "expectedControlType": "",
@@ -53,7 +53,7 @@
                     "interactions": "",
                     "processors": "",
                     "groups": "",
-                    "action": "MOVE",
+                    "action": "Move",
                     "isComposite": true,
                     "isPartOfComposite": false
                 },
@@ -64,7 +64,7 @@
                     "interactions": "",
                     "processors": "",
                     "groups": "",
-                    "action": "MOVE",
+                    "action": "Move",
                     "isComposite": false,
                     "isPartOfComposite": true
                 },
@@ -75,7 +75,7 @@
                     "interactions": "",
                     "processors": "",
                     "groups": "",
-                    "action": "MOVE",
+                    "action": "Move",
                     "isComposite": false,
                     "isPartOfComposite": true
                 },
@@ -86,7 +86,7 @@
                     "interactions": "",
                     "processors": "",
                     "groups": "",
-                    "action": "MOVE",
+                    "action": "Move",
                     "isComposite": false,
                     "isPartOfComposite": true
                 },
@@ -97,7 +97,7 @@
                     "interactions": "",
                     "processors": "",
                     "groups": "",
-                    "action": "MOVE",
+                    "action": "Move",
                     "isComposite": false,
                     "isPartOfComposite": true
                 },

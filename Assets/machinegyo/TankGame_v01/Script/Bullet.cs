@@ -27,7 +27,7 @@ public class BulletController : MonoBehaviour
     private const float ArmorResistance = 4700000000f;
 
 
-    public string shooterTag;    // 誰が撃ったかを判定するタグ
+    public int shooterTeamId = -1;    // 撃ったチーム。不明なら-1
 
     public GameObject particleObject;
 
@@ -69,14 +69,17 @@ public class BulletController : MonoBehaviour
 
         //// 撃たれた側に、被弾を知らせる（貫通でも跳弾でも、衝撃は感じる）。誤射では反応させない
         //if (shooterTag == "Player") tank.OnAttacked(transform.forward);
-        if (shooterTag == "Player")
+        VehicleIdentity victim = tank.GetComponent<VehicleIdentity>();
+        if (victim != null && shooterTeamId >= 0
+            && VehicleIdentity.GetRelation(shooterTeamId, victim.teamId) == Relation.Hostile)
         {
             // 同じ戦車（親）への接触は、1発につき1回だけ処理する
             if (notifiedTanks.Add(tank))
             {
                 tank.OnAttacked(transform.forward);
 
-                if (collision.gameObject.CompareTag("Enemy") && GameManager.instance != null)
+                // 命中数は、プレイヤー側(チーム0)の弾だけ数える
+                if (shooterTeamId == 0 && GameManager.instance != null)
                 {
                     GameManager.instance.hitCount++;
                 }

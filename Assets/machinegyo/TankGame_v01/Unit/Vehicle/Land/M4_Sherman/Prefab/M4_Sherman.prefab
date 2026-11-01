@@ -644,6 +644,7 @@ GameObject:
   - component: {fileID: 4601592079037477404}
   - component: {fileID: 6597253826195784356}
   - component: {fileID: 3413239749640403933}
+  - component: {fileID: 300668302873548718}
   m_Layer: 6
   m_Name: M4_Sherman
   m_TagString: Enemy
@@ -718,6 +719,7 @@ MonoBehaviour:
   reactionTimeSearch: 0.3
   lostSightDelay: 0.5
   searchDuration: 15
+  searchTotalMax: 60
   searchArriveDistance: 8
   engageStyle: 0
   holdRangeRatio: 0.9
@@ -728,6 +730,9 @@ MonoBehaviour:
   relocateMaxTime: 8
   relocateSpeedRatio: 0.6
   fireSpeedLimit: 4
+  hullFacingTolerance: 30
+  backoffDistance: 20
+  backoffConeAngle: 30
   hullHeight: 1.3
   turretHeight: 2.3
   spotRadii:
@@ -745,6 +750,29 @@ MonoBehaviour:
   minHitUncertainty: 15
   alertDuration: 10
   alertTurretDelay: 1
+  evadeAssumedRange: 120
+  evadeMaxTime: 6
+  evadeSpeedRatio: 1
+  evadeCooldown: 8
+  aimLimitMargin: 1
+  unreachableAimTime: 1.5
+  aimSpotMargin: 2
+  reaimRadii:
+  - 8
+  - 16
+  - 30
+  reaimMaxTime: 8
+  reaimSpeedRatio: 0.7
+  maxReaimAttempts: 3
+  aimChaseMinDistance: 50
+  aimChaseTime: 6
+  routSpeedRatio: 1
+  routMaxTime: 12
+  routWaitTime: 8
+  routRadii:
+  - 40
+  - 70
+  - 100
   gunnerAcquireTime: 1
   gunnerLockGrace: 0.3
   alertLookTime: 1.5
@@ -757,6 +785,7 @@ MonoBehaviour:
   waitAtWaypoint: 2
   routineArriveDistance: 8
   routineSpeedRatio: 0.6
+  edgeProbe: 1
 --- !u!114 &1332047660962443182
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -832,6 +861,20 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TargetMemory
   maxPredictionTime: 3
   velocitySmoothing: 0.2
+--- !u!114 &300668302873548718
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6270032785049276220}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1beb4e54e3ccd764da3c9be080921906, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::VehicleIdentity
+  teamId: 1
+  vehicleId: 
 --- !u!1 &6591051897151269578
 GameObject:
   m_ObjectHideFlags: 0

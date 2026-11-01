@@ -18,7 +18,10 @@ public class TankController : MonoBehaviour
     private Rigidbody rb;
     private MoveBarrel barrel;
     public SpawnManager spawnManager;       // スポーンマネージャーに敵の破壊を教えるため
-    private bool isPlayer; // プレイヤーオブジェクトかどうかのフラグ
+    private bool isPlayer => Control == ControlMode.Player;    // Control を見る読み取り専用
+    public enum ControlMode { Player, AI }
+    // 生成直後にプレイヤー扱いにならないよう、初期値をAIに
+    public ControlMode Control { get; private set; } = ControlMode.AI;
     private Vector3 lastHitNormal = Vector3.up;  // 前回の地形法線（初期値は水平）
 
     // 車両の性能
@@ -198,15 +201,7 @@ public class TankController : MonoBehaviour
 
     // Input System用
     private Vector2 moveInput = Vector2.zero;
-    private UnityEngine.InputSystem.PlayerInput playerInput;
     private bool isBraking = false;
-    private void OnBrakePerformed(InputAction.CallbackContext context) { isBraking = true; }
-    private void OnBrakeCanceled(InputAction.CallbackContext context) { isBraking = false; }
-    private void Awake()
-    {
-        // PlayerInput コンポーネントは同 GameObject にアタッチしておく
-        playerInput = GetComponent<UnityEngine.InputSystem.PlayerInput>();
-    }
     void Start()
     {
         barrel = GetComponentInChildren<MoveBarrel>();
@@ -222,32 +217,16 @@ public class TankController : MonoBehaviour
 
         rb = GetComponent<Rigidbody>();
         lastTargetPosition = Vector3.positiveInfinity;
-        isPlayer = CompareTag("Player"); // タグでプレイヤーオブジェクトかどうかを判定
-
-
-        // コールバック登録（プレイヤーのみ）
-        if (isPlayer && playerInput != null)
-        {
-            // Action Maps の "Player" を有効化
-            playerInput.actions.FindActionMap("Player").Enable();
-
-            // Fire：押した瞬間 / 離した瞬間
-            playerInput.actions["Fire"].performed += OnFirePerformed;
-            playerInput.actions["Fire"].canceled += OnFireCanceled;
-
-            // Move：値が変化するたびに呼ばれる
-            playerInput.actions["Move"].performed += OnMovePerformed;
-            playerInput.actions["Move"].canceled += OnMoveCanceled;
-            playerInput.actions["Brake"].performed += OnBrakePerformed;
-            playerInput.actions["Brake"].canceled += OnBrakeCanceled;
-        }
+        // 初期の操作モードだけは、今はタグから決める
+        Control = CompareTag("Player") ? ControlMode.Player : ControlMode.AI;
 
         // NPCのターゲットとなるオブジェクトを取得し設定
         GameObject playerObject = GameObject.FindGameObjectWithTag("Player");
         SetTarget(playerObject);
 
-        if (!isPlayer)
-        {
+        //if (!isPlayer)
+        //{
+            // AI用の部品は、操作主体に関係なく、全車両で取得しておく（付いていなければnull）
             navAgent = GetComponent<NavMeshAgent>();
             // NavMeshAgentから進行方向だけ取得したい
             if (navAgent != null)
@@ -273,45 +252,20 @@ public class TankController : MonoBehaviour
             turret = GetComponentInChildren<MoveTurret>();
             commander = GetComponentInChildren<CommanderHead>();
 
-            // PathDriver用
+            // PathDriver用（プレイヤー操作の車両には、自動では付けない）
             driver = GetComponent<PathDriver>();
-            if (driver == null)
+            if (driver == null && !isPlayer)
             {
                 driver = gameObject.AddComponent<PathDriver>();
             }
-        }
-
-        if (!isPlayer && MissionObjective.Current != null)
-        {
-            MissionObjective.Current.RegisterEnemy(this);
-        }
+        //}
 
         coverRayMask = ~LayerMask.GetMask("Vehicle");
     }
 
-    private void OnFirePerformed(InputAction.CallbackContext context)
-    {
-        isFiringButton = true;
-    }
-
-    private void OnFireCanceled(InputAction.CallbackContext context)
-    {
-        isFiringButton = false;
-    }
-
-    private void OnMovePerformed(InputAction.CallbackContext context)
-    {
-        moveInput = context.ReadValue<Vector2>();
-    }
-
-    private void OnMoveCanceled(InputAction.CallbackContext context)
-    {
-        moveInput = Vector2.zero;
-    }
-
     void FixedUpdate()
     {
-        if (isPlayer)
+        if (Control == ControlMode.Player)
         {
             HandlePlayerMovement();
         }
@@ -323,7 +277,12 @@ public class TankController : MonoBehaviour
 
     void Update()
     {
-
+        // 【仮】動作確認用。確認後に削除する
+        if (!CompareTag("Player")) return;    // タグが Player の車両だけで反応する
+        if (Keyboard.current != null && Keyboard.current.f1Key.wasPressedThisFrame)
+        {
+            SetControl(Control == ControlMode.Player ? ControlMode.AI : ControlMode.Player);
+        }
     }
 
     // 共通の移動・地形追従処理（x=旋回入力, z=前後入力）
@@ -635,7 +594,7 @@ public class TankController : MonoBehaviour
 
         driver.Drive(vehicleData, currentSpeed, destination, stopDist, speedRatio, out float x, out float z);
         MoveTank(x, z);
-        //LogStuck(x, z, hasDestination, destination);
+        LogStuck(x, z, hasDestination, destination);
 
         #region NavAgentを使った方式
         //Vector3 targetDirection = Vector3.zero;
@@ -903,6 +862,9 @@ public class TankController : MonoBehaviour
         {
             // 破壊
             isDead = true;
+
+            VehicleIdentity id = GetComponent<VehicleIdentity>();
+            if (id != null) VehicleIdentity.NotifyDestroyed(id);
             Destroy(gameObject);
             Instantiate(particleObject, this.transform.position, Quaternion.identity);
 
@@ -930,20 +892,6 @@ public class TankController : MonoBehaviour
             //    }
             //}
 
-        }
-    }
-
-    void OnDestroy()
-    {
-        if (isPlayer && playerInput != null)
-        {
-            playerInput.actions["Fire"].performed -= OnFirePerformed;
-            playerInput.actions["Fire"].canceled -= OnFireCanceled;
-            playerInput.actions["Move"].performed -= OnMovePerformed;
-            playerInput.actions["Move"].canceled -= OnMoveCanceled;
-            playerInput.actions["Brake"].performed -= OnBrakePerformed;
-            playerInput.actions["Brake"].canceled -= OnBrakeCanceled;
-            playerInput.actions.Disable();
         }
     }
 
@@ -1823,5 +1771,34 @@ public class TankController : MonoBehaviour
         Debug.LogWarning($"[停止] {name} state={state} phase={phase} holding={holding} brake={isBraking} " +
                          $"命令 x={x:F2} z={z:F2} 速度={currentSpeed:F2} 目的地まで={d.magnitude:F1}m 部分経路={driver.isPartial}" + 
                          $" | {driver.DebugInfo()}");
+    }
+
+    // 操作主体を切り替える
+    public void SetControl(ControlMode mode)
+    {
+        if (Control == mode) return;
+        Control = mode;
+
+        if (mode == ControlMode.Player)
+        {
+            if (driver != null) driver.ResetPath();
+        }
+        else
+        {
+            moveInput = Vector2.zero;
+            isFiringButton = false;
+            isBraking = false;
+            if (driver == null) driver = gameObject.AddComponent<PathDriver>();
+            ChangeState(AIState.Idle);
+            driver.ResetPath();
+        }
+    }
+
+    // PlayerController から、毎フレーム呼ばれる
+    public void SetPlayerInput(Vector2 move, bool fire, bool brake)
+    {
+        moveInput = move;
+        isFiringButton = fire;
+        isBraking = brake;
     }
 }

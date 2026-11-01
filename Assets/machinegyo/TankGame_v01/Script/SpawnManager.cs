@@ -6,6 +6,7 @@ using UnityEngine.AI;
 public class SpawnManager : MonoBehaviour
 {
     public GameObject enemyPrefab;  // 敵のプレハブ
+    public int spawnTeamId = 1;    // このスポーナーが数える・湧かせる車両のチーム
     public List<Transform> spawnPoints;  // スポーンポイントのリスト
     public int maxEnemies = 128;  // 最大湧き数
     public int currentMaxEnemies = 16;   // 現在の最大湧き数
@@ -38,8 +39,12 @@ public class SpawnManager : MonoBehaviour
     // 敵の総数を取得する
     private void UpdateEnemyCount()
     {
-        GameObject[] enemies = GameObject.FindGameObjectsWithTag("Enemy");
-        currentEnemies = enemies.Length;
+        int count = 0;
+        foreach (VehicleIdentity v in VehicleIdentity.All)
+        {
+            if (v != null && v.teamId == spawnTeamId) count++;
+        }
+        currentEnemies = count;
     }
 
     private IEnumerator SpawnEnemies()
@@ -112,21 +117,20 @@ public class SpawnManager : MonoBehaviour
     // スポーンポイントの周囲に他の敵がいないか確認
     private bool IsOtherEnemyNearby(Vector3 spawnPosition)
     {
-        // すべての敵の位置を取得
-        GameObject[] enemies = GameObject.FindGameObjectsWithTag("Enemy");
-
-        foreach (GameObject enemy in enemies)
+        foreach (VehicleIdentity v in VehicleIdentity.All)
         {
-            // スポーンポイントと他の敵の距離を計算
-            float distance = Vector3.Distance(spawnPosition, enemy.transform.position);
+            if (v == null || v.teamId != spawnTeamId)
+            {
+                continue;
+            }
 
+            // スポーンポイントと他の敵の距離を計算
             // 一定範囲内に他の敵がいる場合はtrueを返す
-            if (distance < minDistance)
+            if (Vector3.Distance(spawnPosition, v.transform.position) < minDistance)
             {
                 return true;
             }
         }
-
         return false;
     }
 }

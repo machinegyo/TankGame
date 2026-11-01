@@ -6,7 +6,9 @@ using UnityEngine.InputSystem;
 public class MoveBarrel : MonoBehaviour
 {
     // 共通
-    private bool isPlayer; // プレイヤーオブジェクトかどうかのフラグ
+    private TankController tank;
+    private bool isPlayer => tank != null && tank.Control == TankController.ControlMode.Player;
+
     public float speed = 100.0f;
     Vector3 lastKnownPosition = Vector3.zero;
     Quaternion lookAtRotation;
@@ -22,7 +24,7 @@ public class MoveBarrel : MonoBehaviour
 
     void Start()
     {
-        isPlayer = transform.root.CompareTag("Player"); // 一番親のタグでプレイヤーオブジェクトかどうかを判定
+        tank = GetComponentInParent<TankController>();
 
         // NPCのターゲットとなるオブジェクトを取得し設定
         //SetTargetPosition(new Vector3(100.0f, 100000.0f, 100.0f));
