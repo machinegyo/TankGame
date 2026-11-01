@@ -11,25 +11,18 @@ public class MoveTurret : MonoBehaviour
     private bool isPlayer => tank != null && tank.Control == TankController.ControlMode.Player;
 
     public float speed = 100.0f;
-    Vector3 lastKnownPosition = Vector3.zero;
-    Quaternion lookAtRotation;
 
     // プレイヤー用
     public float sphereCastRadius = 0.1f;
     public float maxDistance = 3000.0f;
 
     // NPC用
-    private Transform target = null;
     private bool hasAim = false;
     private Vector3 aimPosition;
 
     void Start()
     {
         tank = GetComponentInParent<TankController>();
-
-        // NPCのターゲットとなるオブジェクトを取得し設定
-        GameObject playerObject = GameObject.FindGameObjectWithTag("Player");
-        SetTarget(playerObject);
     }
 
     // Update is called once per frame
@@ -83,12 +76,7 @@ public class MoveTurret : MonoBehaviour
     {
         if (!hasAim) return;    // 狙う先がなければ、今の向きのまま
 
-        //if (target != null)
-        //{
-        //    lastKnownPosition = target.transform.position;
-
         // ワールド座標でターゲットへの方向を計算
-        //Vector3 worldDirection = (lastKnownPosition - transform.position).normalized;
         Vector3 worldDirection = (aimPosition - transform.position).normalized;
 
         // 親オブジェクト（車体）のローカル空間に変換
@@ -105,22 +93,6 @@ public class MoveTurret : MonoBehaviour
 
         float newY = Mathf.MoveTowardsAngle(currentY, targetAngle, speed * Time.deltaTime);
         transform.localEulerAngles = new Vector3(0f, newY, 0f);
-
-        //}
-    }
-
-    // 移動目標を設定
-    public void SetTarget(GameObject newTarget)
-    {
-        if (newTarget == null)
-        {
-            target = null;
-            Debug.LogWarning("Invalid target. Target must have the 'Player' tag.");
-        }
-        else if (newTarget.CompareTag("Player"))
-        {
-            target = newTarget.transform;
-        }
     }
 
     public void SetAimPosition(Vector3 pos)

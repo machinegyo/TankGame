@@ -11,7 +11,6 @@ public class MoveBarrel : MonoBehaviour
 
     public float speed = 100.0f;
     Vector3 lastKnownPosition = Vector3.zero;
-    Quaternion lookAtRotation;
     public float maxElevation = 25.0f;   // 仰角上限（度）
     public float maxDepression = 10.0f;  // 俯角下限（度）
 
@@ -27,7 +26,6 @@ public class MoveBarrel : MonoBehaviour
         tank = GetComponentInParent<TankController>();
 
         // NPCのターゲットとなるオブジェクトを取得し設定
-        //SetTargetPosition(new Vector3(100.0f, 100000.0f, 100.0f));
         SetTargetPosition(transform.position + transform.forward * 1000f);    // 初期目標の設定
     }
 
