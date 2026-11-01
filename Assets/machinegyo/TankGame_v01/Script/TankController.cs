@@ -22,6 +22,7 @@ public class TankController : MonoBehaviour
     public enum ControlMode { Player, AI }
 
     public Transform scopeAnchor;    // スコープ時のカメラ位置。TpsCameraのscopeTargetに入れているものと同じ物を、各車両で設定する
+    public bool IsDead => isDead;
 
     // 生成直後にプレイヤー扱いにならないよう、初期値をAIに
     public ControlMode Control { get; private set; } = ControlMode.AI;

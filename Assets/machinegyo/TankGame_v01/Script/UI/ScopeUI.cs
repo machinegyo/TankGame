@@ -40,4 +40,12 @@ public class ScopeUI : MonoBehaviour
 
         TpsCamera.tpsCamera.SetScopeMode(active);
     }
+
+    // 外部から、スコープを抜ける（操作車両の切り替え時など）
+    public void ExitScope()
+    {
+        if (!isScoping) return;
+        isScoping = false;
+        SetScope(false);
+    }
 }

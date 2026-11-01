@@ -27,6 +27,8 @@ public class MissionObjective : MonoBehaviour
 
         if (tank.Control == TankController.ControlMode.Player)
         {
+            // 生存中の味方がいれば、操作が自動で移る。いなければ敗北
+            if (PlayerController.Current != null && PlayerController.Current.TrySwitchOnDeath(tank)) return;
             Fail();
             return;
         }

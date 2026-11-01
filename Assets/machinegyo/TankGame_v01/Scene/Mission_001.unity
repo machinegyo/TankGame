@@ -1035,6 +1035,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerController
   playerInput: {fileID: 0}
   possessed: {fileID: 0}
+  autoSwitchOnDeath: 1
 --- !u!114 &927534605
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1440,7 +1441,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2877541708838971012, guid: a58f381a2da181d4f9ba35cd16137502, type: 3}
       propertyPath: vehicleId
-      value: vip
+      value: 
       objectReference: {fileID: 0}
     - target: {fileID: 3928183902103438468, guid: a58f381a2da181d4f9ba35cd16137502, type: 3}
       propertyPath: routine
