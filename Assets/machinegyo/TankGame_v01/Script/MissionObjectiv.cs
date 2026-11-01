@@ -52,7 +52,12 @@ public class MissionObjective : MonoBehaviour
         foreach (VehicleIdentity v in VehicleIdentity.All)
         {
             if (v == null || v == except) continue;
-            if (VehicleIdentity.GetRelation(playerTeamId, v.teamId) == Relation.Hostile) n++;
+            if (VehicleIdentity.GetRelation(playerTeamId, v.teamId) != Relation.Hostile) continue;
+
+            TankController t = v.GetComponent<TankController>();
+            if (t != null && t.IsDead) continue;    // 同じフレームに撃破済みの車両は、数えない
+
+            n++;
         }
         return n;
     }
