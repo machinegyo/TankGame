@@ -1,10 +1,13 @@
 ﻿using UnityEngine;
+using UnityEngine.Serialization;
 
 [CreateAssetMenu(fileName = "VehicleData", menuName = "TankGame/VehicleData")]
 public class VehicleData : ScriptableObject
 {
     [Header("移動性能")]
-    public float tankSpeed = 15.0f;                   // 最高速度
+    [FormerlySerializedAs("tankSpeed")]
+    public float tankSpeedKmh = 15.0f;                // 最高速度(km/h)
+    public float tankSpeed => tankSpeedKmh / 3.6f;    // コードから使う値(m/s)
     public float acceleration = 5.0f;                 // 加速度
     public float deceleration = 8.0f;                 // 減速度
     public float brakeDeceleration = 30.0f;           // ブレーキ時の減速度（通常の減速度より大きくする）
