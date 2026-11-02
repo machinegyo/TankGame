@@ -589,7 +589,7 @@ public class TankController : MonoBehaviour
 
             if (MissionObjective.Current != null)
             {
-                MissionObjective.Current.ReportDestroyed(this);
+                MissionObjective.Current.ReportDestroyed(this, byPlayer);
             }
         }
     }
