@@ -120,6 +120,8 @@ public class Shooter
                 {
                     VehicleIdentity id = firePoint.GetComponentInParent<VehicleIdentity>();
                     bc.shooterTeamId = id != null ? id.teamId : -1;
+                    TankController shooterTank = firePoint.GetComponentInParent<TankController>();
+                    bc.firedByPlayer = shooterTank != null && shooterTank.Control == TankController.ControlMode.Player;
                     bc.mass = currentBullet.mass;       // 貫通計算用の質量
                     bc.caliber = currentBullet.caliber; // 貫通計算用の口径
                     bc.damage = currentBullet.damage;

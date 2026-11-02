@@ -35,7 +35,7 @@ public class MissionObjective : MonoBehaviour
 
         VehicleIdentity victim = tank.GetComponent<VehicleIdentity>();
         if (victim == null) return;
-        if (VehicleIdentity.GetRelation(playerTeamId, victim.teamId) != Relation.Hostile) return;
+        if (VehicleIdentity.GetRelation(PlayerTeam, victim.teamId) != Relation.Hostile) return;
 
         if (GameManager.instance != null) GameManager.instance.killCount++;
 
@@ -52,7 +52,7 @@ public class MissionObjective : MonoBehaviour
         foreach (VehicleIdentity v in VehicleIdentity.All)
         {
             if (v == null || v == except) continue;
-            if (VehicleIdentity.GetRelation(playerTeamId, v.teamId) != Relation.Hostile) continue;
+            if (VehicleIdentity.GetRelation(PlayerTeam, v.teamId) != Relation.Hostile) continue;
 
             TankController t = v.GetComponent<TankController>();
             if (t != null && t.IsDead) continue;    // 同じフレームに撃破済みの車両は、数えない
@@ -75,5 +75,20 @@ public class MissionObjective : MonoBehaviour
         if (finished) return;
         finished = true;
         if (GameManager.instance != null) GameManager.instance.Defeat();
+    }
+
+    // 今操作している車両のチーム。まだ操作車両が決まっていなければ、Inspectorの値
+    private int PlayerTeam
+    {
+        get
+        {
+            PlayerController pc = PlayerController.Current;
+            if (pc != null && pc.possessed != null)
+            {
+                VehicleIdentity id = pc.possessed.GetComponent<VehicleIdentity>();
+                if (id != null) return id.teamId;
+            }
+            return playerTeamId;
+        }
     }
 }

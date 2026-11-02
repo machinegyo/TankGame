@@ -28,6 +28,7 @@ public class BulletController : MonoBehaviour
 
 
     public int shooterTeamId = -1;    // 撃ったチーム。不明なら-1
+    public bool firedByPlayer = false;    // 発射の瞬間に、プレイヤー操作の車両から撃たれたか（カウント用）
 
     public GameObject particleObject;
 
@@ -77,8 +78,8 @@ public class BulletController : MonoBehaviour
             {
                 tank.OnAttacked(transform.forward);
 
-                // 命中数は、プレイヤー側(チーム0)の弾だけ数える
-                if (shooterTeamId == 0 && GameManager.instance != null)
+                // 命中数は、プレイヤーが撃った弾だけ数える
+                if (firedByPlayer && GameManager.instance != null)
                 {
                     GameManager.instance.hitCount++;
                 }
