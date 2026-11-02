@@ -21,7 +21,7 @@ public class MissionObjective : MonoBehaviour
     }
 
     // 戦車が撃破されたときに呼ばれる
-    public void ReportDestroyed(TankController tank)
+    public void ReportDestroyed(TankController tank, bool byPlayer = false)
     {
         if (finished) return;
 
@@ -37,7 +37,7 @@ public class MissionObjective : MonoBehaviour
         if (victim == null) return;
         if (VehicleIdentity.GetRelation(PlayerTeam, victim.teamId) != Relation.Hostile) return;
 
-        if (GameManager.instance != null) GameManager.instance.killCount++;
+        if (byPlayer && GameManager.instance != null) GameManager.instance.killCount++;
 
         if (winOnAllEnemiesDestroyed && CountHostileAlive(victim) == 0)
         {

@@ -114,7 +114,7 @@ public class BulletController : MonoBehaviour
             // 通り抜けた面（コライダー）の中にいる間だけ、その面との衝突を無視する
             IgnoreCollider(collision.collider);
 
-            tank.OnBulletHit(damage);
+            tank.OnBulletHit(damage, firedByPlayer);
             Instantiate(particleObject, contact.point, Quaternion.identity);
 
             // 装甲を抜くのに使ったエネルギー分を差し引く

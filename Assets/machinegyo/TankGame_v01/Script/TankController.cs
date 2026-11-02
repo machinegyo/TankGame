@@ -571,7 +571,7 @@ public class TankController : MonoBehaviour
     //}
 
     // 弾によるダメージ
-    public void OnBulletHit(float damage)
+    public void OnBulletHit(float damage, bool byPlayer = false)
     {
         if (isDead) return;    // 同じフレームに複数の弾が当たっても、撃破処理は1回だけ
 
