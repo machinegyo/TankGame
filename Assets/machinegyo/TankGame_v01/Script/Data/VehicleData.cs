@@ -18,6 +18,7 @@ public class VehicleData : ScriptableObject
     public float speedTurndecelerationRate = 0.5f;    // 前進速度が出ているときの旋回減速比率
 
     [Header("車体性能")]
+    public float mass = 57000f;                       // 質量(kg)。ティーガー57000、シャーマン約30000
     public float hitPoint = 100.0f;
     public float armorThicknessMm = 100.0f;           // 装甲厚(mm) 全周一律
 
