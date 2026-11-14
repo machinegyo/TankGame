@@ -11,7 +11,6 @@ GameObject:
   - component: {fileID: 6028181054933012390}
   - component: {fileID: 8094112285884078577}
   - component: {fileID: 4950564794235240444}
-  - component: {fileID: 6109446454140447508}
   m_Layer: 6
   m_Name: '[Imported] crawler'
   m_TagString: Untagged
@@ -91,28 +90,6 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!64 &6109446454140447508
-MeshCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 35106386819998175}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 1
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -8494516253212894617, guid: 6948003101c6f054d856546af7ee36a5, type: 3}
 --- !u!1 &2407454573710117420
 GameObject:
   m_ObjectHideFlags: 0
@@ -477,7 +454,7 @@ MeshCollider:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 3426585337398233995}
-  m_Material: {fileID: 0}
+  m_Material: {fileID: 13400000, guid: 2777f29d376fceb48a7e09897d2ced7a, type: 2}
   m_IncludeLayers:
     serializedVersion: 2
     m_Bits: 0
@@ -590,7 +567,7 @@ MeshCollider:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 3957690106050257291}
-  m_Material: {fileID: 0}
+  m_Material: {fileID: 13400000, guid: 2777f29d376fceb48a7e09897d2ced7a, type: 2}
   m_IncludeLayers:
     serializedVersion: 2
     m_Bits: 0
@@ -700,11 +677,11 @@ GameObject:
   - component: {fileID: 7768608159890310553}
   - component: {fileID: 8814780237498442940}
   - component: {fileID: 3928183902103438468}
-  - component: {fileID: 5846932563394733755}
   - component: {fileID: 2877541708838971012}
   - component: {fileID: 6565280072219621817}
   - component: {fileID: 7241828420676812195}
   - component: {fileID: 6191775964300195457}
+  - component: {fileID: 2297233740825724138}
   m_Layer: 6
   m_Name: PzKpfw_VI_Tiger_E
   m_TagString: Player
@@ -750,8 +727,8 @@ Rigidbody:
     m_Bits: 0
   m_ImplicitCom: 1
   m_ImplicitTensor: 1
-  m_UseGravity: 0
-  m_IsKinematic: 1
+  m_UseGravity: 1
+  m_IsKinematic: 0
   m_Interpolate: 0
   m_Constraints: 0
   m_CollisionDetection: 2
@@ -773,7 +750,6 @@ MonoBehaviour:
   spawnManager: {fileID: 0}
   scopeAnchor: {fileID: 864569523746435205}
   vehicleData: {fileID: 11400000, guid: 4d7f21598364f4f4ebede3a899c94683, type: 2}
-  armorThicknessMm: 100
   agentSpeed: 15
   state: 0
   reactionTimeIdle: 1
@@ -782,6 +758,7 @@ MonoBehaviour:
   searchDuration: 15
   searchTotalMax: 60
   searchArriveDistance: 8
+  searchSpeedRatio: 0.7
   engageStyle: 0
   holdRangeRatio: 0.9
   holdResumeRatio: 1.1
@@ -844,24 +821,6 @@ MonoBehaviour:
   routineArriveDistance: 8
   routineSpeedRatio: 0.6
   edgeProbe: 1
---- !u!114 &5846932563394733755
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5270155261142075851}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 57431b6f18dea534f8a8c739e8c4f685, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TerrainAligner
-  halfLength: 2.5
-  halfWidth: 1.5
-  castStartHeight: 3
-  castMaxDist: 8
-  castRadius: 0.2
-  alignSpeed: 5
 --- !u!114 &2877541708838971012
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -933,6 +892,56 @@ NavMeshAgent:
   m_BaseOffset: 0
   m_WalkableMask: 4294967295
   m_ObstacleAvoidanceType: 4
+--- !u!114 &2297233740825724138
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5270155261142075851}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 10c92b7a5eebbba47a94615b7a092ad9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TankLocomotion
+  vehicleData: {fileID: 11400000, guid: 4d7f21598364f4f4ebede3a899c94683, type: 2}
+  centerOfMassY: 0.8
+  pointsPerSide: 4
+  trackLength: 5
+  trackHalfWidth: 1.5
+  mountY: 0
+  autoMountY: 1
+  pivotHeightAtRest: 0
+  restLength: 1.2
+  compressionAtRest: 0.3
+  dampingRatio: 0.5
+  extraRayLength: 0.3
+  sphereRadius: 0.4
+  groundMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  turnAcceleration: 8
+  driveResponse: 0.5
+  yawControl: 4
+  frictionOverride: 0
+  lateralFriction: 1.5
+  lateralGrip: 0.8
+  minTractionRatio: 0.3
+  debugKeyboard: 0
+  followCamera: {fileID: 0}
+  debugDraw: 1
+  debugSphereFull: 0
+  mass: 0
+  maxSpeed: 0
+  turnRate: 0
+  acceleration: 0
+  deceleration: 0
+  brakeDeceleration: 0
+  friction: 0
+  groundedCount: 0
+  loadedCount: 0
+  speedKmh: 0
+  yawRate: 0
 --- !u!1 &5475441457491587669
 GameObject:
   m_ObjectHideFlags: 0
@@ -1120,7 +1129,7 @@ MeshCollider:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 7120738675529527363}
-  m_Material: {fileID: 0}
+  m_Material: {fileID: 13400000, guid: 2777f29d376fceb48a7e09897d2ced7a, type: 2}
   m_IncludeLayers:
     serializedVersion: 2
     m_Bits: 0
@@ -1233,7 +1242,7 @@ MeshCollider:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 8150582767006132099}
-  m_Material: {fileID: 0}
+  m_Material: {fileID: 13400000, guid: 2777f29d376fceb48a7e09897d2ced7a, type: 2}
   m_IncludeLayers:
     serializedVersion: 2
     m_Bits: 0

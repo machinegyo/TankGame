@@ -357,7 +357,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7768608159890310553, guid: a58f381a2da181d4f9ba35cd16137502, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 500
+      value: 3
       objectReference: {fileID: 0}
     - target: {fileID: 7768608159890310553, guid: a58f381a2da181d4f9ba35cd16137502, type: 3}
       propertyPath: m_LocalPosition.z
@@ -483,7 +483,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 9064909055076653838, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 510
+      value: 3
       objectReference: {fileID: 0}
     - target: {fileID: 9064909055076653838, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
       propertyPath: m_LocalPosition.z
@@ -710,6 +710,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerController
   playerInput: {fileID: 0}
   possessed: {fileID: 0}
+  autoSwitchOnDeath: 1
 --- !u!114 &436151151
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1561,7 +1562,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 9064909055076653838, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 510
+      value: 3
       objectReference: {fileID: 0}
     - target: {fileID: 9064909055076653838, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
       propertyPath: m_LocalPosition.z
@@ -2941,7 +2942,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 9064909055076653838, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 510
+      value: 3
       objectReference: {fileID: 0}
     - target: {fileID: 9064909055076653838, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
       propertyPath: m_LocalPosition.z

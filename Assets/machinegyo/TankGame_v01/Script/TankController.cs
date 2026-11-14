@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
@@ -47,6 +47,7 @@ public class TankController : MonoBehaviour
     private float searchTotalTimer = 0f;        // Search に入ってから数える、捜索を続ける時間
     public float searchTotalMax = 60f;　　　　　// Search に入ってから数える、捜索を続ける時間の上限
     public float searchArriveDistance = 8f;     // 捜索地点に着いたとみなす距離
+    public float searchSpeedRatio = 0.7f;       // 捜索中の移動速度の割合
     private float seenTimer = 0f;
     private float lostTimer = 0f;
     private float searchTimer = 0f;
@@ -167,6 +168,9 @@ public class TankController : MonoBehaviour
     private float waitTimer = 0f;
 
     private PathDriver driver;
+    private TankLocomotion loco;    // 付いていれば、物理で動く。付いていなければ、従来の移動
+    private bool wasOnMesh = true;
+    private float offMeshSince = 0f;
     public bool edgeProbe = true;
 
     // プレイヤー用
@@ -224,10 +228,13 @@ public class TankController : MonoBehaviour
         }
 
         coverRayMask = ~LayerMask.GetMask("Vehicle");
+        loco = GetComponent<TankLocomotion>();
     }
 
     void FixedUpdate()
     {
+        if (loco != null) currentSpeed = loco.ForwardSpeed;    // AIの判断や経路追従が使う速度を、実測に合わせる
+
         if (Control == ControlMode.Player)
         {
             HandlePlayerMovement();
@@ -241,6 +248,12 @@ public class TankController : MonoBehaviour
     // 共通の移動・地形追従処理（x=旋回入力, z=前後入力）
     private void MoveTank(float x, float z, bool brake = false)
     {
+        if (loco != null)
+        {
+            MoveTankPhysics(x, z, brake);
+            return;
+        }
+
         // 旋回（速度が出ているときの旋回はゆっくり）
         float speedRatio = Mathf.Abs(currentSpeed) / vehicleData.tankSpeed;
         float currentRotateSpeed = vehicleData.tankRotateSpeed * (1f - speedRatio * vehicleData.speedTurndecelerationRate);
@@ -435,6 +448,7 @@ public class TankController : MonoBehaviour
             {
                 stopDist = searchArriveDistance;
                 safeDist = 0f;
+                speedRatio = searchSpeedRatio;
             }
         }
         else if (state == AIState.Idle && TryGetRoutineDestination(out Vector3 routineDest))
@@ -488,7 +502,8 @@ public class TankController : MonoBehaviour
             return;
         }
 
-        driver.Drive(vehicleData, currentSpeed, destination, stopDist, speedRatio, out float x, out float z);
+        driver.Drive(vehicleData, currentSpeed, destination, stopDist, speedRatio, out float x, out float z,
+             decelerationOverride: EffectiveDeceleration(vehicleData.deceleration));
         MoveTank(x, z);
         //LogStuck(x, z, hasDestination, destination);
 
@@ -1090,7 +1105,7 @@ public class TankController : MonoBehaviour
 
     private void DriveTo(Vector3 dest, float speedRatio, bool allowReverse = false)
     {
-        driver.Drive(vehicleData, currentSpeed, dest, 2f, speedRatio, out float x, out float z, allowReverse);
+        driver.Drive(vehicleData, currentSpeed, dest, 2f, speedRatio, out float x, out float z, allowReverse, EffectiveDeceleration(vehicleData.deceleration));
         MoveTank(x, z);
     }
 
@@ -1475,5 +1490,58 @@ public class TankController : MonoBehaviour
         moveInput = move;
         isFiringButton = fire;
         isBraking = brake;
+    }
+
+    // 物理(TankLocomotion)で動かす車両の移動。入力を渡すだけで、位置や向きは物理が決める
+    private void MoveTankPhysics(float x, float z, bool brake)
+    {
+        if (!isPlayer && driver != null)
+        {
+            bool onMesh = driver.IsWalkableXZ(transform.position);
+            if (wasOnMesh && !onMesh)
+            {
+                offMeshSince = Time.time;
+                driver.ClampToMesh(transform.position, out Vector3 near, 30f);
+                Vector3 d = near - transform.position;
+                d.y = 0f;
+                Debug.LogWarning($"[メッシュ外に出た] {name} state={state} phase={phase} holding={holding} " +
+                                 $"速度={currentSpeed:F1} 入力 z={z:F2} brake={brake} メッシュまで={d.magnitude:F1}m");
+            }
+            else if (!wasOnMesh && onMesh)
+            {
+                Debug.Log($"[メッシュに戻った] {name} {Time.time - offMeshSince:F1}秒");
+            }
+            wasOnMesh = onMesh;
+        }
+
+        // 敵のみ: 進む先がNavMesh外なら、ブレーキをかけて止まる(安全装置)。慣性があるので、止まるまでの距離だけ先を調べる
+        if (edgeProbe && !isPlayer && driver != null && Mathf.Abs(currentSpeed) > 0.01f)
+        {
+            float effectiveBrake = EffectiveDeceleration(vehicleData.brakeDeceleration);
+            float brakeDistance = currentSpeed * currentSpeed / (2f * Mathf.Max(1f, effectiveBrake));
+            Vector3 dir = currentSpeed > 0f ? transform.forward : -transform.forward;
+            Vector3 probe = transform.position + dir * Mathf.Max(3f, brakeDistance * 1.5f + 3f);    // 制動距離に、余裕を持たせる
+
+            if (driver.IsWalkableXZ(transform.position) && !driver.IsWalkableXZ(probe))
+            {
+                z = 0f;
+                brake = true;
+            }
+        }
+
+        loco.SetInput(x, z, brake);
+    }
+
+    // 斜面と摩擦を考えた、実際に出せる減速度(m/s^2)。進行方向の斜度だけを見る近似
+    private float EffectiveDeceleration(float baseDecel)
+    {
+        if (loco == null) return baseDecel;    // 物理で動かない車両は、従来のまま
+
+        Vector3 dir = currentSpeed >= 0f ? transform.forward : -transform.forward;
+        float downhill = Vector3.Dot(dir, Vector3.down);                         // 下り坂ならプラス(sin斜度)
+        float cosSlope = Mathf.Sqrt(Mathf.Max(0f, 1f - downhill * downhill));    // cos斜度
+        float gripLimit = loco.friction * 9.81f * cosSlope;                      // 摩擦で出せる上限
+        float a = Mathf.Min(baseDecel, gripLimit) - 9.81f * Mathf.Max(0f, downhill);    // 下りだけ、重力の分を引く
+        return Mathf.Max(1f, a);
     }
 }

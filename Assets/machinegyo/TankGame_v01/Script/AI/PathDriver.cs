@@ -79,8 +79,8 @@ public class PathDriver : MonoBehaviour
 
     // 目的地へ向かうための入力を出す。stopDistanceは、終点のどれだけ手前で止まるか
     public void Drive(VehicleData data, float currentSpeed, Vector3 destination,
-                  float stopDistance, float maxSpeedRatio, out float x, out float z,
-                  bool allowReverse = false)
+              float stopDistance, float maxSpeedRatio, out float x, out float z,
+              bool allowReverse = false, float decelerationOverride = 0f)
     {
         x = 0f;
         z = 0f;
@@ -195,7 +195,8 @@ public class PathDriver : MonoBehaviour
 
         // 6. 速度計画：終点、曲がり角、向きのずれのうち、一番遅いものに合わせる
         float vMax = data.tankSpeed;
-        float vPlan = PlanSpeed(proj, vMax, data.deceleration, stopDistance, remaining);
+        float planDecel = decelerationOverride > 0f ? decelerationOverride : data.deceleration;
+        float vPlan = PlanSpeed(proj, vMax, planDecel, stopDistance, remaining);
         float headingFactor = pivoting ? 0f : Mathf.Clamp01(1f - absAngle / pivotEnterAngle);
         float vDesired = Mathf.Min(vPlan, vMax * maxSpeedRatio) * headingFactor;
 

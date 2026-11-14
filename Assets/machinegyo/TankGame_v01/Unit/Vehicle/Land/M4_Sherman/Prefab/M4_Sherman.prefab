@@ -255,7 +255,7 @@ MeshCollider:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1798174031764780617}
-  m_Material: {fileID: 0}
+  m_Material: {fileID: 13400000, guid: 2777f29d376fceb48a7e09897d2ced7a, type: 2}
   m_IncludeLayers:
     serializedVersion: 2
     m_Bits: 0
@@ -312,7 +312,6 @@ GameObject:
   - component: {fileID: 6273715860299552106}
   - component: {fileID: 6925988167013155096}
   - component: {fileID: 1123771244967556002}
-  - component: {fileID: 7522600729097663275}
   m_Layer: 6
   m_Name: '[Imported] crawler'
   m_TagString: Untagged
@@ -392,28 +391,6 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!64 &7522600729097663275
-MeshCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4530767429602345730}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 1
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -8494516253212894617, guid: 946bd87e9ac8cb944b38cb5529894427, type: 3}
 --- !u!1 &5605459766503199051
 GameObject:
   m_ObjectHideFlags: 0
@@ -641,11 +618,11 @@ GameObject:
   - component: {fileID: 9064909055076653838}
   - component: {fileID: 4563733417229191205}
   - component: {fileID: 5300877964113715121}
-  - component: {fileID: 1332047660962443182}
   - component: {fileID: 4601592079037477404}
   - component: {fileID: 6597253826195784356}
   - component: {fileID: 3413239749640403933}
   - component: {fileID: 300668302873548718}
+  - component: {fileID: 3851577037309430006}
   m_Layer: 6
   m_Name: M4_Sherman
   m_TagString: Enemy
@@ -714,7 +691,6 @@ MonoBehaviour:
   spawnManager: {fileID: 0}
   scopeAnchor: {fileID: 1019696561961198945}
   vehicleData: {fileID: 11400000, guid: 94569d6453ba0c34db526a2ca583f284, type: 2}
-  armorThicknessMm: 60
   agentSpeed: 15
   state: 0
   reactionTimeIdle: 1
@@ -723,6 +699,7 @@ MonoBehaviour:
   searchDuration: 15
   searchTotalMax: 60
   searchArriveDistance: 8
+  searchSpeedRatio: 0.7
   engageStyle: 0
   holdRangeRatio: 0.9
   holdResumeRatio: 1.1
@@ -788,24 +765,6 @@ MonoBehaviour:
   routineArriveDistance: 8
   routineSpeedRatio: 0.6
   edgeProbe: 1
---- !u!114 &1332047660962443182
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6270032785049276220}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 57431b6f18dea534f8a8c739e8c4f685, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TerrainAligner
-  halfLength: 2.5
-  halfWidth: 1.5
-  castStartHeight: 3
-  castMaxDist: 8
-  castRadius: 0.2
-  alignSpeed: 5
 --- !u!195 &4601592079037477404
 NavMeshAgent:
   m_ObjectHideFlags: 0
@@ -877,6 +836,56 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::VehicleIdentity
   teamId: 1
   vehicleId: 
+--- !u!114 &3851577037309430006
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6270032785049276220}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 10c92b7a5eebbba47a94615b7a092ad9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TankLocomotion
+  vehicleData: {fileID: 11400000, guid: 94569d6453ba0c34db526a2ca583f284, type: 2}
+  centerOfMassY: 0.8
+  pointsPerSide: 4
+  trackLength: 5
+  trackHalfWidth: 1.5
+  mountY: 0
+  autoMountY: 1
+  pivotHeightAtRest: 0
+  restLength: 1.2
+  compressionAtRest: 0.3
+  dampingRatio: 0.5
+  extraRayLength: 0.3
+  sphereRadius: 0.4
+  groundMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  turnAcceleration: 8
+  driveResponse: 0.5
+  yawControl: 4
+  frictionOverride: 0
+  lateralFriction: 1.5
+  lateralGrip: 0.8
+  minTractionRatio: 0.3
+  debugKeyboard: 0
+  followCamera: {fileID: 0}
+  debugDraw: 1
+  debugSphereFull: 0
+  mass: 0
+  maxSpeed: 0
+  turnRate: 0
+  acceleration: 0
+  deceleration: 0
+  brakeDeceleration: 0
+  friction: 0
+  groundedCount: 0
+  loadedCount: 0
+  speedKmh: 0
+  yawRate: 0
 --- !u!1 &6591051897151269578
 GameObject:
   m_ObjectHideFlags: 0
@@ -975,7 +984,7 @@ MeshCollider:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6591051897151269578}
-  m_Material: {fileID: 0}
+  m_Material: {fileID: 13400000, guid: 2777f29d376fceb48a7e09897d2ced7a, type: 2}
   m_IncludeLayers:
     serializedVersion: 2
     m_Bits: 0
@@ -1088,7 +1097,7 @@ MeshCollider:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 7589611677296235215}
-  m_Material: {fileID: 0}
+  m_Material: {fileID: 13400000, guid: 2777f29d376fceb48a7e09897d2ced7a, type: 2}
   m_IncludeLayers:
     serializedVersion: 2
     m_Bits: 0

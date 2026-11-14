@@ -17,6 +17,8 @@ public class TankLocomotion : MonoBehaviour
     public float trackLength = 5.0f;         // 前後の端から端までの長さ
     public float trackHalfWidth = 1.5f;      // 車体の中心から、履帯の中心までの距離
     public float mountY = 0f;                // 球を撃ち出す高さ(ローカルY)
+    public bool autoMountY = false;          // ONなら、mountY を自動で決める(モデルの原点が足元にあるプレハブ用)
+    public float pivotHeightAtRest = 0f;     // autoMountY がONのとき、静止時に、モデルの原点が地面から浮く高さ(m)
 
     [Header("サスペンション")]
     public float restLength = 1.2f;          // バネが伸びきった時の、撃ち出し位置から地面までの距離
@@ -32,6 +34,7 @@ public class TankLocomotion : MonoBehaviour
     public float yawControl = 4f;            // 回転を、目標の旋回速度へ近づける強さ(1/秒)
 
     [Header("摩擦")]
+    public float frictionOverride = 0f;      // 0より大きければ、前後の摩擦係数をこの値にする(0なら tan(登坂限界角))
     public float lateralFriction = 1.5f;     // 横の摩擦係数(履帯は横に滑りにくいので、前後より大きくする)
     public float lateralGrip = 0.8f;         // 横滑りを打ち消す強さ(0〜1)
     public float minTractionRatio = 0.3f;    // 地面に触れている点は、静止時の荷重のこの割合までは荷重があるものとして扱う
@@ -97,7 +100,7 @@ public class TankLocomotion : MonoBehaviour
         acceleration = vehicleData.acceleration;
         deceleration = vehicleData.deceleration;
         brakeDeceleration = vehicleData.brakeDeceleration;
-        friction = Mathf.Tan(vehicleData.maxClimbAngle * Mathf.Deg2Rad);
+        friction = frictionOverride > 0f ? frictionOverride : Mathf.Tan(vehicleData.maxClimbAngle * Mathf.Deg2Rad);
 
         rb.isKinematic = false;
         rb.useGravity = true;
@@ -105,6 +108,7 @@ public class TankLocomotion : MonoBehaviour
         rb.interpolation = RigidbodyInterpolation.Interpolate;
         rb.centerOfMass = new Vector3(0f, centerOfMassY, 0f);
 
+        if (autoMountY) mountY = (restLength - compressionAtRest) - pivotHeightAtRest;
         BuildPoints();
         origins = new Vector3[localPoints.Length];
         normals = new Vector3[localPoints.Length];
