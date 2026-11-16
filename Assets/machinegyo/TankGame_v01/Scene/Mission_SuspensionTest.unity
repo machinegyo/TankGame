@@ -453,6 +453,10 @@ PrefabInstance:
       value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 3928183902103438468, guid: a58f381a2da181d4f9ba35cd16137502, type: 3}
+      propertyPath: avoidMaxOffset
+      value: 5
+      objectReference: {fileID: 0}
+    - target: {fileID: 3928183902103438468, guid: a58f381a2da181d4f9ba35cd16137502, type: 3}
       propertyPath: waypoints.Array.size
       value: 3
       objectReference: {fileID: 0}
@@ -602,6 +606,10 @@ PrefabInstance:
     - target: {fileID: 5300877964113715121, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
       propertyPath: routine
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5300877964113715121, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
+      propertyPath: avoidMaxOffset
+      value: 5
       objectReference: {fileID: 0}
     - target: {fileID: 5300877964113715121, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
       propertyPath: waypoints.Array.size
@@ -2074,6 +2082,10 @@ PrefabInstance:
     - target: {fileID: 5300877964113715121, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
       propertyPath: routine
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5300877964113715121, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
+      propertyPath: avoidMaxOffset
+      value: 5
       objectReference: {fileID: 0}
     - target: {fileID: 5300877964113715121, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
       propertyPath: waypoints.Array.size
@@ -4231,6 +4243,10 @@ PrefabInstance:
     - target: {fileID: 4601592079037477404, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
       propertyPath: m_Radius
       value: 4
+      objectReference: {fileID: 0}
+    - target: {fileID: 5300877964113715121, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
+      propertyPath: avoidMaxOffset
+      value: 5
       objectReference: {fileID: 0}
     - target: {fileID: 5300877964113715121, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
       propertyPath: 'waypoints.Array.data[0]'

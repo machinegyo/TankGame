@@ -764,6 +764,11 @@ MonoBehaviour:
   waitAtWaypoint: 2
   routineArriveDistance: 8
   routineSpeedRatio: 0.6
+  trafficLookRange: 200
+  trafficStopGap: 2.5
+  trafficSideMargin: 0.8
+  trafficLeadTrust: 0.7
+  trafficLimitRatio: 1
   edgeProbe: 1
 --- !u!195 &4601592079037477404
 NavMeshAgent:
@@ -836,6 +841,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::VehicleIdentity
   teamId: 1
   vehicleId: 
+  halfWidth: 1.4
+  halfLength: 3
 --- !u!114 &3851577037309430006
 MonoBehaviour:
   m_ObjectHideFlags: 0

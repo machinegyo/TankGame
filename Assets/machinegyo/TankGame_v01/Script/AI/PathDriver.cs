@@ -15,6 +15,11 @@ public class PathDriver : MonoBehaviour
     public float minLookahead = 6f;
     public float maxLookahead = 60f;
 
+    public float avoidLookahead = 6f;                       // 車両を避けるときの、先読み距離(m)。TankController が毎フレーム設定する
+    public Vector3 PathPoint { get; private set; }          // 経路上で、車体に一番近い点(水平)
+    public Vector3 PathDirection { get; private set; } = Vector3.forward;    // その先の、経路の向き(水平)
+    public bool HasPath => cornerCount >= 2;
+
     [Header("操舵")]
     public float steerRampAngle = 25f;        // この角度のずれで、旋回入力が最大になる
     public float steerRate = 4f;              // 旋回入力が変化できる速さ（1/秒）
@@ -80,7 +85,7 @@ public class PathDriver : MonoBehaviour
     // 目的地へ向かうための入力を出す。stopDistanceは、終点のどれだけ手前で止まるか
     public void Drive(VehicleData data, float currentSpeed, Vector3 destination,
               float stopDistance, float maxSpeedRatio, out float x, out float z,
-              bool allowReverse = false, float decelerationOverride = 0f)
+              bool allowReverse = false, float decelerationOverride = 0f, float lateralOffset = 0f)
     {
         x = 0f;
         z = 0f;
@@ -126,6 +131,11 @@ public class PathDriver : MonoBehaviour
         float lookDist = Mathf.Clamp(Mathf.Abs(currentSpeed) * lookaheadTime, minLookahead, maxLookahead);
         Vector3 lookPoint = Lookahead(proj, lookDist, out float remaining);
 
+        // 車両回避が使う、経路の基準(横ずらしの前の値)
+        PathPoint = proj;
+        Vector3 pathAhead = Flat(Lookahead(proj, Mathf.Min(lookDist, 12f), out _) - proj);
+        PathDirection = pathAhead.sqrMagnitude > 0.01f ? pathAhead.normalized : Flat(transform.forward).normalized;
+
         // 先読み点までの直線がメッシュの縁を越えるなら、先読み距離を縮めて、角を切らないようにする
         NavMeshQueryFilter qf = MakeFilter();
         if (NavMesh.SamplePosition(pos, out NavMeshHit selfHit, 2f, qf))
@@ -137,6 +147,20 @@ public class PathDriver : MonoBehaviour
                 if (!NavMesh.Raycast(selfHit.position, lookHit.position, out _, qf)) break;    // 遮られていない：OK
                 lookDist *= 0.5f;
                 lookPoint = Lookahead(proj, lookDist, out remaining);
+            }
+        }
+
+        // 横ずらし(車両回避): 経路上の点から、経路に直角にずらした点を目指す。メッシュの外へは出さない
+        if (Mathf.Abs(lateralOffset) > 0.01f)
+        {
+            Vector3 nearPoint = Lookahead(proj, Mathf.Min(lookDist, Mathf.Max(2f, avoidLookahead)), out _);
+            Vector3 ahead = Flat(nearPoint - proj);
+            if (ahead.sqrMagnitude > 0.01f)
+            {
+                Vector3 sideDir = Vector3.Cross(Vector3.up, ahead.normalized);    // 右
+                Vector3 shifted = nearPoint + sideDir * lateralOffset;
+                shifted.y = pos.y;    // 経路上の点は高さが0なので、車体の高さに合わせてから、メッシュ上の点を探す
+                if (ClampToMesh(shifted, out Vector3 snapped, 4f)) lookPoint = snapped;
             }
         }
 

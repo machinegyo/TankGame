@@ -169,6 +169,33 @@ public class TankController : MonoBehaviour
 
     private PathDriver driver;
     private TankLocomotion loco;    // 付いていれば、物理で動く。付いていなければ、従来の移動
+    private VehicleIdentity selfId;
+
+    [Header("車間距離")]
+    public float trafficLookRange = 200f;     // この距離より先の車両は見ない(最高速度での制動距離より長くする)
+    public float trafficStopGap = 2.5f;       // 止まるときに、残しておく隙間(m)
+    public float trafficSideMargin = 0.8f;    // 進路の左右に、余裕として見る幅(m)
+    public float trafficLeadTrust = 0.7f;     // 先行車の速度を、どれだけ当てにするか(0〜1)。急に止まる場合に備えて、1より下げる
+    public float trafficLimitRatio = 1f;      // 確認用: 1より小さければ、車間距離で速度を制限中
+
+    public float avoidMaxOffset = 5f;          // 通常の横ずらしの上限(m)
+    public float detourMaxOffset = 10f;        // 詰まったときに許す、大きな迂回の上限(m)
+    public float detourDelay = 2f;             // 詰まってから、大きな迂回を許すまでの秒数
+    public float avoidApproachSlope = 0.4f;    // 横ずらしを増やす速さ(進む速さに対する割合。最低2m/s)
+    public float avoidReturnSlope = 0.15f;     // 横ずらしを戻す速さ(割合)。小さいほど、すれ違った後も、車体の後ろが接触しにくい
+    public float trafficOffset = 0f;           // 確認用: 今の横ずらし量(右が+)
+    public float blockedTime = 0f;             // 確認用: 詰まっている時間
+
+    public float trafficLimitMargin = 0.3f;   // 速度を制限する側の、進路の余裕(m)。回避の余裕(trafficSideMargin)より小さくする
+    public float trafficPassBand = 3f;        // 進路のすぐ外で、速度を抑える幅(m)
+    public float trafficPassRange = 15f;      // すぐ横を通るときに、速度を抑える範囲(m)
+    public float trafficPassSpeed = 6f;       // すぐ横を通るときの、速度の上限(m/s)
+
+    private float avoidOffsetCur = 0f;
+    private int avoidSide = 0;
+    private float avoidSideUntil = 0f;
+    private float blockedTimer = 0f;
+
     private bool wasOnMesh = true;
     private float offMeshSince = 0f;
     public bool edgeProbe = true;
@@ -229,6 +256,7 @@ public class TankController : MonoBehaviour
 
         coverRayMask = ~LayerMask.GetMask("Vehicle");
         loco = GetComponent<TankLocomotion>();
+        selfId = GetComponent<VehicleIdentity>();
     }
 
     void FixedUpdate()
@@ -502,10 +530,10 @@ public class TankController : MonoBehaviour
             return;
         }
 
+        float avoidOffset = UpdateTrafficOffset();
         driver.Drive(vehicleData, currentSpeed, destination, stopDist, speedRatio, out float x, out float z,
-             decelerationOverride: EffectiveDeceleration(vehicleData.deceleration));
-        MoveTank(x, z);
-        //LogStuck(x, z, hasDestination, destination);
+                     decelerationOverride: EffectiveDeceleration(vehicleData.deceleration), lateralOffset: avoidOffset);
+        MoveTank(x, LimitSpeedByTraffic(z));
 
     }
 
@@ -1105,8 +1133,10 @@ public class TankController : MonoBehaviour
 
     private void DriveTo(Vector3 dest, float speedRatio, bool allowReverse = false)
     {
-        driver.Drive(vehicleData, currentSpeed, dest, 2f, speedRatio, out float x, out float z, allowReverse, EffectiveDeceleration(vehicleData.deceleration));
-        MoveTank(x, z);
+        float avoidOffset = UpdateTrafficOffset();
+        driver.Drive(vehicleData, currentSpeed, dest, 2f, speedRatio, out float x, out float z, allowReverse,
+                     EffectiveDeceleration(vehicleData.deceleration), avoidOffset);
+        MoveTank(x, LimitSpeedByTraffic(z));
     }
 
     // 交戦中の、停止射撃以外の動き。動きを出したらtrue（呼び出し側はreturnする）
@@ -1543,5 +1573,160 @@ public class TankController : MonoBehaviour
         float gripLimit = loco.friction * 9.81f * cosSlope;                      // 摩擦で出せる上限
         float a = Mathf.Min(baseDecel, gripLimit) - 9.81f * Mathf.Max(0f, downhill);    // 下りだけ、重力の分を引く
         return Mathf.Max(1f, a);
+    }
+
+    // 前方の車両(止まっているものを含む)との間隔から、安全な速度の上限を出し、前後入力zを制限する
+    private struct TrafficHit
+    {
+        public float side;      // 基準の線に対する横の位置(右が+)
+        public float oSide;     // 相手の、横方向の半分の幅
+        public float along;     // 基準の向きの距離
+        public float allowed;   // 許される速さ(m/s)
+        public bool oncoming;   // こちらへ向かってくるAI車両(向こうもよける)
+    }
+
+    // origin から dir の向きに見て、進路上(と、すぐ横)の車両のうち、速度の上限が一番低いものを返す
+    private bool ScanTraffic(Vector3 origin, Vector3 dir, float sideMargin, bool includePassBand, out TrafficHit best)
+    {
+        best = default;
+        if (selfId == null) return false;
+
+        Vector3 right = Vector3.Cross(Vector3.up, dir);
+        float decel = EffectiveDeceleration(vehicleData.deceleration) * 0.8f;    // 余裕を見て、8割で計画する
+        float bestAllowed = float.MaxValue;
+        bool found = false;
+
+        foreach (VehicleIdentity other in VehicleIdentity.All)
+        {
+            if (other == null || other == selfId) continue;
+
+            Vector3 to = other.transform.position - origin;
+            to.y = 0f;
+            float along = Vector3.Dot(to, dir);
+            if (along <= 0f || along > trafficLookRange) continue;    // 後ろ、または遠い
+
+            // 相手の箱を、基準の向きと、その横へ投影した大きさ
+            Vector3 oFwd = Vector3.ProjectOnPlane(other.transform.forward, Vector3.up).normalized;
+            Vector3 oRight = Vector3.Cross(Vector3.up, oFwd);
+            float oAlong = Mathf.Abs(Vector3.Dot(dir, oFwd)) * other.halfLength + Mathf.Abs(Vector3.Dot(dir, oRight)) * other.halfWidth;
+            float oSide = Mathf.Abs(Vector3.Dot(right, oFwd)) * other.halfLength + Mathf.Abs(Vector3.Dot(right, oRight)) * other.halfWidth;
+
+            float side = Vector3.Dot(to, right);
+            float absSide = Mathf.Abs(side);
+            float edge = selfId.halfWidth + oSide + sideMargin;    // 進路の端
+            float leadSpeed = Mathf.Max(0f, Vector3.Dot(other.Velocity, dir)) * trafficLeadTrust;
+
+            float allowed;
+            if (absSide <= edge)
+            {
+                float gap = along - oAlong - selfId.halfLength - trafficStopGap;    // 止まるまでに使える距離
+                allowed = leadSpeed + Mathf.Sqrt(2f * decel * Mathf.Max(0f, gap));
+            }
+            else if (includePassBand && absSide <= edge + trafficPassBand && along <= trafficPassRange)
+            {
+                allowed = Mathf.Max(trafficPassSpeed, leadSpeed);    // 進路の外でも、すぐ横を通るときは、速度を抑える
+            }
+            else
+            {
+                continue;
+            }
+
+            if (allowed < bestAllowed)
+            {
+                TankController ot = other.GetComponent<TankController>();
+                bool oncoming = ot != null && ot.Control == ControlMode.AI && Vector3.Dot(other.Velocity, dir) < -1.5f;
+                bestAllowed = allowed;
+                best = new TrafficHit { side = side, oSide = oSide, along = along, allowed = allowed, oncoming = oncoming };
+                found = true;
+            }
+        }
+        return found;
+    }
+
+    // 層1: 前方の車両との間隔から、安全な速度の上限を出し、前後入力zを制限する
+    private float LimitSpeedByTraffic(float z)
+    {
+        trafficLimitRatio = 1f;
+        if (selfId == null || Mathf.Abs(z) < 0.01f) return z;
+
+        float sign = z > 0f ? 1f : -1f;
+        Vector3 dir = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized * sign;
+        if (!ScanTraffic(transform.position, dir, trafficLimitMargin, true, out TrafficHit hit)) return z;
+
+        float zLimit = hit.allowed / vehicleData.tankSpeed;
+        trafficLimitRatio = Mathf.Clamp01(zLimit);
+        return sign * Mathf.Min(Mathf.Abs(z), zLimit);
+    }
+
+    // 層2・3: 前方の車両を避けるための、横ずらし量(右が+、経路が基準)を決める。AIの移動の前に、毎フレーム1回呼ぶ
+    private float UpdateTrafficOffset()
+    {
+        if (selfId == null || driver == null) return 0f;
+
+        // 経路を基準にする(車体の向きを基準にすると、車体が回るたびに必要量が変わり、釣り合って止まる)
+        bool hasPath = driver.HasPath;
+        Vector3 origin = hasPath ? driver.PathPoint : transform.position;
+        Vector3 dir = hasPath ? driver.PathDirection : Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
+        Vector3 right = Vector3.Cross(Vector3.up, dir);
+        float target = 0f;
+
+        if (ScanTraffic(origin, dir, trafficSideMargin, false, out TrafficHit h))
+        {
+            // ほぼ止まっていて、許される速さも低い状態が続いたら、詰まっているとみなす
+            if (h.allowed < 1f && Mathf.Abs(currentSpeed) < 1.5f) blockedTimer += Time.deltaTime;
+            else blockedTimer = Mathf.Max(0f, blockedTimer - Time.deltaTime);
+
+            float w = selfId.halfWidth + h.oSide + trafficSideMargin;    // 通り抜けるのに必要な、横の間隔
+            float share = h.oncoming ? 0.55f : 1f;                       // 向かってくるAI車両は、向こうもよける
+            float needRight = Mathf.Max(0f, h.side + w) * share;         // 右側を通るときの、右へのずらし量
+            float needLeft = Mathf.Max(0f, w - h.side) * share;          // 左側を通るときの、左へのずらし量
+            float maxOffset = blockedTimer > detourDelay ? detourMaxOffset : avoidMaxOffset;
+
+            // 選んだ側は、1.5秒は変えない(左右を行き来しないため)。なければ、ずらし量の小さい側から試す
+            int first = (avoidSide != 0 && Time.time < avoidSideUntil) ? avoidSide : (needRight <= needLeft ? 1 : -1);
+            for (int k = 0; k < 2; k++)
+            {
+                int sideTry = k == 0 ? first : -first;
+                float need = sideTry > 0 ? needRight : needLeft;
+                if (need > maxOffset) continue;
+                if (!IsLateralClear(origin, dir, right, h.along, sideTry * need)) continue;
+
+                target = sideTry * need;
+                if (avoidSide != sideTry) { avoidSide = sideTry; avoidSideUntil = Time.time + 1.5f; }
+                break;
+            }
+
+            // 相手が近いほど、先読みを短くして、大きく向きを変える
+            driver.avoidLookahead = Mathf.Clamp(h.along * 0.4f, 3f, 10f);
+        }
+        else
+        {
+            blockedTimer = 0f;
+            avoidSide = 0;
+            driver.avoidLookahead = 10f;
+        }
+
+        // 増やすときは素早く、戻すときはゆっくり(すれ違った後に、車体の後ろが接触しないように)
+        float speedAbs = Mathf.Abs(currentSpeed);
+        bool growing = Mathf.Abs(target) >= Mathf.Abs(avoidOffsetCur);
+        float rate = growing ? Mathf.Max(2f, speedAbs * avoidApproachSlope) : Mathf.Max(0.3f, speedAbs * avoidReturnSlope);
+        avoidOffsetCur = Mathf.MoveTowards(avoidOffsetCur, target, rate * Time.deltaTime);
+
+        trafficOffset = avoidOffsetCur;
+        blockedTime = blockedTimer;
+        return avoidOffsetCur;
+    }
+
+    // ずらした先が、メッシュ上にあり、そこまでまっすぐ行けるか
+    private bool IsLateralClear(Vector3 origin, Vector3 dir, Vector3 right, float along, float lateral)
+    {
+        if (driver == null) return false;
+        Vector3 p = origin + dir * Mathf.Min(along, 20f) + right * lateral;
+        p.y = transform.position.y;    // 経路上の点は高さが0なので、車体の高さに合わせる
+        if (!driver.ClampToMesh(p, out Vector3 snapped, 4f)) return false;
+
+        Vector3 d = snapped - p;
+        d.y = 0f;
+        return d.magnitude < 1.5f && driver.IsStraightWalkable(transform.position, snapped);
     }
 }

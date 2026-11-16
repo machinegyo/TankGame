@@ -226,6 +226,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TriggerZone
   anyTeam: 0
   teamId: 0
+  vehicleId: 
   triggerOnce: 0
   onTriggered:
     m_PersistentCalls:
@@ -286,6 +287,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 3928183902103438468, guid: a58f381a2da181d4f9ba35cd16137502, type: 3}
+      propertyPath: avoidMaxOffset
+      value: 5
+      objectReference: {fileID: 0}
     - target: {fileID: 5270155261142075851, guid: a58f381a2da181d4f9ba35cd16137502, type: 3}
       propertyPath: m_Name
       value: PzKpfw_VI_Tiger_E
@@ -879,6 +884,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerController
   playerInput: {fileID: 0}
   possessed: {fileID: 0}
+  autoSwitchOnDeath: 1
 --- !u!1 &783184014
 GameObject:
   m_ObjectHideFlags: 0
@@ -1184,6 +1190,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TriggerZone
   anyTeam: 0
   teamId: 0
+  vehicleId: 
   triggerOnce: 0
   onTriggered:
     m_PersistentCalls:
