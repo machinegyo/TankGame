@@ -9,6 +9,12 @@ public class PathDriver : MonoBehaviour
     public float repathInterval = 0.5f;       // 経路を引き直す最短間隔（秒）
     public float repathGoalDistance = 4f;     // 目的地がこれ以上動いたら、引き直す
     public float maxOffPathDistance = 15f;    // 経路からこれ以上外れたら、引き直す
+    public bool Arrived { get; private set; }              // 経路の終点に、stopDistance以内まで着いたか
+    public bool ArrivedAtPartialEnd { get; private set; }    // 部分経路の終点まで着いた(目的地には届かない)
+    public float RemainingDistance { get; private set; }   // 経路の残り距離(水平)
+    public Vector3 PathEnd => cornerCount >= 2 ? corners[cornerCount - 1] : transform.position;    // 経路の終点
+
+    private NavMeshPath detourPath;
 
     [Header("先読み")]
     public float lookaheadTime = 1.0f;        // 速度 × この秒数だけ先を見る
@@ -19,6 +25,7 @@ public class PathDriver : MonoBehaviour
     public Vector3 PathPoint { get; private set; }          // 経路上で、車体に一番近い点(水平)
     public Vector3 PathDirection { get; private set; } = Vector3.forward;    // その先の、経路の向き(水平)
     public bool HasPath => cornerCount >= 2;
+    public Vector3 LookPoint => lastLookPoint;    // 今の先読み点(横ずらしを含む)
 
     [Header("操舵")]
     public float steerRampAngle = 25f;        // この角度のずれで、旋回入力が最大になる
@@ -69,11 +76,13 @@ public class PathDriver : MonoBehaviour
     // 状態が変わったときなどに、経路を捨てる
     public void ResetPath()
     {
+        Arrived = false;
         cornerCount = 0;
         hasGoal = false;
         pivoting = false;
         steer = 0f;
         reversing = false;
+        ArrivedAtPartialEnd = false;
     }
 
     private static Vector3 Flat(Vector3 v)
@@ -89,6 +98,8 @@ public class PathDriver : MonoBehaviour
     {
         x = 0f;
         z = 0f;
+        Arrived = false;
+        ArrivedAtPartialEnd = false;
         Vector3 pos = transform.position;
 
         // 自分がNavMesh上か。外にいたら、最寄りのメッシュ点へ低速で戻る
@@ -130,6 +141,7 @@ public class PathDriver : MonoBehaviour
         Vector3 proj = Project(pos, out _);
         float lookDist = Mathf.Clamp(Mathf.Abs(currentSpeed) * lookaheadTime, minLookahead, maxLookahead);
         Vector3 lookPoint = Lookahead(proj, lookDist, out float remaining);
+        RemainingDistance = remaining;
 
         // 車両回避が使う、経路の基準(横ずらしの前の値)
         PathPoint = proj;
@@ -169,6 +181,8 @@ public class PathDriver : MonoBehaviour
         // 3. 到着：止まる
         if (remaining <= stopDistance)
         {
+            if (isPartial) ArrivedAtPartialEnd = true;    // 部分経路の終点は、目的地への到着ではない
+            else Arrived = true;
             pivoting = false;
             steer = Mathf.MoveTowards(steer, 0f, steerRate * Time.deltaTime);
             x = steer;
@@ -441,5 +455,33 @@ public class PathDriver : MonoBehaviour
         if (!NavMesh.SamplePosition(from, out NavMeshHit a, 4f, f)) return false;
         if (!NavMesh.SamplePosition(to, out NavMeshHit b, 4f, f)) return false;
         return !NavMesh.Raycast(a.position, b.position, out _, f);
+    }
+
+    // from から to への、完全な経路が引けて、avoidPos の近く(clearance 以内、水平)を通らなければ true。経路の長さも返す
+    public bool TryPlanAvoiding(Vector3 from, Vector3 to, Vector3 avoidPos, float clearance, out float length)
+    {
+        length = 0f;
+        NavMeshQueryFilter f = MakeFilter();
+        if (!NavMesh.SamplePosition(from, out NavMeshHit a, 30f, f)) return false;
+        if (!NavMesh.SamplePosition(to, out NavMeshHit b, 30f, f)) return false;
+
+        if (detourPath == null) detourPath = new NavMeshPath();
+        if (!NavMesh.CalculatePath(a.position, b.position, f, detourPath)
+            || detourPath.status != NavMeshPathStatus.PathComplete) return false;
+
+        int n = detourPath.GetCornersNonAlloc(cornerBuffer);
+        Vector3 c = Flat(avoidPos);
+        float minDist = float.MaxValue;
+        for (int i = 0; i < n - 1; i++)
+        {
+            Vector3 p = Flat(cornerBuffer[i]);
+            Vector3 q = Flat(cornerBuffer[i + 1]);
+            Vector3 pq = q - p;
+            float t = pq.sqrMagnitude > 0.0001f ? Mathf.Clamp01(Vector3.Dot(c - p, pq) / pq.sqrMagnitude) : 0f;
+            minDist = Mathf.Min(minDist, (c - (p + pq * t)).magnitude);
+            length += pq.magnitude;
+        }
+        if (n < 2) minDist = (c - Flat(a.position)).magnitude;
+        return minDist >= clearance;
     }
 }
