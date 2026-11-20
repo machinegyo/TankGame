@@ -174,7 +174,7 @@ public class TankController : MonoBehaviour
 
     [Header("車間距離")]
     public float trafficLookRange = 200f;     // この距離より先の車両は見ない(最高速度での制動距離より長くする)
-    public float trafficStopGap = 2.5f;       // 止まるときに、残しておく隙間(m)
+    public float trafficStopGap = 1.5f;       // 止まるときに、残しておく隙間(m)
     public float trafficSideMargin = 0.8f;    // 進路の左右に、余裕として見る幅(m)
     public float trafficLeadTrust = 0.7f;     // 先行車の速度を、どれだけ当てにするか(0〜1)。急に止まる場合に備えて、1より下げる
     public float trafficLimitRatio = 1f;      // 確認用: 1より小さければ、車間距離で速度を制限中
@@ -200,6 +200,9 @@ public class TankController : MonoBehaviour
 
     private float departUntil = 0f;     // 出発したばかりの優先を、いつまで保つか
     private float partialTimer = 0f;    // 部分経路の終点で、足止めされている時間
+
+    public float trafficYawAllowance = 0.5f;   // 横ずらし中に車体が傾く分の余裕(m)。自分の横の張り出しに足す
+    public float avoidPassedMargin = 0.5f;     // 相手が完全に後ろへ通り過ぎたと判断するまでの余裕(m)
 
     // 停止の診断用
     private float dbgRawX, dbgRawZ;    // Drive が出した入力(車間距離の制限の前)
@@ -274,11 +277,10 @@ public class TankController : MonoBehaviour
 
     private struct Obst
     {
-        public float side;      // 基準の線に対する、相手の横の位置(右が+)
-        public float halfW;     // 接触しないために必要な、相手の中心からの横の間隔
-        public float along;     // 基準の向きの距離
-        public float allowed;   // 許される速さ(m/s)
-        public VehicleIdentity who;    // この障害物の車両
+        public float oMin, oMax;   // 基準の線に対する、相手の横の範囲(右が+)。砲身を含む
+        public float dist;         // 自分の前端から、相手の手前の端までの距離(進行方向)。0以上
+        public float allowed;      // 許される速さ(m/s)
+        public VehicleIdentity who;
     }
     private readonly List<Obst> obstBuffer = new List<Obst>();
     private readonly List<float> offsetCandidates = new List<float>();
@@ -1734,15 +1736,14 @@ public class TankController : MonoBehaviour
     // 前方の車両(止まっているものを含む)との間隔から、安全な速度の上限を出し、前後入力zを制限する
     private struct TrafficHit
     {
-        public float side;      // 基準の線に対する横の位置(右が+)
-        public float oSide;     // 相手の、横方向の半分の幅
-        public float along;     // 基準の向きの距離
+        public float side;      // 基準の線に対する、相手の中心の横の位置(右が+)
+        public float dist;      // 自分の前端から、相手の手前の端までの距離(進行方向)。負なら、横に並んでいる
         public float allowed;   // 許される速さ(m/s)
-        public bool oncoming;   // こちらへ向かってくるAI車両(向こうもよける)
-        public VehicleIdentity who;    // 速度を制限している相手
+        public bool oncoming;   // こちらへ向かってくるAI車両
+        public VehicleIdentity who;
     }
 
-    // origin から dir の向きに見て、進路上(と、すぐ横)の車両のうち、速度の上限が一番低いものを返す
+    // origin から dir の向きに見て、進路上(と、すぐ横)の車両のうち、速度の上限が一番低いものを返す。砲身を含む占有範囲で測る
     private bool ScanTraffic(Vector3 origin, Vector3 dir, float sideMargin, bool includePassBand, out TrafficHit best)
     {
         best = default;
@@ -1750,6 +1751,10 @@ public class TankController : MonoBehaviour
 
         Vector3 right = Vector3.Cross(Vector3.up, dir);
         float decel = EffectiveDeceleration(vehicleData.deceleration) * 0.8f;    // 余裕を見て、8割で計画する
+        float selfFront = selfId.Support(dir);       // 進む向きの、一番前(砲身を含む)
+        float selfRear = selfId.Support(-dir);
+        float selfR = selfId.Support(right);
+        float selfL = selfId.Support(-right);
         float bestAllowed = float.MaxValue;
         bool found = false;
 
@@ -1760,28 +1765,27 @@ public class TankController : MonoBehaviour
             Vector3 to = other.transform.position - origin;
             to.y = 0f;
             float along = Vector3.Dot(to, dir);
-            if (along <= 0f || along > trafficLookRange) continue;    // 後ろ、または遠い
-
-            // 相手の箱を、基準の向きと、その横へ投影した大きさ
-            Vector3 oFwd = Vector3.ProjectOnPlane(other.transform.forward, Vector3.up).normalized;
-            Vector3 oRight = Vector3.Cross(Vector3.up, oFwd);
-            float oAlong = Mathf.Abs(Vector3.Dot(dir, oFwd)) * other.halfLength + Mathf.Abs(Vector3.Dot(dir, oRight)) * other.halfWidth;
-            float oSide = Mathf.Abs(Vector3.Dot(right, oFwd)) * other.halfLength + Mathf.Abs(Vector3.Dot(right, oRight)) * other.halfWidth;
+            float oNear = along - other.Support(-dir);    // 相手の、手前側の端
+            float oFar = along + other.Support(dir);      // 相手の、奥側の端
+            if (oFar < -selfRear) continue;               // 完全に通り過ぎた
+            if (oNear > trafficLookRange) continue;       // 遠い
 
             float side = Vector3.Dot(to, right);
-            float absSide = Mathf.Abs(side);
-            float edge = selfId.halfWidth + oSide + sideMargin;    // 進路の端
+            float oMin = side - other.Support(-right);
+            float oMax = side + other.Support(right);
+            float latGap = Mathf.Max(oMin - selfR, -selfL - oMax);    // 横の隙間(負なら、進路が重なる)
+            float dist = oNear - selfFront;                            // 自分の前端から、相手の手前の端まで
             float leadSpeed = Mathf.Max(0f, Vector3.Dot(other.Velocity, dir)) * trafficLeadTrust;
 
             float allowed;
-            if (absSide <= edge)
+            if (latGap < sideMargin)
             {
-                float gap = along - oAlong - selfId.halfLength - trafficStopGap;    // 止まるまでに使える距離
-                allowed = leadSpeed + SafeSpeed(decel, trafficReactionTime, gap);
+                // 進路上。前後も重なっていれば、止まる
+                allowed = dist > 0f ? leadSpeed + SafeSpeed(decel, trafficReactionTime, dist - trafficStopGap) : 0f;
             }
-            else if (includePassBand && absSide <= edge + trafficPassBand && along <= trafficPassRange)
+            else if (includePassBand && latGap < sideMargin + trafficPassBand && dist <= trafficPassRange)
             {
-                allowed = Mathf.Max(trafficPassSpeed, leadSpeed);    // 進路の外でも、すぐ横を通るときは、速度を抑える
+                allowed = Mathf.Max(trafficPassSpeed, leadSpeed);    // 進路の外でも、すぐ横を通る間(横に並んでいる間も)は、速度を抑える
             }
             else
             {
@@ -1793,12 +1797,13 @@ public class TankController : MonoBehaviour
                 TankController ot = other.GetComponent<TankController>();
                 bool oncoming = ot != null && ot.Control == ControlMode.AI && Vector3.Dot(other.Velocity, dir) < -1.5f;
                 bestAllowed = allowed;
-                best = new TrafficHit { side = side, oSide = oSide, along = along, allowed = allowed, oncoming = oncoming, who = other };
+                best = new TrafficHit { side = side, dist = dist, allowed = allowed, oncoming = oncoming, who = other };
                 found = true;
             }
         }
         return found;
     }
+
 
     // 層1: 前方の車両との間隔から、安全な速度の上限を出し、前後入力zを制限する
     private float LimitSpeedByTraffic(float z)
@@ -1812,26 +1817,29 @@ public class TankController : MonoBehaviour
         if (!ScanTraffic(transform.position, dir, trafficLimitMargin, true, out TrafficHit hit)) return z;
 
         dbgBlocker = hit.who;
-        dbgBlockerAlong = hit.along;
+        dbgBlockerAlong = hit.dist;
         dbgBlockerSide = hit.side;
         dbgBlockerAllowed = hit.allowed;
         if (hit.allowed < 1f && hit.who != null)
-            Debug.DrawLine(transform.position + Vector3.up * 3f, hit.who.transform.position + Vector3.up * 3f, Color.red);    // 止めている相手への赤い線
+            Debug.DrawLine(transform.position + Vector3.up * 3f, hit.who.transform.position + Vector3.up * 3f, Color.red);
 
         float zLimit = hit.allowed / vehicleData.tankSpeed;
         trafficLimitRatio = Mathf.Clamp01(zLimit);
         return sign * Mathf.Min(Mathf.Abs(z), zLimit);
     }
 
-    // 進路の周辺で、避ける対象になる車両を集める
+    // 進路の周辺で、避ける対象になる車両を集める。完全に後ろへ通り過ぎるまで、残す
     private void CollectObstacles(Vector3 origin, Vector3 dir, float maxOffset)
     {
         obstBuffer.Clear();
         if (selfId == null) return;
 
         Vector3 right = Vector3.Cross(Vector3.up, dir);
+        SelfLateralExtents(right, out float selfL, out float selfR);
         float decel = EffectiveDeceleration(vehicleData.deceleration) * 0.8f;
         float followSpeed = 0.6f * Mathf.Max(Mathf.Abs(currentSpeed), 3f);
+        float selfFront = selfId.Support(dir);
+        float selfRear = selfId.Support(-dir);
 
         foreach (VehicleIdentity other in VehicleIdentity.All)
         {
@@ -1840,41 +1848,45 @@ public class TankController : MonoBehaviour
             Vector3 to = other.transform.position - origin;
             to.y = 0f;
             float along = Vector3.Dot(to, dir);
-            if (along <= 0f || along > avoidScanRange) continue;
+            float oNear = along - other.Support(-dir);
+            float oFar = along + other.Support(dir);
+            if (oFar < -selfRear - avoidPassedMargin) continue;    // 完全に通り過ぎた(中心が後ろでも、角が横にある間は残す)
+            if (oNear > avoidScanRange) continue;
 
-            // 同じ向きに、十分な速さで進んでいる車両は、追い越さず、後ろに付く(速度は、層1の制限が決める)
+            // 同じ向きに、十分な速さで進んでいる車両は、追い越さず、後ろに付く(横に並んでいる間は残す)
             float leadAlong = Vector3.Dot(other.Velocity, dir);
-            if (leadAlong > followSpeed) continue;
-
-            Vector3 oFwd = Vector3.ProjectOnPlane(other.transform.forward, Vector3.up).normalized;
-            Vector3 oRight = Vector3.Cross(Vector3.up, oFwd);
-            float oAlong = Mathf.Abs(Vector3.Dot(dir, oFwd)) * other.halfLength + Mathf.Abs(Vector3.Dot(dir, oRight)) * other.halfWidth;
-            float oSide = Mathf.Abs(Vector3.Dot(right, oFwd)) * other.halfLength + Mathf.Abs(Vector3.Dot(right, oRight)) * other.halfWidth;
+            if (leadAlong > followSpeed && oNear > 0f) continue;
 
             float side = Vector3.Dot(to, right);
-            float need = selfId.halfWidth + oSide + trafficSideMargin;
-            if (Mathf.Abs(side) - need > maxOffset) continue;    // ずらせる範囲の外にいる車両は、関係ない
+            float oMin = side - other.Support(-right);
+            float oMax = side + other.Support(right);
+
+            // ずらせる範囲(±maxOffset)の外にいる車両は、関係ない
+            if (oMin - trafficSideMargin - selfR >= maxOffset || oMax + trafficSideMargin + selfL <= -maxOffset) continue;
 
             // 向かってくるAI車両が、実際に横へずれている分だけ、こちらの必要幅を減らす(ずれていなければ、全幅を確保する)
-            float credit = 0f;
             TankController ot = other.GetComponent<TankController>();
             if (ot != null && ot.Control == ControlMode.AI && leadAlong < -1.5f)
             {
                 Vector3 oRightT = Vector3.Cross(Vector3.up, ot.TravelDirection());
                 float shift = Vector3.Dot(oRightT * ot.trafficOffset, right);    // 相手の横ずれを、こちらの右方向に直した値
                 float away = shift * (side >= 0f ? 1f : -1f);                    // こちらの進路から離れる向きなら、プラス
-                credit = Mathf.Clamp(away, 0f, need * 0.45f);
+                float credit = Mathf.Clamp(away, 0f, (oMax - oMin) * 0.3f);
+                if (side >= 0f) oMin += credit; else oMax -= credit;
             }
 
-            float gap = along - oAlong - selfId.halfLength - trafficStopGap;
-            float allowed = Mathf.Max(0f, leadAlong) * trafficLeadTrust + SafeSpeed(decel, trafficReactionTime, gap);
+            float dist = oNear - selfFront;
+            float allowed = dist > 0f
+                ? Mathf.Max(0f, leadAlong) * trafficLeadTrust + SafeSpeed(decel, trafficReactionTime, dist - trafficStopGap)
+                : 0f;
 
-            obstBuffer.Add(new Obst { side = side, halfW = need - credit, along = along, allowed = allowed, who = other });
+            obstBuffer.Add(new Obst { oMin = oMin, oMax = oMax, dist = Mathf.Max(0f, dist), allowed = allowed, who = other });
         }
     }
 
-    // 全障害物の区間の外にある、ずらし量が最小の候補を選ぶ。探索が失敗した理由を数える。
-    private bool PickAvoidOffset(Vector3 origin, Vector3 dir, Vector3 right, float maxOffset, float checkAlong, float alongLimit, out float result)
+    // 窓内の全障害物の外にある、ずらし量が最小の候補を選ぶ
+    private bool PickAvoidOffset(Vector3 origin, Vector3 dir, Vector3 right, float maxOffset, float checkAlong,
+                                 float distLimit, float selfL, float selfR, out float result)
     {
         result = 0f;
 
@@ -1883,10 +1895,10 @@ public class TankController : MonoBehaviour
         int used = 0;
         foreach (Obst o in obstBuffer)
         {
-            if (o.along > alongLimit) continue;    // 窓の外(奥)の障害物は、今は考えない
+            if (o.dist > distLimit) continue;    // 窓の外(奥)の障害物は、今は考えない
             used++;
-            offsetCandidates.Add(o.side - o.halfW - 0.05f);
-            offsetCandidates.Add(o.side + o.halfW + 0.05f);
+            offsetCandidates.Add(o.oMin - trafficSideMargin - selfR - 0.05f);    // 相手の左側を通る
+            offsetCandidates.Add(o.oMax + trafficSideMargin + selfL + 0.05f);    // 相手の右側を通る
         }
 
         bool preferHeld = avoidSide != 0 && Time.time < avoidSideUntil;    // 選んだ側は、少しの間、変えない
@@ -1901,8 +1913,10 @@ public class TankController : MonoBehaviour
             bool clear = true;
             foreach (Obst o in obstBuffer)
             {
-                if (o.along > alongLimit) continue;
-                if (Mathf.Abs(c - o.side) < o.halfW) { clear = false; break; }
+                if (o.dist > distLimit) continue;
+                bool leftOk = c + selfR + trafficSideMargin <= o.oMin + 0.001f;
+                bool rightOk = c - selfL - trafficSideMargin >= o.oMax - 0.001f;
+                if (!leftOk && !rightOk) { clear = false; break; }
             }
             if (!clear) { nCovered++; continue; }
 
@@ -1922,6 +1936,7 @@ public class TankController : MonoBehaviour
         return found;
     }
 
+
     // 層2・3: 前方の車両を避けるための、横ずらし量(右が+、経路が基準)を決める。AIの移動の前に、毎フレーム1回呼ぶ
     private float UpdateTrafficOffset()
     {
@@ -1931,19 +1946,20 @@ public class TankController : MonoBehaviour
         Vector3 origin = hasPath ? driver.PathPoint : transform.position;
         Vector3 dir = hasPath ? driver.PathDirection : Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
         Vector3 right = Vector3.Cross(Vector3.up, dir);
+        SelfLateralExtents(right, out float selfL, out float selfR);
         float maxOffset = blockedTimer > detourDelay ? detourMaxOffset : avoidMaxOffset;
         float target = 0f;
         corridorBlocker = null;
 
         CollectObstacles(origin, dir, detourMaxOffset);
 
-        // 進路上(区間が、基準の線を含む)にいる障害物のうち、一番近いものと、一番低い速度の上限
+        // 経路のまま(ずらし量0)で進むと、重なる障害物のうち、一番近いものと、一番低い速度の上限
         float nearest = float.MaxValue;
         float minAllowed = float.MaxValue;
         foreach (Obst o in obstBuffer)
         {
-            if (Mathf.Abs(o.side) >= o.halfW) continue;
-            if (o.along < nearest) { nearest = o.along; corridorBlocker = o.who; }
+            if (o.oMin - trafficSideMargin >= selfR || o.oMax + trafficSideMargin <= -selfL) continue;
+            if (o.dist < nearest) { nearest = o.dist; corridorBlocker = o.who; }
             minAllowed = Mathf.Min(minAllowed, o.allowed);
         }
 
@@ -1953,11 +1969,7 @@ public class TankController : MonoBehaviour
             if (minAllowed < 1f && Mathf.Abs(currentSpeed) < 1.5f) blockedTimer += Time.deltaTime;
             else blockedTimer = Mathf.Max(0f, blockedTimer - Time.deltaTime);
 
-            float nearestAll = float.MaxValue;
-            foreach (Obst o in obstBuffer) nearestAll = Mathf.Min(nearestAll, o.along);
-            float alongLimit = nearestAll + avoidWindow;
-
-            if (PickAvoidOffset(origin, dir, right, maxOffset, nearest, alongLimit, out float picked))
+            if (PickAvoidOffset(origin, dir, right, maxOffset, Mathf.Max(nearest, 3f), nearest + avoidWindow, selfL, selfR, out float picked))
             {
                 target = picked;
                 int s = picked > 0f ? 1 : (picked < 0f ? -1 : 0);
@@ -2054,18 +2066,19 @@ public class TankController : MonoBehaviour
         return Mathf.Sqrt(v.halfWidth * v.halfWidth + v.halfLength * v.halfLength);    // その場で旋回したときに、角が掃く半径
     }
 
-    // 周りの車両が、自分の旋回の円の外にあるか
+    // 周りの車両の占有範囲が、自分の旋回の円(砲身の先端まで)の外にあるか
     private bool CanPivotHere()
     {
         if (selfId == null) return true;
-        float rSelf = SweptRadius(selfId);
+        float r = selfId.ReachRadius() + 0.3f;
+        Vector3 c = transform.position;
         foreach (VehicleIdentity other in VehicleIdentity.All)
         {
             if (other == null || other == selfId) continue;
-            Vector3 d = other.transform.position - transform.position;
+            Vector3 d = other.transform.position - c;
             d.y = 0f;
-            if (d.sqrMagnitude > 400f) continue;    // 20m以上先は関係ない
-            if (d.magnitude - SweptRadius(other) < rSelf + 0.3f) return false;
+            if (d.sqrMagnitude > 900f) continue;    // 30m以上先は関係ない
+            if (other.DistanceFromPoint(c) < r) return false;
         }
         return true;
     }
@@ -2115,27 +2128,38 @@ public class TankController : MonoBehaviour
     {
         Vector3 back = -Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
         Vector3 right = Vector3.Cross(Vector3.up, back);
+        float selfRear = selfId.Support(back);
+        float selfR = selfId.Support(right) + 0.3f;
+        float selfL = selfId.Support(-right) + 0.3f;
         float free = want;
 
         foreach (VehicleIdentity other in VehicleIdentity.All)
         {
             if (other == null || other == selfId) continue;
+
             Vector3 to = other.transform.position - transform.position;
             to.y = 0f;
             float along = Vector3.Dot(to, back);
-            if (along <= 0f || along > want + 15f) continue;
-            float r = SweptRadius(other);
-            if (Mathf.Abs(Vector3.Dot(to, right)) > selfId.halfWidth + r) continue;
-            free = Mathf.Min(free, along - r - selfId.halfLength - trafficStopGap);
+            if (along + other.Support(back) < 0f) continue;    // 完全に、前方側
+            float oNear = along - other.Support(-back);        // 相手の、こちらに近い端
+            if (oNear > want + 15f) continue;
+
+            float side = Vector3.Dot(to, right);
+            float oMin = side - other.Support(-right);
+            float oMax = side + other.Support(right);
+            if (oMin >= selfR || oMax <= -selfL) continue;     // 後退の進路の外
+
+            free = Mathf.Min(free, oNear - selfRear - trafficStopGap);
         }
 
         for (float d = free; d >= 2f; d -= 1.5f)
         {
-            Vector3 p = transform.position + back * (d + selfId.halfLength);
+            Vector3 p = transform.position + back * (d + selfRear);
             if (driver.IsWalkableXZ(p) && driver.IsStraightWalkable(transform.position, p)) return d;
         }
         return 0f;
     }
+
 
     // 巡回中なら、詰まっている地点を諦めて、次の地点へ進む(最後の手段)
     private void GiveUpDestination()
@@ -2218,11 +2242,11 @@ public class TankController : MonoBehaviour
         float threshold = recoverDelay + (yielder ? 0f : recoverPatience) + recoverJitter;
         if (blockedTimer < threshold) return false;
 
-        // 下がる距離: 旋回の余裕(外接円どうし)が取れるまで。失敗が続くほど、長く下がる
-        Vector3 toB = corridorBlocker.transform.position - transform.position;
-        toB.y = 0f;
-        float need = SweptRadius(selfId) + SweptRadius(corridorBlocker) + recoverBackMargin - toB.magnitude;
+        // 下がる距離: 自分の旋回の円(砲身の先端まで)が、相手の占有範囲から離れるまで。失敗が続くほど、長く下がる
+        float distNow = corridorBlocker.DistanceFromPoint(transform.position);
+        float need = selfId.ReachRadius() + recoverBackMargin - distNow;
         need = Mathf.Clamp(need * (1f + 0.5f * recoverAttempts), 3f, recoverBackMax);
+
         float free = RearClearance(need);
 
         if (free < 2f)
@@ -2242,7 +2266,7 @@ public class TankController : MonoBehaviour
         recoverTimer = 0f;
         recoverState = Recover.Back;
         driver.ResetPath();
-        Debug.Log($"[渋滞] {name} 後退{recoverBackDist:F1}m 相手={corridorBlocker.name} 譲る側={yielder} 試行{recoverAttempts}");
+        Debug.Log($"[渋滞] {name} 後退{recoverBackDist:F1}m 相手={corridorBlocker.name} 譲る側={yielder} 試行{recoverAttempts} 相手との隙間={selfId.DistanceTo(corridorBlocker):F1}m");
         MoveTank(0f, 0f, true);
         return true;
     }
@@ -2544,5 +2568,11 @@ public class TankController : MonoBehaviour
         driver.ResetPath();
         Debug.Log($"[渋滞] {name} 別経路: {blocker.name} の周りを回る中継点へ");
         return true;
+    }
+
+    private void SelfLateralExtents(Vector3 right, out float left, out float rightExt)
+    {
+        left = selfId.Support(-right) + trafficYawAllowance;
+        rightExt = selfId.Support(right) + trafficYawAllowance;
     }
 }
