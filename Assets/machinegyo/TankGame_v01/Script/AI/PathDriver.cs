@@ -48,6 +48,7 @@ public class PathDriver : MonoBehaviour
     private bool hasGoal = false;
     private float nextRepathTime = 0f;
     private bool pivoting = false;
+    public bool IsPivoting => pivoting;    // 今、その場で向きを変えているか
     public bool isPartial;               // 部分経路かどうか
     private Vector3 lastValidPos;        // 最後にNavMesh上にいた位置
     private bool hasValidPos = false;

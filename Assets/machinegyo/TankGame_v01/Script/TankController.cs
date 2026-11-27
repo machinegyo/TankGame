@@ -237,6 +237,14 @@ public class TankController : MonoBehaviour
     private int recoverAttempts = 0;
     private VehicleIdentity corridorBlocker;    // 進路を塞いでいる、一番近い車両
 
+    [Header("その場旋回の事前確認")]
+    public float pivotBlockDelay = 1.5f;       // 旋回できない状態が、この秒数続いたら、押しのけ要求・後退に進む
+    public float pivotPivotRegionMargin = 0.3f;    // 旋回の円に足す余裕(m)
+
+    private float pivotBlockedTimer = 0f;
+    private VehicleIdentity pivotBlocker;
+    public bool dbgPivotBlocked;    // 確認用
+
     [Header("別経路(後退してもだめなとき、塞いでいる車両を回る中継点を使う)")]
     public float detourRadiusExtra = 6f;      // 中継点を置く距離: 相手と自分の旋回半径の和に、これ(m)を足す
     public float detourViaArrive = 7f;        // 中継点に着いたとみなす距離
@@ -876,6 +884,7 @@ public class TankController : MonoBehaviour
         yieldState = YieldState.None;
         stuckRefValid = false;
         viaActive = false;
+        pivotBlockedTimer = 0f;
 
         if (next == AIState.Idle) attackedCount = 0;    // 落ち着いたら、被弾の記憶はリセット
 
@@ -1780,8 +1789,9 @@ public class TankController : MonoBehaviour
             float allowed;
             if (latGap < sideMargin)
             {
-                // 進路上。前後も重なっていれば、止まる
-                allowed = dist > 0f ? leadSpeed + SafeSpeed(decel, trafficReactionTime, dist - trafficStopGap) : 0f;
+                if (dist > 0f) allowed = leadSpeed + SafeSpeed(decel, trafficReactionTime, dist - trafficStopGap);
+                else if (along > 0f) allowed = 0f;                                  // 相手の中心が進行方向の前にあり、すでに重なっている: 進めない(下がる、または横へ避ける)
+                else allowed = Mathf.Max(trafficPassSpeed * 0.5f, leadSpeed);       // 相手の中心が後ろ側にある: 離れる向きなので、低速で進める
             }
             else if (includePassBand && latGap < sideMargin + trafficPassBand && dist <= trafficPassRange)
             {
@@ -1876,9 +1886,10 @@ public class TankController : MonoBehaviour
             }
 
             float dist = oNear - selfFront;
-            float allowed = dist > 0f
-                ? Mathf.Max(0f, leadAlong) * trafficLeadTrust + SafeSpeed(decel, trafficReactionTime, dist - trafficStopGap)
-                : 0f;
+            float allowed;
+            if (dist > 0f) allowed = Mathf.Max(0f, leadAlong) * trafficLeadTrust + SafeSpeed(decel, trafficReactionTime, dist - trafficStopGap);
+            else if (along > 0f) allowed = 0f;
+            else allowed = Mathf.Max(trafficPassSpeed * 0.5f, Mathf.Max(0f, leadAlong) * trafficLeadTrust);
 
             obstBuffer.Add(new Obst { oMin = oMin, oMax = oMax, dist = Mathf.Max(0f, dist), allowed = allowed, who = other });
         }
@@ -2045,7 +2056,8 @@ public class TankController : MonoBehaviour
             TankController bt = dbgBlocker.GetComponent<TankController>();
             blk = $"{dbgBlocker.name} 前方{dbgBlockerAlong:F1}m 横{dbgBlockerSide:F1}m 速度{dbgBlocker.Velocity.magnitude:F2} " +
                   (bt != null ? $"state={bt.state} 操作={bt.Control}" : "TankControllerなし") +
-                  $" 許容速度={dbgBlockerAllowed:F2}m/s";
+                  $" 許容速度={dbgBlockerAllowed:F2}m/s" +
+                  $" 占有範囲の隙間={selfId.DistanceTo(dbgBlocker):F1}m";
         }
 
         // 第2引数を渡すと、Consoleのログをクリックしたとき、止めている相手がHierarchyで選ばれる
@@ -2058,6 +2070,7 @@ public class TankController : MonoBehaviour
                          $"復帰={recoverState} 試行={recoverAttempts} " +
                          $"寄り={yieldState} " +
                          $"中継点={viaActive} " +
+                         $"旋回不可={dbgPivotBlocked} " +
                          $"| メッシュ上={(driver != null && driver.IsWalkableXZ(transform.position))} 速度={currentSpeed:F2}", ctx);
     }
 
@@ -2066,27 +2079,61 @@ public class TankController : MonoBehaviour
         return Mathf.Sqrt(v.halfWidth * v.halfWidth + v.halfLength * v.halfLength);    // その場で旋回したときに、角が掃く半径
     }
 
-    // 周りの車両の占有範囲が、自分の旋回の円(砲身の先端まで)の外にあるか
-    private bool CanPivotHere()
+    // 周りの車両の占有範囲が、自分の旋回の円(砲身の先端まで)の外にあるか。塞いでいる、一番近い車両も返す
+    private bool CanPivotHere(out VehicleIdentity blocker)
     {
+        blocker = null;
         if (selfId == null) return true;
-        float r = selfId.ReachRadius() + 0.3f;
+        float r = selfId.ReachRadius() + pivotPivotRegionMargin;
         Vector3 c = transform.position;
+        float best = float.MaxValue;
         foreach (VehicleIdentity other in VehicleIdentity.All)
         {
             if (other == null || other == selfId) continue;
             Vector3 d = other.transform.position - c;
             d.y = 0f;
             if (d.sqrMagnitude > 900f) continue;    // 30m以上先は関係ない
-            if (other.DistanceFromPoint(c) < r) return false;
+            float gap = other.DistanceFromPoint(c);
+            if (gap < r && gap < best) { best = gap; blocker = other; }
         }
-        return true;
+        return blocker == null;
     }
 
-    // 前進を車間距離で止められていても、先読み点の向きへ、その場で旋回できるときは旋回する
+    private bool CanPivotHere() => CanPivotHere(out _);
+
+    // 前進を車間距離で止められていても、先読み点の向きへ、その場で旋回できるときは旋回する。
+    // 経路追従がその場旋回を出していても、旋回の円に他の車両がいれば、旋回しない
     private void DriveWithTraffic(float x, float z)
     {
         float zl = LimitSpeedByTraffic(z);
+
+        bool pivotingNow = driver != null && driver.IsPivoting && !isPlayer;
+        bool wantsTurn = Mathf.Abs(x) > 0.3f;
+
+        // 経路追従が、その場旋回を出している間は、旋回の円を確認する
+        dbgPivotBlocked = false;
+        if (pivotingNow && wantsTurn && Mathf.Abs(zl) < 0.05f)
+        {
+            if (!CanPivotHere(out VehicleIdentity blocker))
+            {
+                dbgPivotBlocked = true;
+                pivotBlocker = blocker;
+                pivotBlockedTimer += Time.deltaTime;
+
+                // 旋回する代わりに、相手から離れる向きへ動く(旋回の円が空けば、旋回できる)
+                float escape = EscapeInput(blocker);
+                if (Mathf.Abs(escape) > 0.01f)
+                {
+                    MoveTank(0f, LimitSpeedByTraffic(escape));
+                    return;
+                }
+                MoveTank(0f, 0f, true);    // 離れられない(譲る側ではない)ときは、待つ
+                return;
+            }
+        }
+        pivotBlockedTimer = Mathf.Max(0f, pivotBlockedTimer - Time.deltaTime * 2f);
+
+        // 前進を車間距離で止められている場合は、向きの調整だけ、旋回できるときに行う
         if (Mathf.Abs(zl) < 0.02f && z > 0.05f && driver != null && CanPivotHere())
         {
             Vector3 to = driver.LookPoint - transform.position;
@@ -2179,6 +2226,39 @@ public class TankController : MonoBehaviour
     private bool HandleTrafficRecovery()
     {
         if (selfId == null || driver == null || loco == null) return false;
+
+        // 旋回できないまま続いたら、塞いでいる車両に脇へ寄ってもらう(優先が低い側が譲る)。だめなら、旋回の円が空くまで下がる
+        if (recoverState == Recover.None && pivotBlockedTimer >= pivotBlockDelay && pivotBlocker != null && Time.time >= recoverCooldownUntil)
+        {
+            VehicleIdentity pb = pivotBlocker;
+            TankController pbt = pb.GetComponent<TankController>();
+            bool pbYielder = IsYielder(pbt);
+
+            if (pbt != null && !pbYielder && pbt.TryRequestYield(this))
+            {
+                Debug.Log($"[旋回] {name} → {pb.name} に、旋回の邪魔なので、脇へ寄るよう要求");
+                recoverCooldownUntil = Time.time + yieldRequestWait;
+                pivotBlockedTimer = 0f;
+                return false;
+            }
+
+            float gapNow = pb.DistanceFromPoint(transform.position);
+            float needBack = Mathf.Clamp(selfId.ReachRadius() + recoverBackMargin - gapNow, 3f, recoverBackMax);
+            float freeBack = RearClearance(needBack);
+            if (freeBack >= 2f)
+            {
+                recoverBlocker = pb;
+                BeginBackoff(Mathf.Min(needBack, freeBack), "旋回の円が空かない");
+                pivotBlockedTimer = 0f;
+                return true;
+            }
+
+            // 下がれない: 少し待って、また試す。失敗を数える
+            recoverAttempts++;
+            recoverCooldownUntil = Time.time + 2f;
+            pivotBlockedTimer = 0f;
+            if (!TryStartDetour(pb) && recoverAttempts >= recoverMaxAttempts) GiveUpDestination();
+        }
 
         if (recoverState == Recover.Back)
         {
@@ -2434,7 +2514,13 @@ public class TankController : MonoBehaviour
     {
         if (isPlayer || driver == null) return;
 
-        bool commanding = !brake && (Mathf.Abs(z) > 0.15f || Mathf.Abs(x) > 0.3f);
+        // 車間距離の制限で前進が止められていても、動こうとしているなら、動く指示を出しているとみなす(制限前の指示も見る)
+        float cx = Mathf.Abs(dbgRawX) > Mathf.Abs(x) ? dbgRawX : x;
+        float cz = Mathf.Abs(dbgRawZ) > Mathf.Abs(z) ? dbgRawZ : z;
+        bool commanding = dbgHasDest && ((!brake && (Mathf.Abs(cz) > 0.15f || Mathf.Abs(cx) > 0.3f)) || dbgPivotBlocked);
+        // 制限で止められている間は、列に並んで待つ場合もあるので、判定を長めにする
+        float window = (Mathf.Abs(z) < 0.05f && Mathf.Abs(x) < 0.1f) ? stuckWindow * 2.5f : stuckWindow;
+
         bool busy = recoverState != Recover.None || yieldState != YieldState.None;    // 後退や押しのけの最中は、別の処理が動かしている
         if (!commanding || busy)
         {
@@ -2450,7 +2536,7 @@ public class TankController : MonoBehaviour
             stuckRefValid = true;
             return;
         }
-        if (Time.time - stuckRefTime < stuckWindow) return;
+        if (Time.time - stuckRefTime < window) return;
 
         Vector3 moved = transform.position - stuckRefPos;
         moved.y = 0f;
@@ -2574,5 +2660,43 @@ public class TankController : MonoBehaviour
     {
         left = selfId.Support(-right) + trafficYawAllowance;
         rightExt = selfId.Support(right) + trafficYawAllowance;
+    }
+
+    // 旋回できないとき、相手から離れるための前後入力(前進が+)。0なら、動かずに待つ
+    private float EscapeInput(VehicleIdentity blocker)
+    {
+        if (blocker == null || selfId == null) return 0f;
+
+        Vector3 to = blocker.transform.position - transform.position;
+        to.y = 0f;
+        Vector3 fwd = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
+        float along = Vector3.Dot(to, fwd);    // 相手が、前(+)か、後ろ(-)か
+
+        float speed = 0.25f;                    // 離れるときは、ゆっくり動く
+        if (Mathf.Abs(along) > selfId.halfLength * 0.5f)
+        {
+            // 前後にずれている: 相手と反対の向きへ
+            float dir = along > 0f ? -1f : 1f;
+            return dir > 0f ? CanMoveDir(fwd, 3f) * speed : -CanMoveDir(-fwd, 3f) * speed;
+        }
+
+        // ほぼ真横(横並び): 譲る側だけが、前進して抜ける。譲らない側は、待つ
+        TankController bt = blocker.GetComponent<TankController>();
+        if (!IsYielder(bt)) return 0f;
+        return CanMoveDir(fwd, 3f) * speed;
+    }
+
+    // dir の向きに、distance(m)進めるか(NavMeshの内側で、車両がいなければ1、だめなら0)
+    private float CanMoveDir(Vector3 dir, float distance)
+    {
+        if (driver == null) return 0f;
+        Vector3 p = transform.position + dir * (selfId.Support(dir) + distance);
+        if (!driver.IsWalkableXZ(p)) return 0f;
+        foreach (VehicleIdentity other in VehicleIdentity.All)
+        {
+            if (other == null || other == selfId) continue;
+            if (other.DistanceFromPoint(p) < 0.5f) return 0f;
+        }
+        return 1f;
     }
 }
