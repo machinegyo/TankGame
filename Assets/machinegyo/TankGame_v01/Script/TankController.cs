@@ -13,7 +13,7 @@ public class TankController : MonoBehaviour
 
     private MoveBarrel barrel;
     public SpawnManager spawnManager;       // スポーンマネージャーに敵の破壊を教えるため
-    
+
     public Transform scopeAnchor;    // スコープ時のカメラ位置。TpsCameraのscopeTargetに入れているものと同じ物を、各車両で設定する
     public bool IsDead => isDead;
     private bool isPlayer => Control == ControlMode.Player;    // Control を見る読み取り専用
@@ -549,7 +549,7 @@ public class TankController : MonoBehaviour
             bool inRange = Vector3.Distance(transform.position, aimPos) <= maxFireDistance;
 
             bool slowEnough = engageStyle == EngageStyle.Chase || Time.time < chaseUntil || Mathf.Abs(currentSpeed) <= fireSpeedLimit;
-            if (state == AIState.Engage && aligned && inRange && GunnerLocked && slowEnough)
+            if (state == AIState.Engage && aligned && inRange && GunnerLocked && slowEnough && !FriendlyInLineOfFire())
             {
                 if (shooter.Fire()) { aimFailCount = 0; aimChaseTried = false; BeginRetreat(); }
             }
@@ -765,6 +765,40 @@ public class TankController : MonoBehaviour
     public Shooter GetShooter()
     {
         return shooter;
+    }
+
+    [Header("誤射防止")]
+    public float friendlyCheckRadius = 0.4f;    // 射線チェックの太さ(m)。弾の太さと、狙いのずれの余裕
+    private readonly RaycastHit[] fireLineHits = new RaycastHit[16];
+
+    // 砲口の正面の射線上で、最初に当たるものが味方の車両なら true(撃たない)。地形や壁、敵が先なら false
+    private bool FriendlyInLineOfFire()
+    {
+        if (firePoint == null || selfId == null) return false;
+
+        Transform fp = firePoint.transform;
+        int n = Physics.SphereCastNonAlloc(fp.position, friendlyCheckRadius, fp.forward, fireLineHits,
+                                           maxFireDistance, ~0, QueryTriggerInteraction.Ignore);
+        float nearest = float.MaxValue;
+        VehicleIdentity nearestId = null;
+        bool nearestIsOther = false;
+
+        for (int i = 0; i < n; i++)
+        {
+            RaycastHit h = fireLineHits[i];
+            if (h.collider == null || h.distance <= 0f) continue;    // 距離0は、砲口が最初から重なっているもの(自車の砲身など)
+            VehicleIdentity id = h.collider.GetComponentInParent<VehicleIdentity>();
+            if (id == selfId) continue;                              // 自分自身は無視
+            if (h.distance < nearest)
+            {
+                nearest = h.distance;
+                nearestId = id;
+                nearestIsOther = true;
+            }
+        }
+
+        if (!nearestIsOther || nearestId == null) return false;
+        return VehicleIdentity.GetRelation(selfId.teamId, nearestId.teamId) == Relation.Friendly;
     }
 
     // 狙う座標へ向けて砲身の目標を更新し、その向きに砲身が揃っているかを返す
@@ -1001,7 +1035,7 @@ public class TankController : MonoBehaviour
                 }
 
                 waypointIndex += patrolForward ? 1 : -1;
-                
+
                 if (waypointIndex >= waypoints.Length - 1)
                 {
                     waypointIndex = waypoints.Length - 1;
@@ -1041,7 +1075,7 @@ public class TankController : MonoBehaviour
         if (waypoints == null) return;
 
         Gizmos.color = Color.cyan;
-        
+
         for (int i = 0; i < waypoints.Length; i++)
         {
             if (waypoints[i] == null) continue;
@@ -1652,7 +1686,7 @@ public class TankController : MonoBehaviour
         stuckTimer = 0f;   // 3秒ごとに出力
         Vector3 d = dest - transform.position; d.y = 0f;
         Debug.LogWarning($"[停止] {name} state={state} phase={phase} holding={holding} brake={isBraking} " +
-                         $"命令 x={x:F2} z={z:F2} 速度={currentSpeed:F2} 目的地まで={d.magnitude:F1}m 部分経路={driver.isPartial}" + 
+                         $"命令 x={x:F2} z={z:F2} 速度={currentSpeed:F2} 目的地まで={d.magnitude:F1}m 部分経路={driver.isPartial}" +
                          $" | {driver.DebugInfo()}");
     }
 
