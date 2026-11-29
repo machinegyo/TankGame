@@ -25,6 +25,7 @@ public class VisionSensor : MonoBehaviour
 
     private Transform target;
     private VehicleIdentity myIdentity;
+    private TargetMemory memory;               // いれば、標的の決定は TargetMemory に任せる(車長と砲手で標的が食い違わないように)
     private Collider[] targetColliders;
     private float nextCheckTime;
     private readonly RaycastHit[] hitBuffer = new RaycastHit[16];
@@ -32,6 +33,33 @@ public class VisionSensor : MonoBehaviour
     void Awake()
     {
         myIdentity = GetComponentInParent<VehicleIdentity>();
+        memory = GetComponentInParent<TargetMemory>();
+    }
+
+    // TargetMemory から、標的を設定する。null なら標的なし(見えない扱い)
+    public void SetTarget(VehicleIdentity v)
+    {
+        if (v == null)
+        {
+            target = null;
+            targetColliders = null;
+            canSee = false;
+            exposure = 0f;
+            return;
+        }
+        target = v.transform;
+        targetColliders = v.GetComponentsInChildren<Collider>();
+        canSee = false;
+        exposure = 0f;
+        nextCheckTime = 0f;    // すぐ判定する
+    }
+
+    // 標的とは関係なく、指定の車両が今見えるかを調べる(標的の選び直し用。呼び出しは間引くこと)
+    public bool TestVisible(VehicleIdentity v)
+    {
+        if (v == null) return false;
+        Collider[] cols = v.GetComponentsInChildren<Collider>();
+        return MeasureExposure(v.transform, cols, false) > 0f;
     }
 
     void Update()
@@ -65,7 +93,8 @@ public class VisionSensor : MonoBehaviour
 
     private void Evaluate()
     {
-        if (target == null) AcquireTarget();
+        // TargetMemory がある場合、標的は TargetMemory が決める(ここでは探さない)
+        if (target == null && memory == null) AcquireTarget();
         if (target == null)
         {
             canSee = false;
@@ -73,34 +102,34 @@ public class VisionSensor : MonoBehaviour
             return;
         }
 
+        exposure = MeasureExposure(target, targetColliders, debugDraw);
+        canSee = exposure > 0f;
+    }
+
+    // 指定の車両(ルートのTransformとコライダー)の、見えているサンプル点の割合(0〜1)
+    private float MeasureExposure(Transform targetRoot, Collider[] cols, bool draw)
+    {
+        if (cols == null) return 0f;
         Transform origin = eye != null ? eye : transform;
-        CollectSamplePoints();
+        CollectSamplePoints(cols);
 
         int visible = 0;
         foreach (Vector3 p in points)
         {
-            bool v = IsPointVisible(origin, p);
+            bool v = IsPointVisible(origin, p, targetRoot);
             if (v) visible++;
-            if (debugDraw) Debug.DrawLine(origin.position, p, v ? Color.green : Color.red, checkInterval);
+            if (draw) Debug.DrawLine(origin.position, p, v ? Color.green : Color.red, checkInterval);
         }
-
-        exposure = points.Count > 0 ? (float)visible / points.Count : 0f;
-        
-        bool nowSee = visible > 0;
-        //if (nowSee != canSee)
-        //{
-        //    Debug.Log($"{name}: {(nowSee ? "発見" : "見失った")} (露出度 {exposure:F2})");
-        //}
-        canSee = nowSee;
+        return points.Count > 0 ? (float)visible / points.Count : 0f;
     }
 
     // 目標のコライダーの表面に、格子状のサンプル点を作る
-    private void CollectSamplePoints()
+    private void CollectSamplePoints(Collider[] cols)
     {
         points.Clear();
         int n = Mathf.Max(1, samplesPerAxis);
 
-        foreach (Collider col in targetColliders)
+        foreach (Collider col in cols)
         {
             if (col == null || col.isTrigger) continue;
             Bounds b = col.bounds;
@@ -121,7 +150,7 @@ public class VisionSensor : MonoBehaviour
         }
     }
 
-    private bool IsPointVisible(Transform origin, Vector3 point)
+    private bool IsPointVisible(Transform origin, Vector3 point, Transform targetRoot)
     {
         Vector3 toPoint = point - origin.position;
         float dist = toPoint.magnitude;
@@ -149,7 +178,7 @@ public class VisionSensor : MonoBehaviour
                 nearestRoot = root;
             }
         }
-        return nearestRoot == target.root;
+        return nearestRoot == targetRoot.root;
     }
 
     // シーンビューで視野の水平範囲を表示（選択中のみ）
