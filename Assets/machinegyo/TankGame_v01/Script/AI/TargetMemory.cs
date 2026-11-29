@@ -21,7 +21,7 @@ public class TargetMemory : MonoBehaviour
     public bool debugLog = false;
 
     public bool HasMemory { get; private set; }
-    public Vector3 LastKnownCenter { get; private set; }
+    public Vector3 LastKnownCenter { get; private set; }    // 最後に見た「狙う点」(名前は中心のままだが、一部だけ見えていたときは、見えていた部分の重心)
     public Vector3 LastKnownVelocity { get; private set; }    // 水平方向のみ
     public float LastSeenTime { get; private set; } = -999f;
     public float TimeSinceSeen => Time.time - LastSeenTime;
@@ -84,11 +84,14 @@ public class TargetMemory : MonoBehaviour
             prevCenter = center;
             hasPrev = true;
 
-            LastKnownCenter = center;
+            // 記憶する位置は、狙う点(中心が見えていれば中心、一部だけなら見えている点の重心)。
+            // 速度は、見える部位で跳ばない、箱の中心から出している
+            Vector3 aim = sensor.TryGetAimPoint(out Vector3 ap) ? ap : center;
+            LastKnownCenter = aim;
             LastSeenTime = Time.time;
             targetLastSeen = Time.time;
             HasMemory = true;
-            if (sensor.Target != null) heightAbovePivot = center.y - sensor.Target.position.y;
+            if (sensor.Target != null) heightAbovePivot = aim.y - sensor.Target.position.y;
         }
         else
         {
@@ -206,10 +209,10 @@ public class TargetMemory : MonoBehaviour
         pos = Vector3.zero;
         if (!HasMemory) return false;
 
-        if (TryGetSeeingSensor(out VisionSensor s) && s.TryGetTargetCenter(out Vector3 center))
+        if (TryGetSeeingSensor(out VisionSensor s))
         {
-            pos = center;
-            return true;
+            if (s.TryGetAimPoint(out Vector3 aim)) { pos = aim; return true; }
+            if (s.TryGetTargetCenter(out Vector3 center)) { pos = center; return true; }
         }
 
         float t = Mathf.Min(TimeSinceSeen, maxPredictionTime);

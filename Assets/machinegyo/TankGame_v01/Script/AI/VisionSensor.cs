@@ -19,9 +19,19 @@ public class VisionSensor : MonoBehaviour
 
     [Header("結果（確認用。外から書き換えない）")]
     public bool canSee;
-    public float exposure;                  // 見えているサンプル点の割合（0〜1）
+    public float exposure;                  // 見えているサンプル点の割合（0〜1）。中心が見えているときは計算せず1。中心が隠れているときだけ、全点を撃って計算する
 
     public Transform Target => target;
+
+    // 狙う点。中心が見えていれば中心、中心が隠れて一部だけ見えていれば、見えている点の重心。見えていなければ false
+    public bool TryGetAimPoint(out Vector3 p)
+    {
+        p = aimPoint;
+        return canSee && hasAimPoint;
+    }
+
+    private Vector3 aimPoint;
+    private bool hasAimPoint;
 
     private Transform target;
     private VehicleIdentity myIdentity;
@@ -39,6 +49,7 @@ public class VisionSensor : MonoBehaviour
     // TargetMemory から、標的を設定する。null なら標的なし(見えない扱い)
     public void SetTarget(VehicleIdentity v)
     {
+        hasAimPoint = false;
         if (v == null)
         {
             target = null;
@@ -55,11 +66,12 @@ public class VisionSensor : MonoBehaviour
     }
 
     // 標的とは関係なく、指定の車両が今見えるかを調べる(標的の選び直し用。呼び出しは間引くこと)
+    // 見えたかどうかだけが要るので、中心が見えれば1本で、中心が隠れていても、最初に見えた点で打ち切る
     public bool TestVisible(VehicleIdentity v)
     {
         if (v == null) return false;
         Collider[] cols = v.GetComponentsInChildren<Collider>();
-        return MeasureExposure(v.transform, cols, false) > 0f;
+        return CheckVisible(v.transform, cols, false, false, out _, out _);
     }
 
     void Update()
@@ -99,28 +111,79 @@ public class VisionSensor : MonoBehaviour
         {
             canSee = false;
             exposure = 0f;
+            hasAimPoint = false;
             return;
         }
 
-        exposure = MeasureExposure(target, targetColliders, debugDraw);
-        canSee = exposure > 0f;
+        canSee = CheckVisible(target, targetColliders, debugDraw, true, out aimPoint, out exposure);
+        hasAimPoint = canSee;
+        if (!canSee) exposure = 0f;
     }
 
-    // 指定の車両(ルートのTransformとコライダー)の、見えているサンプル点の割合(0〜1)
-    private float MeasureExposure(Transform targetRoot, Collider[] cols, bool draw)
+    // 指定の車両が見えているかを調べる。
+    //  1. まず、全コライダーを囲む箱の中心へ、1本だけ撃つ。見えれば、そこで終わり(狙う点=中心)
+    //  2. 中心が隠れていれば、コライダー表面のサンプル点を撃つ
+    //     needAim が true なら、全点を撃って、見えた点の重心を狙う点にする。割合(exposure)もここで出る
+    //     needAim が false なら、最初に見えた点で打ち切る
+    private bool CheckVisible(Transform targetRoot, Collider[] cols, bool draw, bool needAim,
+                              out Vector3 aim, out float exposureRatio)
     {
-        if (cols == null) return 0f;
-        Transform origin = eye != null ? eye : transform;
-        CollectSamplePoints(cols);
+        aim = Vector3.zero;
+        exposureRatio = 0f;
+        if (cols == null || targetRoot == null) return false;
 
+        Transform origin = eye != null ? eye : transform;
+
+        // 1. 中心
+        if (GetBoundsCenter(cols, out Vector3 center))
+        {
+            bool centerVisible = IsPointVisible(origin, center, targetRoot);
+            if (draw) Debug.DrawLine(origin.position, center, centerVisible ? Color.green : Color.red, checkInterval);
+            if (centerVisible)
+            {
+                aim = center;
+                exposureRatio = 1f;
+                return true;
+            }
+        }
+
+        // 2. 一部の露出：サンプル点
+        CollectSamplePoints(cols);
         int visible = 0;
+        Vector3 sum = Vector3.zero;
         foreach (Vector3 p in points)
         {
             bool v = IsPointVisible(origin, p, targetRoot);
-            if (v) visible++;
             if (draw) Debug.DrawLine(origin.position, p, v ? Color.green : Color.red, checkInterval);
+            if (!v) continue;
+
+            visible++;
+            sum += p;
+            if (!needAim) return true;    // 見えたかどうかだけなら、ここで終わり
         }
-        return points.Count > 0 ? (float)visible / points.Count : 0f;
+
+        if (visible == 0) return false;
+
+        aim = sum / visible;
+        exposureRatio = points.Count > 0 ? (float)visible / points.Count : 0f;
+        return true;
+    }
+
+    // 指定のコライダーを全部囲む箱の中心(トリガーは除く)
+    private static bool GetBoundsCenter(Collider[] cols, out Vector3 center)
+    {
+        center = Vector3.zero;
+        bool init = false;
+        Bounds b = default;
+        foreach (Collider c in cols)
+        {
+            if (c == null || c.isTrigger) continue;
+            if (!init) { b = c.bounds; init = true; }
+            else b.Encapsulate(c.bounds);
+        }
+        if (!init) return false;
+        center = b.center;
+        return true;
     }
 
     // 目標のコライダーの表面に、格子状のサンプル点を作る
