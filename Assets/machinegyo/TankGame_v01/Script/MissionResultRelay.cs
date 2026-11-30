@@ -8,8 +8,14 @@
 
 public class MissionResultRelay : MonoBehaviour
 {
+    // 勝敗は必ず MissionObjective を通す(味方の生存確認などの判定を、外から飛ばさないため)
     public void ReportVictory()
     {
+        if (MissionObjective.Current != null)
+        {
+            MissionObjective.Current.Complete();
+            return;
+        }
         if (GameManager.instance != null)
         {
             GameManager.instance.Victory();
@@ -18,6 +24,11 @@ public class MissionResultRelay : MonoBehaviour
 
     public void ReportDefeat()
     {
+        if (MissionObjective.Current != null)
+        {
+            MissionObjective.Current.Fail();
+            return;
+        }
         if (GameManager.instance != null)
         {
             GameManager.instance.Defeat();

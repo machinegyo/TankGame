@@ -66,6 +66,14 @@ public class MissionObjective : MonoBehaviour
     public void Complete()
     {
         if (finished) return;
+
+        // 味方側が全滅していれば、勝利にしない(同じフレームの撃破の処理順で、勝敗が逆転しないように)
+        if (!AnyPlayerSideAlive())
+        {
+            Fail();
+            return;
+        }
+
         finished = true;
         if (GameManager.instance != null) GameManager.instance.Victory();
     }
@@ -75,6 +83,23 @@ public class MissionObjective : MonoBehaviour
         if (finished) return;
         finished = true;
         if (GameManager.instance != null) GameManager.instance.Defeat();
+    }
+
+    // 操作側のチームに、生存している車両が1つでもあるか。撃破済み(IsDead)は数えない
+    private bool AnyPlayerSideAlive()
+    {
+        int team = PlayerTeam;
+        foreach (VehicleIdentity v in VehicleIdentity.All)
+        {
+            if (v == null) continue;
+            if (VehicleIdentity.GetRelation(team, v.teamId) != Relation.Friendly) continue;
+
+            TankController t = v.GetComponent<TankController>();
+            if (t != null && t.IsDead) continue;
+
+            return true;
+        }
+        return false;
     }
 
     // 今操作している車両のチーム。まだ操作車両が決まっていなければ、Inspectorの値
