@@ -1,10 +1,14 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 
-public class TankController : MonoBehaviour
+public class TankController : MonoBehaviour, IHittable
 {
+    // IHittable
+    public int TeamId => TryGetComponent(out VehicleIdentity id) ? id.teamId : -1;
+    public float ArmorThicknessMm => vehicleData.armorThicknessMm;
+
     // 共通
     private Shooter shooter;
     public GameObject bulletPrefab;
@@ -147,37 +151,25 @@ public class TankController : MonoBehaviour
     private VisionSensor vision;
     private TargetMemory memory;
     private MoveTurret turret;
-    // 砲手への指示の種類。指示待ち: 車長の割り当てに従う / 自由判断: 砲手が自分の観測から決める / 保留: 撃たない
-    public enum GunnerOrder { CommanderAssigned, SelfDecide, Hold }
     [SerializeField] private GunnerOrder gunnerOrder = GunnerOrder.CommanderAssigned;
-    public GunnerOrder CurrentGunnerOrder => gunnerOrder;
-    private float nextSelfPickTime;
-    private VehicleIdentity selfPendingTarget;                    // 砲手が選んだ候補(まだ判断中)
-    private float selfPendingSince;                               // その候補を選び始めた時刻
+    public GunnerOrder CurrentGunnerOrder => gunner != null ? gunner.Order : gunnerOrder;
+    private Gunner gunner;    // 砲手の判断。設定値は、このクラスのInspectorの値を渡す
 
     [Header("事前指示")]
     [SerializeField] private bool startWithSelfDecide = false;     // 各個判断: 最初から砲手が自分の観測で判断する。車長の割り当てに戻さない
     [SerializeField] private bool allowGunnerSelfDecide = false;   // 車長の目標がなくなったら、砲手に任せる
     [SerializeField] private float noAssignFreeTime = 2f;          // 車長の目標がない状態が、この秒数続いたら砲手に任せる
-    private float noAssignTimer = 0f;
 
     public void SetGunnerOrder(GunnerOrder order)
     {
-        gunnerOrder = order;
-        // 指示待ちに戻すときは、車長の割り当てを砲手のセンサーに戻す
-        if (order == GunnerOrder.CommanderAssigned && gunnerSensor != null && memory != null)
-        {
-            gunnerSensor.SetTarget(memory.CurrentTarget);
-        }
+        if (gunner != null) gunner.SetOrder(order);
+        else gunnerOrder = order;    // Start より前は、初期値として持っておく
     }
 
-    private bool GunnerLocked => gunnerLockTimer >= gunnerAcquireTime;
     private CommanderHead commander;
     private VisionSensor gunnerSensor;
     [SerializeField] private float gunnerAcquireTime = 1.0f;    // 砲手が目標を捉え続けてから、撃てるようになるまでの秒数
     [SerializeField] private float gunnerLockGrace = 0.3f;      // 一瞬見失っても、ロックを保つ猶予（秒）
-    private float gunnerLockTimer = 0f;
-    private float gunnerLostTimer = 0f;
     [SerializeField] private float alertLookTime = 1.5f;    // 被弾方向や最後の目撃位置を注視している時間。過ぎたら全周警戒へ
 
     [Header("平時の行動")]
@@ -365,7 +357,9 @@ public class TankController : MonoBehaviour
             }
         }
         memory = GetComponent<TargetMemory>();
-        if (startWithSelfDecide) gunnerOrder = GunnerOrder.SelfDecide;
+        gunner = new Gunner(transform, gunnerSensor, memory, gunnerOrder,
+                            startWithSelfDecide, allowGunnerSelfDecide, noAssignFreeTime,
+                            gunnerAcquireTime, gunnerLockGrace);
         turret = GetComponentInChildren<MoveTurret>();
         commander = GetComponentInChildren<CommanderHead>();
 
@@ -387,11 +381,11 @@ public class TankController : MonoBehaviour
 
         if (Control == ControlMode.Player)
         {
-            HandlePlayerMovement();
+            HandlePlayerControl();
         }
         else
         {
-            HandleEnemyMovement();
+            HandleAIControl();
         }
     }
 
@@ -405,8 +399,8 @@ public class TankController : MonoBehaviour
         }
 
         // 旋回（速度が出ているときの旋回はゆっくり）
-        float speedRatio = Mathf.Abs(currentSpeed) / vehicleData.tankSpeed;
-        float currentRotateSpeed = vehicleData.tankRotateSpeed * (1f - speedRatio * vehicleData.speedTurndecelerationRate);
+        float speedRatio = Mathf.Abs(currentSpeed) / vehicleData.maxSpeed;
+        float currentRotateSpeed = vehicleData.maxTurnSpeed * (1f - speedRatio * vehicleData.speedTurndecelerationRate);
         Quaternion TurnedRotation = transform.rotation * Quaternion.Euler(Vector3.up * x * currentRotateSpeed * Time.deltaTime);
 
         // 地形の法線に合わせる
@@ -446,7 +440,7 @@ public class TankController : MonoBehaviour
             // 上り：速度が落ちる
             slopeMultiplier = Mathf.Max(vehicleData.minSpeedMultiplier, 1f - Mathf.Clamp01(slope / vehicleData.maxClimbAngle));
         }
-        float targetSpeed = vehicleData.tankSpeed * slopeMultiplier * (brake ? 0f : z);
+        float targetSpeed = vehicleData.maxSpeed * slopeMultiplier * (brake ? 0f : z);
 
         // 加速・減速：目標の速度が、今より遅い（または逆向き）なら減速度、速いなら加速度を使う
         bool speedingUp = Mathf.Abs(targetSpeed) > Mathf.Abs(currentSpeed)
@@ -482,22 +476,40 @@ public class TankController : MonoBehaviour
         transform.position = wantedPosition;
     }
 
-    protected virtual void HandlePlayerMovement()
+    protected virtual void HandlePlayerControl()
     {
         float x = moveInput.x;   // 旋回 (A/D)
         float z = moveInput.y;   // 前後 (W/S)
 
         if (isFiringButton)
         {
-            if (shooter.Fire())    // 発射
-            {
-                Debug.Assert(GameManager.instance != null, "GameManagerがありません。開始シーンを確認してください。");
-                GameManager.instance.shotCount++;   // 発射数カウント
-            }
+            shooter.Fire(TeamId, isPlayer);    // 発射
         }
         shooter.Update();
 
         MoveTank(x, z, isBraking);
+
+        // スコープ中はマウスで直接動かし、それ以外はレティクルの先を狙う
+        if (TpsCamera.tpsCamera != null && TpsCamera.tpsCamera.isScoping)
+        {
+            AimManually();
+        }
+        else
+        {
+            AimAtReticle();
+        }
+    }
+
+    private void AimManually()
+    {
+        Vector2 delta = UnityEngine.InputSystem.Mouse.current.delta.ReadValue();
+        if (turret != null) turret.RotateManually(delta.x);
+        barrel.RotateManually(delta.y);
+    }
+
+    private void AimAtReticle()
+    {
+        if (turret != null) turret.SetAimPosition(TpsCamera.tpsCamera.GetLookAtPos(turret.sphereCastRadius, turret.maxDistance));
 
         // レティクルの先の座標を取得
         Vector3 lookAtPos = TpsCamera.tpsCamera.GetLookAtPos(vehicleData.sphearCastRadius, 3000.0f);
@@ -521,16 +533,16 @@ public class TankController : MonoBehaviour
             Vector3 aimDirection = horizontalDir.normalized;
             aimDirection = Quaternion.AngleAxis(Mathf.Rad2Deg * (float)theta, Vector3.Cross(aimDirection, Vector3.up)) * aimDirection;
 
-            // firePointPos + aimDirection * 1000fをワールド座標としてSetTargetPositionに渡す
-            barrel.SetTargetPosition(firePoint.transform.position + aimDirection * 1000f);
+            // firePointPos + aimDirection * 1000fをワールド座標としてSetAimPositionに渡す
+            barrel.SetAimPosition(firePoint.transform.position + aimDirection * 1000f);
         }
     }
 
-    protected virtual void HandleEnemyMovement()
+    protected virtual void HandleAIControl()
     {
         UpdateAIState();
         UpdateCommander();
-        UpdateGunnerLock();
+        gunner.Update();
 
         // 照準と射撃：警戒中は撃たれた方向を向く。発砲は、交戦中で、今見えているときだけ
         if (state == AIState.Alert)
@@ -553,9 +565,9 @@ public class TankController : MonoBehaviour
         {
             // 平時：砲塔と砲身は、車体の前方に戻しておく
             turret.SetAimPosition(transform.position + transform.forward * 100f);
-            barrel.SetTargetPosition(firePoint.transform.position + transform.forward * 1000f);
+            barrel.SetAimPosition(firePoint.transform.position + transform.forward * 1000f);
         }
-        else if (state != AIState.Idle && vision != null && TryGetAimForTurret(out Vector3 aimPos))
+        else if (state != AIState.Idle && vision != null && gunner.TryGetAimPosition(out Vector3 aimPos))
         {
             turret.SetAimPosition(aimPos);
             bool aligned = AimBarrelAt(aimPos);
@@ -574,10 +586,10 @@ public class TankController : MonoBehaviour
             bool inRange = Vector3.Distance(transform.position, aimPos) <= maxFireDistance;
 
             bool slowEnough = engageStyle == EngageStyle.Chase || Time.time < chaseUntil || Mathf.Abs(currentSpeed) <= fireSpeedLimit;
-            if (state == AIState.Engage && aligned && inRange && GunnerLocked && slowEnough && !FriendlyInLineOfFire()
-                && gunnerOrder != GunnerOrder.Hold)
+            if (state == AIState.Engage && aligned && inRange && gunner.IsLocked && slowEnough && !FriendlyInLineOfFire()
+                && gunner.Order != GunnerOrder.Hold)
             {
-                if (shooter.Fire()) { aimFailCount = 0; aimChaseTried = false; BeginRetreat(); }
+                if (shooter.Fire(TeamId, isPlayer)) { aimFailCount = 0; aimChaseTried = false; BeginRetreat(); }
             }
         }
         shooter.Update();
@@ -847,7 +859,7 @@ public class TankController : MonoBehaviour
         Vector3 aimDirection = horizontalDir.normalized;
         aimDirection = Quaternion.AngleAxis(Mathf.Rad2Deg * (float)theta, Vector3.Cross(aimDirection, Vector3.up)) * aimDirection;
         aimOutOfLimits = !barrel.IsDirectionWithinLimits(aimDirection, aimLimitMargin, out aimLocalAngle);
-        barrel.SetTargetPosition(firePoint.transform.position + aimDirection * 1000f);
+        barrel.SetAimPosition(firePoint.transform.position + aimDirection * 1000f);
 
         // 3. 現在の砲身角度と比較して近似しているかを判定
         return AreVectorsApproximatelyEqual(aimDirection, barrel.transform.forward);
@@ -928,8 +940,7 @@ public class TankController : MonoBehaviour
         searchTotalTimer = 0f;
         alertTimer = 0f;
         alertTurretReacted = false;
-        gunnerLockTimer = 0f;
-        gunnerLostTimer = 0f;
+        gunner?.ResetLock();    // Start より前に呼ばれても平気なように
         holding = false;
         noLineTimer = 0f;
         phase = EngagePhase.Hold;
@@ -1163,82 +1174,10 @@ public class TankController : MonoBehaviour
         }
     }
 
-    // 砲手が目標を捉えている時間を数える。一瞬の見失いでは、リセットしない
-    // 砲の狙う点。砲手が自分で捉えていればその狙う点を使い、捉えていなければ車両の記憶(捜索の手がかり)を使う
-    private bool TryGetAimForTurret(out Vector3 p)
-    {
-        if (gunnerSensor != null && gunnerSensor.canSee && gunnerSensor.TryGetAimPoint(out p)) return true;
-        // 砲手が捉えていなければ、車長からの伝達の方向を、探す手がかりにする(方向だけなので、距離は仮の100m先)
-        if (memory != null && memory.TryGetCueDirection(out Vector3 cue))
-        {
-            p = transform.position + cue * 100f;
-            return true;
-        }
-
-        p = Vector3.zero;
-        return memory != null && memory.TryGetAimPosition(out p);
-    }
-
-    private void UpdateGunnerLock()
-    {
-        // 事前指示: 車長の目標がなくなって一定時間たったら、砲手に任せる。車長の目標が戻ったら、指示待ちに戻す
-        if (allowGunnerSelfDecide && memory != null)
-        {
-            if (memory.CurrentTarget == null)
-            {
-                noAssignTimer += Time.deltaTime;
-                if (gunnerOrder == GunnerOrder.CommanderAssigned && noAssignTimer >= noAssignFreeTime)
-                {
-                    SetGunnerOrder(GunnerOrder.SelfDecide);
-                }
-            }
-            else
-            {
-                noAssignTimer = 0f;
-                if (gunnerOrder == GunnerOrder.SelfDecide && !startWithSelfDecide) SetGunnerOrder(GunnerOrder.CommanderAssigned);
-            }
-        }
-
-        // 自由判断のときは、砲手が自分の観測から目標を選び直す(1秒ごと)
-        if (gunnerOrder == GunnerOrder.SelfDecide && gunnerSensor != null && memory != null && Time.time >= nextSelfPickTime)
-        {
-            nextSelfPickTime = Time.time + 1f;
-
-            // 同じ敵を、判断の遅れの間ずっと選び続けたときだけ、目標にする
-            VehicleIdentity pick = memory.PickSelfTarget(gunnerSensor);
-            if (pick != selfPendingTarget)
-            {
-                selfPendingTarget = pick;
-                selfPendingSince = Time.time;
-            }
-
-            float decisionDelay = Mathf.Lerp(1f, 0.3f, memory.GunnerSkill);    // 砲手の熟練度から決める(0: 新兵 1秒、1: 熟練 0.3秒)
-            VehicleIdentity confirmed = (pick != null && Time.time - selfPendingSince >= decisionDelay) ? pick : null;
-            if (gunnerSensor.Target != (confirmed != null ? confirmed.transform : null))
-            {
-                gunnerSensor.SetTarget(confirmed);
-            }
-        }
-
-        // 砲手自身のセンサーだけで判定する。砲手のセンサーがなければ、砲手は捉えていない扱い
-        bool sees = gunnerSensor != null && gunnerSensor.canSee;
-
-        if (sees)
-        {
-            gunnerLockTimer += Time.deltaTime;
-            gunnerLostTimer = 0f;
-        }
-        else
-        {
-            gunnerLostTimer += Time.deltaTime;
-            if (gunnerLostTimer > gunnerLockGrace) gunnerLockTimer = 0f;
-        }
-    }
-
     private bool ShouldHold(Vector3 targetPos)
     {
         float dist = Vector3.Distance(transform.position, targetPos);
-        bool lineClear = gunnerSensor != null && gunnerSensor.canSee;    // 射線は砲手自身の視認で判断する
+        bool lineClear = gunner.CanSee;    // 射線は砲手自身の視認で判断する
 
         if (lineClear)
         {
@@ -1947,7 +1886,7 @@ public class TankController : MonoBehaviour
         if (hit.allowed < 1f && hit.who != null)
             Debug.DrawLine(transform.position + Vector3.up * 3f, hit.who.transform.position + Vector3.up * 3f, Color.red);
 
-        float zLimit = hit.allowed / vehicleData.tankSpeed;
+        float zLimit = hit.allowed / vehicleData.maxSpeed;
         trafficLimitRatio = Mathf.Clamp01(zLimit);
         return sign * Mathf.Min(Mathf.Abs(z), zLimit);
     }
@@ -2389,7 +2328,7 @@ public class TankController : MonoBehaviour
             else
             {
                 driver.ResetPath();
-                MoveTank(0f, LimitSpeedByTraffic(-recoverReverseSpeed / vehicleData.tankSpeed));    // 後ろの車両には、近づきすぎない
+                MoveTank(0f, LimitSpeedByTraffic(-recoverReverseSpeed / vehicleData.maxSpeed));    // 後ろの車両には、近づきすぎない
                 return true;
             }
         }

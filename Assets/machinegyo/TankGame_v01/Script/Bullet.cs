@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -16,8 +16,8 @@ public class BulletController : MonoBehaviour
     public float minExitSpeed = 5.0f;       // これを下回ったら装甲内で止まる(めり込み扱い)
     private int bounceCount = 0;
 
-    // 統計・通知用：この弾が、すでに当たった戦車（同じ戦車への2回目以降は、数えない）
-    private readonly HashSet<TankController> notifiedTanks = new HashSet<TankController>();
+    // 統計・通知用：この弾が、すでに当たった対象（同じ対象への2回目以降は、数えない）
+    private readonly HashSet<IHittable> notifiedTargets = new HashSet<IHittable>();
 
     // 物理用：貫通して、中にいるコライダー（外へ出たら、衝突を元に戻す）
     private readonly List<Collider> passedColliders = new List<Collider>();
@@ -61,28 +61,24 @@ public class BulletController : MonoBehaviour
 
     private void OnCollisionEnter(Collision collision)
     {
-        // 衝突したオブジェクトがtankであるかを判定
-        TankController tank = collision.gameObject.GetComponent<TankController>();
+        // 衝突したオブジェクトが、弾を受ける対象かを判定
+        IHittable target = collision.gameObject.GetComponent<IHittable>();
 
         Debug.DrawRay(collision.contacts[0].point, Vector3.up * 10f, Color.red, 5f);
 
-        if (tank == null) return;
+        if (target == null) return;
 
         //// 撃たれた側に、被弾を知らせる（貫通でも跳弾でも、衝撃は感じる）。誤射では反応させない
-        VehicleIdentity victim = tank.GetComponent<VehicleIdentity>();
-        if (victim != null && shooterTeamId >= 0
-            && VehicleIdentity.GetRelation(shooterTeamId, victim.teamId) == Relation.Hostile)
+        int targetTeamId = target.TeamId;
+        if (targetTeamId >= 0 && shooterTeamId >= 0
+            && VehicleIdentity.GetRelation(shooterTeamId, targetTeamId) == Relation.Hostile)
         {
-            // 同じ戦車（親）への接触は、1発につき1回だけ処理する
-            if (notifiedTanks.Add(tank))
+            // 同じ対象（親）への接触は、1発につき1回だけ処理する
+            if (notifiedTargets.Add(target))
             {
-                tank.OnAttacked(transform.forward);
+                target.OnAttacked(transform.forward);
 
-                // 命中数は、プレイヤーが撃った弾だけ数える
-                if (firedByPlayer && GameManager.instance != null)
-                {
-                    GameManager.instance.hitCount++;
-                }
+                WeaponEvents.NotifyHostileHit(shooterTeamId, firedByPlayer);
             }
         }
 
@@ -94,7 +90,7 @@ public class BulletController : MonoBehaviour
         // 弾の飛翔方向と法線の内積から入射角(法線からの角度)のcosを求める
         // 正面から垂直に当たった場合、-impactDirとnormalはほぼ同じ向きになりcosθ≈1(θ≈0°)
         float cosTheta = Mathf.Clamp(Vector3.Dot(-impactDir, normal), 0.0001f, 1f);    //  90°以上(かすめ当たり等)は貫通不可扱いにする
-        float armorThicknessM = tank.vehicleData.armorThicknessMm / 1000f;
+        float armorThicknessM = target.ArmorThicknessMm / 1000f;
 
         // 入射角(法線基準)からの見かけ上の装甲厚(m) = 実際の装甲厚 / cosθ
         float apparentThicknessM = armorThicknessM / cosTheta;
@@ -110,11 +106,11 @@ public class BulletController : MonoBehaviour
 
         if (penetrationDepthM >= apparentThicknessM)
         {
-            // 貫通：命中数は、上の「同じ戦車（親）への接触」で数え済み
+            // 貫通：命中数は、上の「同じ対象（親）への接触」で数え済み
             // 通り抜けた面（コライダー）の中にいる間だけ、その面との衝突を無視する
             IgnoreCollider(collision.collider);
 
-            tank.OnBulletHit(damage, firedByPlayer);
+            target.OnBulletHit(damage, firedByPlayer);
             Instantiate(particleObject, contact.point, Quaternion.identity);
 
             // 装甲を抜くのに使ったエネルギー分を差し引く
@@ -138,7 +134,7 @@ public class BulletController : MonoBehaviour
         {
             // 非貫通：跳弾
             bounceCount++;
-            //Debug.Log("跳弾 " + bounceCount + "回目: " + tank.name);
+            //Debug.Log("跳弾 " + bounceCount + "回目: " + collision.gameObject.name);
 
             if (bounceCount > maxBounces)
             {

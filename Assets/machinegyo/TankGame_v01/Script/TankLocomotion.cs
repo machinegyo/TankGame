@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.InputSystem;
 
 // SphereCast式サスペンション+履帯駆動。Rigidbodyのある車体のルートに付ける。
@@ -95,8 +95,8 @@ public class TankLocomotion : MonoBehaviour
 
         // VehicleDataから決まる値
         mass = vehicleData.mass;
-        maxSpeed = vehicleData.tankSpeed;
-        turnRate = vehicleData.tankRotateSpeed;
+        maxSpeed = vehicleData.maxSpeed;
+        turnRate = vehicleData.maxTurnSpeed;
         acceleration = vehicleData.acceleration;
         deceleration = vehicleData.deceleration;
         brakeDeceleration = vehicleData.brakeDeceleration;

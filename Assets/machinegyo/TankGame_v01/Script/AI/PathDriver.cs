@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.AI;
 
 // NavMeshで経路を1回引き、先読み点(pure pursuit)を目指して走るための入力(旋回x、前後z)を出す。
@@ -233,7 +233,7 @@ public class PathDriver : MonoBehaviour
         x = steer;
 
         // 6. 速度計画：終点、曲がり角、向きのずれのうち、一番遅いものに合わせる
-        float vMax = data.tankSpeed;
+        float vMax = data.maxSpeed;
         float planDecel = decelerationOverride > 0f ? decelerationOverride : data.deceleration;
         float vPlan = PlanSpeed(proj, vMax, planDecel, stopDistance, remaining);
         float headingFactor = pivoting ? 0f : Mathf.Clamp01(1f - absAngle / pivotEnterAngle);
