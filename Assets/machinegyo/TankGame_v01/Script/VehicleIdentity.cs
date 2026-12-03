@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using UnityEngine;
 
 public enum Relation { Friendly, Neutral, Hostile }
@@ -10,6 +10,7 @@ public class VehicleIdentity : MonoBehaviour
 
     public static readonly List<VehicleIdentity> All = new List<VehicleIdentity>();
     public static event System.Action<VehicleIdentity> Destroyed;
+    public bool IsDestroyed { get; private set; }    // 撃破されたか
 
     [Header("大きさ(回避に使う。車体の半分の幅と半分の長さ)")]
     public float halfWidth = 1.9f;      // ティーガー1.9、シャーマン1.4が目安
@@ -45,14 +46,13 @@ public class VehicleIdentity : MonoBehaviour
         }
     }
 
-    void Start()
+    // 砲口の位置を持つ側が、開始時に呼ぶ。autoGunLength がONなら、砲身の長さを決める
+    public void SetGunLengthFromMuzzle(Vector3 muzzlePosition)
     {
-        if (!autoGunLength) return;
-        TankController tc = GetComponent<TankController>();
         Transform t = Turret;
-        if (tc == null || tc.firePoint == null || t == null) return;
+        if (!autoGunLength || t == null) return;
 
-        Vector3 d = tc.firePoint.transform.position - t.position;
+        Vector3 d = muzzlePosition - t.position;
         d.y = 0f;
         if (d.magnitude > 0.5f) gunLength = d.magnitude;
     }
@@ -192,6 +192,7 @@ public class VehicleIdentity : MonoBehaviour
 
     public static void NotifyDestroyed(VehicleIdentity victim)
     {
+        victim.IsDestroyed = true;
         Destroyed?.Invoke(victim);
     }
 

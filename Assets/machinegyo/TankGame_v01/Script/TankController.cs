@@ -373,6 +373,7 @@ public class TankController : MonoBehaviour, IHittable
         coverRayMask = ~LayerMask.GetMask("Vehicle");
         loco = GetComponent<TankLocomotion>();
         selfId = GetComponent<VehicleIdentity>();
+        if (selfId != null && firePoint != null) selfId.SetGunLengthFromMuzzle(firePoint.transform.position);
     }
 
     void FixedUpdate()
@@ -517,24 +518,11 @@ public class TankController : MonoBehaviour, IHittable
         Debug.DrawRay(lookAtPos, Vector3.up, Color.green);
         Debug.DrawRay(lookAtPos, Vector3.forward, Color.blue);
 
-        // 弾道計算して必要な仰角thetaを作る
-        float bulletSpeed = shooter.GetBulletSpeed();
-        float targetHeight = lookAtPos.y - firePoint.transform.position.y;
-        Vector3 horizontalDir = new Vector3(
-            lookAtPos.x - firePoint.transform.position.x,
-            0,
-            lookAtPos.z - firePoint.transform.position.z);    // 水平距離のみ
-        float targetDistance = horizontalDir.magnitude;
-        float? theta = CalculateFiringAngle(bulletSpeed, targetHeight, targetDistance);
-
-        if (theta.HasValue)
+        // 弾道計算して、届く場合は砲身を向ける
+        Vector3 muzzle = firePoint.transform.position;
+        if (Ballistics.TryGetLaunchDirection(muzzle, lookAtPos, shooter.GetBulletSpeed(), out Vector3 aimDirection))
         {
-            // Quaternion.AngleAxisで水平方向にthetaの仰角をつける
-            Vector3 aimDirection = horizontalDir.normalized;
-            aimDirection = Quaternion.AngleAxis(Mathf.Rad2Deg * (float)theta, Vector3.Cross(aimDirection, Vector3.up)) * aimDirection;
-
-            // firePointPos + aimDirection * 1000fをワールド座標としてSetAimPositionに渡す
-            barrel.SetAimPosition(firePoint.transform.position + aimDirection * 1000f);
+            barrel.SetAimPosition(muzzle + aimDirection * 1000f);
         }
     }
 
@@ -700,44 +688,6 @@ public class TankController : MonoBehaviour, IHittable
 
     }
 
-    float? CalculateFiringAngle(float bulletSpeed, float targetHeight, float targetDistance)
-    {
-        // 放物線で目標に当てる角度thetaを求める
-        double g = -(Physics.gravity.y);             // 重力加速度(m/s^2)
-
-        double v = bulletSpeed;      // 初速(m/s)
-        double h = targetHeight;     // 目標までの高度(m)
-        double s = targetDistance;   // 目標までの距離(m)
-
-        double b = -1 * (2 * v * v * s) / (g * s * s);
-        double c = 1 + (2 * v * v * h) / (g * s * s);
-
-        double discriminant = b * b - 4 * c;    // 判別式
-
-        if (discriminant >= 0)
-        {
-            // 解がある場合
-            float tanTheta0 = (float)Math.Atan((-b - (float)Math.Sqrt(discriminant)) / 2);
-            float tanTheta1 = (float)Math.Atan((-b + (float)Math.Sqrt(discriminant)) / 2);
-
-            // 鋭角を選ぶ場合
-            float theta = Math.Min(tanTheta0, tanTheta1);
-            // Debug.Log("弾速: " + bulletSpeed);
-            // Debug.Log("高度: " + targetHeight);
-            // Debug.Log("距離: " + targetDistance);
-            // Debug.Log("角度: " + Mathf.Rad2Deg * theta);    // 変換してDebug表示
-
-            return theta;
-        }
-        else
-        {
-            // 解がない場合の処理
-            //Debug.Log("解が存在しません");
-
-            return null; // 仮の値を返す
-        }
-    }
-
     bool AreVectorsApproximatelyEqual(Vector3 vector1, Vector3 vector2, float tolerance = 0.01f)
     {
         // ベクトルの要素ごとの差を2乗し、その結果がtoleranceの2乗以下であれば、2つのベクトルは近似とする
@@ -842,26 +792,17 @@ public class TankController : MonoBehaviour, IHittable
     // 狙う座標へ向けて砲身の目標を更新し、その向きに砲身が揃っているかを返す
     private bool AimBarrelAt(Vector3 aimPos)
     {
-        // 1.無し
-        // 2.弾道計算できるかを判定
-        float bulletSpeed = shooter.GetBulletSpeed();
-        float targetHeight = aimPos.y - firePoint.transform.position.y;
-        Vector3 horizontalDir = new Vector3(
-            aimPos.x - firePoint.transform.position.x,
-            0,
-            aimPos.z - firePoint.transform.position.z);
-        float targetDistance = horizontalDir.magnitude;
+        Vector3 muzzle = firePoint.transform.position;
+        if (!Ballistics.TryGetLaunchDirection(muzzle, aimPos, shooter.GetBulletSpeed(), out Vector3 aimDirection))
+        {
+            aimOutOfLimits = false;
+            return false;
+        }
 
-        float? theta = CalculateFiringAngle(bulletSpeed, targetHeight, targetDistance);
-        if (!theta.HasValue) { aimOutOfLimits = false; return false; }
-
-        // Quaternion.AngleAxisで水平方向にthetaの仰角をつける
-        Vector3 aimDirection = horizontalDir.normalized;
-        aimDirection = Quaternion.AngleAxis(Mathf.Rad2Deg * (float)theta, Vector3.Cross(aimDirection, Vector3.up)) * aimDirection;
         aimOutOfLimits = !barrel.IsDirectionWithinLimits(aimDirection, aimLimitMargin, out aimLocalAngle);
-        barrel.SetAimPosition(firePoint.transform.position + aimDirection * 1000f);
+        barrel.SetAimPosition(muzzle + aimDirection * 1000f);
 
-        // 3. 現在の砲身角度と比較して近似しているかを判定
+        // 現在の砲身の向きと近いか
         return AreVectorsApproximatelyEqual(aimDirection, barrel.transform.forward);
     }
 
@@ -1615,7 +1556,7 @@ public class TankController : MonoBehaviour, IHittable
             float dist = new Vector2(toT.x, toT.z).magnitude;
             if (dist < 0.5f) return false;
 
-            float? theta = CalculateFiringAngle(speed, toT.y, dist);
+            float? theta = Ballistics.ElevationAngle(speed, toT.y, dist);
             if (!theta.HasValue) return false;
             world = theta.Value;
         }

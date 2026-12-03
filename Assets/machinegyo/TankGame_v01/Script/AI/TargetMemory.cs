@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -118,7 +118,6 @@ public class TargetMemory : MonoBehaviour
     private VisionSensor[] sensors;
     private VehicleIdentity myIdentity;
     private VehicleIdentity currentTarget;
-    private TankController currentTank;
     private bool targetAssigned;             // 標的を設定中か(標的がDestroyされて null になったことを見分けるため)
     private float targetLastSeen;           // 今の標的を、最後に見た時刻(被弾などの外部報告では更新しない)
     private float nextSelectTime;
@@ -200,7 +199,7 @@ public class TargetMemory : MonoBehaviour
         nextSelectTime = Time.time + selectInterval * Random.Range(0.8f, 1.2f);
 
         // 標的が撃破された、または消えた(Destroyされた)なら、手放す
-        if (targetAssigned && (currentTarget == null || (currentTank != null && currentTank.IsDead)))
+        if (targetAssigned && (currentTarget == null || currentTarget.IsDestroyed))
         {
             SetTarget(null);
         }
@@ -230,6 +229,13 @@ public class TargetMemory : MonoBehaviour
         }
     }
 
+    // 対象として選べるか(認識しているか、実際に選ぶかは、別に判断する)
+    private bool IsTargetCandidate(VehicleIdentity v)
+    {
+        return v != null && v != myIdentity && !v.IsDestroyed
+               && VehicleIdentity.GetRelation(myIdentity.teamId, v.teamId) == Relation.Hostile;
+    }
+
     // 敵対車両のうち、近い順に maxCandidates 台まで視界を確認して、最初に見えたものを返す
     private VehicleIdentity FindNearestVisibleHostile(float maxDist)
     {
@@ -243,14 +249,10 @@ public class TargetMemory : MonoBehaviour
         Vector3 me = transform.position;
         foreach (VehicleIdentity v in VehicleIdentity.All)
         {
-            if (v == null || v == myIdentity || v == currentTarget) continue;
-            if (VehicleIdentity.GetRelation(myIdentity.teamId, v.teamId) != Relation.Hostile) continue;
+            if (v == currentTarget || !IsTargetCandidate(v)) continue;
 
             float d = (v.transform.position - me).magnitude;
             if (d > limit) continue;
-
-            TankController t = v.GetComponent<TankController>();
-            if (t != null && t.IsDead) continue;
 
             // 近い順に、maxCandidates 台まで残す(挿入ソート)
             int pos = candidates.Count;
@@ -279,7 +281,6 @@ public class TargetMemory : MonoBehaviour
     {
         targetAssigned = v != null;
         currentTarget = v;
-        currentTank = v != null ? v.GetComponent<TankController>() : null;
         targetLastSeen = Time.time;    // 乗り換え直後は、見失い扱いにしない
 
         foreach (VisionSensor s in sensors)
@@ -440,11 +441,7 @@ public class TargetMemory : MonoBehaviour
 
         foreach (VehicleIdentity v in VehicleIdentity.All)
         {
-            if (v == null || v == myIdentity) continue;
-            if (VehicleIdentity.GetRelation(myIdentity.teamId, v.teamId) != Relation.Hostile) continue;
-
-            TankController t = v.GetComponent<TankController>();
-            if (t != null && t.IsDead) continue;
+            if (!IsTargetCandidate(v)) continue;
 
             float d = (v.transform.position - transform.position).magnitude;
             if (d >= bestDist || d > gunner.maxDistance) continue;    // 今の候補より遠いものは調べない(視界の確認は重いため)
