@@ -111,7 +111,7 @@ public class TankController : MonoBehaviour, IHittable
     public float alertDuration = 10f;         // 警戒を続ける時間。alertLookTimeのあと一周見終える時間が必要。短いと見終わる前に終わる。
     private Vector3 alertDirection = Vector3.forward;
     private float alertTimer = 0f;
-    private int attackedCount = 0;
+    private readonly AttackDirectionEstimator attackEstimator = new AttackDirectionEstimator();
     [SerializeField] private float alertTurretDelay = 1.0f;    // 被弾してから、砲塔が反応して動き出すまでの秒数
     private bool alertTurretReacted = false;                   // 反応して、動き出したか
 
@@ -898,29 +898,26 @@ public class TankController : MonoBehaviour, IHittable
         viaActive = false;
         pivotBlockedTimer = 0f;
 
-        if (next == AIState.Idle) attackedCount = 0;    // 落ち着いたら、被弾の記憶はリセット
+        if (next == AIState.Idle) attackEstimator.Reset();    // 落ち着いたら、被弾の記憶はリセット
 
         if (driver != null) driver.ResetPath();    // 状態が変わったら、古い経路を捨てるため
     }
 
+    // 被弾の通知を受ける：認識を更新してから、行動を判断する
     public void OnAttacked(Vector3 impactDirection)
     {
         if (isPlayer || isDead) return;
 
-        attackedCount++;
-
-        // 弾が飛んできた方向の逆（水平）。実際に撃った方向
-        Vector3 toShooter = -impactDirection;
-        toShooter.y = 0f;
-        if (toShooter.sqrMagnitude < 0.0001f) return;
-        toShooter.Normalize();
-
-        // 被弾が増えるほど、方向の誤差が小さくなる
-        float uncertainty = Mathf.Max(minHitUncertainty,
-            firstHitUncertainty * Mathf.Pow(uncertaintyDecay, attackedCount - 1));
-        alertDirection = Quaternion.AngleAxis(UnityEngine.Random.Range(-uncertainty, uncertainty), Vector3.up) * toShooter;
+        if (!attackEstimator.TryRegister(impactDirection, firstHitUncertainty, uncertaintyDecay, minHitUncertainty,
+                                         out Vector3 estimated)) return;
+        alertDirection = estimated;
         Debug.DrawRay(transform.position + Vector3.up * 2f, alertDirection * 20f, Color.magenta, 3f);
 
+        ReactToAttack();
+    }
+
+    private void ReactToAttack()
+    {
         if (state == AIState.Idle || state == AIState.Alert)
         {
             alertTimer = 0f;
