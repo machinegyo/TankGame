@@ -1,7 +1,7 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 // 上下に動く機構。誰が操作しているかは知らず、指示されたとおりに動く
-public class MoveBarrel : MonoBehaviour
+public class GunElevation : MonoBehaviour
 {
     public float speed = 100.0f;
     public float maxElevation = 25.0f;   // 仰角上限（度）

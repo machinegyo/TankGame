@@ -1,7 +1,7 @@
 using UnityEngine;
 
 //射撃を行いたいタイミングで Fire() メソッドを呼び出し、装填中でなければ射撃
-public class Shooter
+public class ProjectileLauncher
 {
     public GameObject firePoint;
     private BulletData currentBullet;
@@ -11,7 +11,7 @@ public class Shooter
     private float totalReloadTime;    // 装填時間リセット
     private GameObject muzzleFlashPrefab;
 
-    public Shooter(BulletData bulletData, GameObject firePoint, float reloadTime, GameObject muzzleFlashPrefab)
+    public ProjectileLauncher(BulletData bulletData, GameObject firePoint, float reloadTime, GameObject muzzleFlashPrefab)
     {
         this.currentBullet = bulletData;
         this.firePoint = firePoint;
@@ -21,7 +21,7 @@ public class Shooter
         currentReloadTime = 0.0f;
     }
 
-    public float GetBulletSpeed()
+    public float GetProjectileSpeed()
     {
         if (currentBullet != null)
         {
@@ -64,7 +64,7 @@ public class Shooter
             bc.damage = currentBullet.damage;
         }
 
-        WeaponEvents.NotifyFired(teamId, firedByPlayer);
+        ProjectileEvents.NotifyFired(teamId, firedByPlayer);
 
         return true;
     }

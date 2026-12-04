@@ -7,8 +7,8 @@ public class BulletController : MonoBehaviour
 
     public float lifeTime = 3.0f;
     public float damage = 40.0f;
-    public float mass = 6.8f;       // 弾体質量(kg) Shooterから設定される
-    public float caliber = 0.075f;  // 弾体直径(m) Shooterから設定される
+    public float mass = 6.8f;       // 弾体質量(kg) ProjectileLauncherから設定される
+    public float caliber = 0.075f;  // 弾体直径(m) ProjectileLauncherから設定される
 
     [Header("跳弾・貫通の挙動")]
     public int maxBounces = 2;              // 跳弾できる最大回数
@@ -78,7 +78,7 @@ public class BulletController : MonoBehaviour
             {
                 target.OnAttacked(transform.forward);
 
-                WeaponEvents.NotifyHostileHit(shooterTeamId, firedByPlayer);
+                ProjectileEvents.NotifyHostileHit(shooterTeamId, firedByPlayer);
             }
         }
 

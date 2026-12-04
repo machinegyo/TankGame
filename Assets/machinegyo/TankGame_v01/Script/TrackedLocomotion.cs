@@ -1,10 +1,10 @@
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.InputSystem;
 
 // SphereCast式サスペンション+履帯駆動。Rigidbodyのある車体のルートに付ける。
 // 入力は SetInput(x, z, brake) で受け取る(x: 旋回、右が+ / z: 前後)。性能は VehicleData から読む。
 [RequireComponent(typeof(Rigidbody))]
-public class TankLocomotion : MonoBehaviour
+public class TrackedLocomotion : MonoBehaviour
 {
     [Header("車両データ(空なら、同じオブジェクトのTankControllerから取る)")]
     public VehicleData vehicleData;
@@ -88,7 +88,7 @@ public class TankLocomotion : MonoBehaviour
         }
         if (vehicleData == null)
         {
-            Debug.LogError($"[{name}] TankLocomotion: VehicleData がありません。", this);
+            Debug.LogError($"[{name}] TrackedLocomotion: VehicleData がありません。", this);
             enabled = false;
             return;
         }
@@ -156,11 +156,11 @@ public class TankLocomotion : MonoBehaviour
         float z = (kb.wKey.isPressed ? 1f : 0f) - (kb.sKey.isPressed ? 1f : 0f);
         float x = (kb.dKey.isPressed ? 1f : 0f) - (kb.aKey.isPressed ? 1f : 0f);
         SetInput(x, z, kb.spaceKey.isPressed);
-        if (kb.rKey.wasPressedThisFrame) ResetTank();
+        if (kb.rKey.wasPressedThisFrame) ResetPose();
     }
 
     // ひっくり返った時に、Rで立て直す
-    private void ResetTank()
+    private void ResetPose()
     {
         rb.linearVelocity = Vector3.zero;
         rb.angularVelocity = Vector3.zero;

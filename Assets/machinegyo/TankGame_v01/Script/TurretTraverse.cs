@@ -1,7 +1,7 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 // 左右に旋回する機構。誰が操作しているかは知らず、指示されたとおりに動く
-public class MoveTurret : MonoBehaviour
+public class TurretTraverse : MonoBehaviour
 {
     public float speed = 100.0f;
 

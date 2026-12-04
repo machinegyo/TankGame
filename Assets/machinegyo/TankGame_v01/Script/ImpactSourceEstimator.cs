@@ -1,7 +1,7 @@
 using UnityEngine;
 
 // 攻撃が来た方向の推定。回数を重ねるほど、誤差が小さくなる。どう行動するかは、使う側が決める
-public class AttackDirectionEstimator
+public class ImpactSourceEstimator
 {
     private int count = 0;
 

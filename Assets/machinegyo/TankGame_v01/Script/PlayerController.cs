@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -46,7 +46,7 @@ public class PlayerController : MonoBehaviour
             if (searchTimer <= 0f)
             {
                 searchTimer = 0.5f;
-                FindPlayerTank();
+                FindPlayerUnit();
             }
             return;
         }
@@ -60,7 +60,7 @@ public class PlayerController : MonoBehaviour
         }
     }
 
-    private void FindPlayerTank()
+    private void FindPlayerUnit()
     {
         foreach (TankController t in FindObjectsByType<TankController>(FindObjectsSortMode.None))
         {

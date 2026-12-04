@@ -18,7 +18,7 @@ public enum ObservationSource
 public enum RecognitionLevel
 {
     Something = 0,    // 何かいる
-    Vehicle = 1,      // 敵車両らしい
+    Category = 1,      // 敵車両らしい
     Identified = 2    // 敵戦車と識別
 }
 
@@ -347,7 +347,7 @@ public class TargetMemory : MonoBehaviour
     // 熟練度から決まる値(乱数は使わない)。両端は、人間の反応や判断の幅を目安にした仮の値
     private float ReportDelay => Mathf.Lerp(0.8f, 0.3f, commanderSkill);      // 伝達にかかる時間(秒)
     private float DecisionDelay => Mathf.Lerp(1.5f, 0.5f, commanderSkill);    // 見始めてから伝えるまでの時間(秒)
-    private static float VehicleExposureFor(float s) => Mathf.Lerp(0.4f, 0.15f, s);   // 「敵車両らしい」の閾値(見えている割合)
+    private static float CategoryExposureFor(float s) => Mathf.Lerp(0.4f, 0.15f, s);   // 「敵車両らしい」の閾値(見えている割合)
     private static float IdentifyExposureFor(float s) => Mathf.Lerp(0.8f, 0.45f, s);  // 「識別」の閾値(見えている割合)
     private static float IdentifyRangeFor(float s) => Mathf.Lerp(100f, 200f, s);      // 識別できる距離(m)
 
@@ -355,7 +355,7 @@ public class TargetMemory : MonoBehaviour
     private RecognitionLevel RecognitionOf(float exposure, float dist, float s)
     {
         if (exposure >= IdentifyExposureFor(s) && dist <= IdentifyRangeFor(s)) return RecognitionLevel.Identified;
-        if (exposure >= VehicleExposureFor(s)) return RecognitionLevel.Vehicle;
+        if (exposure >= CategoryExposureFor(s)) return RecognitionLevel.Category;
         return RecognitionLevel.Something;
     }
 
@@ -364,7 +364,7 @@ public class TargetMemory : MonoBehaviour
         switch (level)
         {
             case RecognitionLevel.Identified: return "敵戦車と識別";
-            case RecognitionLevel.Vehicle: return "敵車両らしい";
+            case RecognitionLevel.Category: return "敵車両らしい";
             default: return "何かいる";
         }
     }

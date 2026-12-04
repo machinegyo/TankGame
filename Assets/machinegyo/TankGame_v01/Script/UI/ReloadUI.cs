@@ -1,22 +1,22 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.UI;
 
 public class ReloadUI : MonoBehaviour
 {
     public Image reloadImage;
-    private Shooter shooter;
+    private ProjectileLauncher launcher;
 
     void Update()
     {
         if (reloadImage == null) return;
 
-        // 今操作している車両のShooterを使う（乗り換えにも追従する）
+        // 今操作している車両のProjectileLauncherを使う（乗り換えにも追従する）
         if (PlayerController.Current != null && PlayerController.Current.possessed != null)
         {
-            shooter = PlayerController.Current.possessed.GetShooter();
+            launcher = PlayerController.Current.possessed.GetLauncher();
         }
-        if (shooter == null) return;
+        if (launcher == null) return;
 
-        reloadImage.fillAmount = shooter.IsReloading() ? shooter.GetReloadProgress() : 1f;
+        reloadImage.fillAmount = launcher.IsReloading() ? launcher.GetReloadProgress() : 1f;
     }
 }

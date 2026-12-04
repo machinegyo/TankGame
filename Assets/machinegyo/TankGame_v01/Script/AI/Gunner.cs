@@ -1,7 +1,7 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 // 砲手への指示の種類。指示待ち: 車長の割り当てに従う / 自由判断: 砲手が自分の観測から決める / 保留: 撃たない
-public enum GunnerOrder { CommanderAssigned, SelfDecide, Hold }
+public enum GunnerOrder { SensorHeadAssigned, SelfDecide, Hold }
 
 // 砲手の判断：指示に応じた目標の扱い、狙う点、照準が定まったかどうか。
 // 砲塔や砲身は動かさず、発射もしない(使う側が行う)
@@ -47,7 +47,7 @@ public class Gunner
     {
         Order = order;
         // 指示待ちに戻すときは、車長の割り当てを砲手のセンサーに戻す
-        if (order == GunnerOrder.CommanderAssigned && sensor != null && memory != null)
+        if (order == GunnerOrder.SensorHeadAssigned && sensor != null && memory != null)
         {
             sensor.SetTarget(memory.CurrentTarget);
         }
@@ -90,7 +90,7 @@ public class Gunner
         if (memory.CurrentTarget == null)
         {
             noAssignTimer += Time.deltaTime;
-            if (Order == GunnerOrder.CommanderAssigned && noAssignTimer >= noAssignFreeTime)
+            if (Order == GunnerOrder.SensorHeadAssigned && noAssignTimer >= noAssignFreeTime)
             {
                 SetOrder(GunnerOrder.SelfDecide);
             }
@@ -98,7 +98,7 @@ public class Gunner
         else
         {
             noAssignTimer = 0f;
-            if (Order == GunnerOrder.SelfDecide && !startWithSelfDecide) SetOrder(GunnerOrder.CommanderAssigned);
+            if (Order == GunnerOrder.SelfDecide && !startWithSelfDecide) SetOrder(GunnerOrder.SensorHeadAssigned);
         }
     }
 

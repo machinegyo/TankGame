@@ -1,7 +1,7 @@
 ﻿using UnityEngine;
 
 // 車長の頭。砲塔とは独立して、見る向き（水平）を変える。VisionSensorのeyeに設定して使う。
-public class CommanderHead : MonoBehaviour
+public class SensorHead : MonoBehaviour
 {
     public enum Mode { Scan, Look, FullScan }
 

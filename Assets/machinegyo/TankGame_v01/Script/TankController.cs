@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
@@ -10,12 +10,12 @@ public class TankController : MonoBehaviour, IHittable
     public float ArmorThicknessMm => vehicleData.armorThicknessMm;
 
     // 共通
-    private Shooter shooter;
+    private ProjectileLauncher launcher;
     public GameObject bulletPrefab;
     public GameObject firePoint;
     public GameObject particleObject;
 
-    private MoveBarrel barrel;
+    private GunElevation barrel;
     public SpawnManager spawnManager;       // スポーンマネージャーに敵の破壊を教えるため
 
     public Transform scopeAnchor;    // スコープ時のカメラ位置。TpsCameraのscopeTargetに入れているものと同じ物を、各車両で設定する
@@ -111,7 +111,7 @@ public class TankController : MonoBehaviour, IHittable
     public float alertDuration = 10f;         // 警戒を続ける時間。alertLookTimeのあと一周見終える時間が必要。短いと見終わる前に終わる。
     private Vector3 alertDirection = Vector3.forward;
     private float alertTimer = 0f;
-    private readonly AttackDirectionEstimator attackEstimator = new AttackDirectionEstimator();
+    private readonly ImpactSourceEstimator impactSourceEstimator = new ImpactSourceEstimator();
     [SerializeField] private float alertTurretDelay = 1.0f;    // 被弾してから、砲塔が反応して動き出すまでの秒数
     private bool alertTurretReacted = false;                   // 反応して、動き出したか
 
@@ -150,8 +150,8 @@ public class TankController : MonoBehaviour, IHittable
     // TargetMemory用
     private VisionSensor vision;
     private TargetMemory memory;
-    private MoveTurret turret;
-    [SerializeField] private GunnerOrder gunnerOrder = GunnerOrder.CommanderAssigned;
+    private TurretTraverse turret;
+    [SerializeField] private GunnerOrder gunnerOrder = GunnerOrder.SensorHeadAssigned;
     public GunnerOrder CurrentGunnerOrder => gunner != null ? gunner.Order : gunnerOrder;
     private Gunner gunner;    // 砲手の判断。設定値は、このクラスのInspectorの値を渡す
 
@@ -166,7 +166,7 @@ public class TankController : MonoBehaviour, IHittable
         else gunnerOrder = order;    // Start より前は、初期値として持っておく
     }
 
-    private CommanderHead commander;
+    private SensorHead commander;
     private VisionSensor gunnerSensor;
     [SerializeField] private float gunnerAcquireTime = 1.0f;    // 砲手が目標を捉え続けてから、撃てるようになるまでの秒数
     [SerializeField] private float gunnerLockGrace = 0.3f;      // 一瞬見失っても、ロックを保つ猶予（秒）
@@ -185,7 +185,7 @@ public class TankController : MonoBehaviour, IHittable
     private bool routineArrived = false;    // 今の巡回地点に着いて、待っているか
 
     private PathDriver driver;
-    private TankLocomotion loco;    // 付いていれば、物理で動く。付いていなければ、従来の移動
+    private TrackedLocomotion loco;    // 付いていれば、物理で動く。付いていなければ、従来の移動
     private VehicleIdentity selfId;
 
     [Header("車間距離")]
@@ -322,12 +322,12 @@ public class TankController : MonoBehaviour, IHittable
     private bool isBraking = false;
     void Start()
     {
-        barrel = GetComponentInChildren<MoveBarrel>();
+        barrel = GetComponentInChildren<GunElevation>();
 
         // vehicleDataの最初の武装(weapons[0])
         WeaponData weapon = vehicleData.weapons[0];
         BulletData bullet = weapon.compatibleBullets[weapon.defaultBulletIndex];
-        shooter = new Shooter(bullet, firePoint, weapon.reloadTime, weapon.muzzleFlashPrefab);
+        launcher = new ProjectileLauncher(bullet, firePoint, weapon.reloadTime, weapon.muzzleFlashPrefab);
 
         currentHitPoint = vehicleData.hitPoint;
 
@@ -360,8 +360,8 @@ public class TankController : MonoBehaviour, IHittable
         gunner = new Gunner(transform, gunnerSensor, memory, gunnerOrder,
                             startWithSelfDecide, allowGunnerSelfDecide, noAssignFreeTime,
                             gunnerAcquireTime, gunnerLockGrace);
-        turret = GetComponentInChildren<MoveTurret>();
-        commander = GetComponentInChildren<CommanderHead>();
+        turret = GetComponentInChildren<TurretTraverse>();
+        commander = GetComponentInChildren<SensorHead>();
 
         // PathDriver用（プレイヤー操作の車両には、自動では付けない）
         driver = GetComponent<PathDriver>();
@@ -371,7 +371,7 @@ public class TankController : MonoBehaviour, IHittable
         }
 
         coverRayMask = ~LayerMask.GetMask("Vehicle");
-        loco = GetComponent<TankLocomotion>();
+        loco = GetComponent<TrackedLocomotion>();
         selfId = GetComponent<VehicleIdentity>();
         if (selfId != null && firePoint != null) selfId.SetGunLengthFromMuzzle(firePoint.transform.position);
     }
@@ -391,11 +391,11 @@ public class TankController : MonoBehaviour, IHittable
     }
 
     // 共通の移動・地形追従処理（x=旋回入力, z=前後入力）
-    private void MoveTank(float x, float z, bool brake = false)
+    private void Move(float x, float z, bool brake = false)
     {
         if (loco != null)
         {
-            MoveTankPhysics(x, z, brake);
+            MoveWithLocomotion(x, z, brake);
             return;
         }
 
@@ -484,11 +484,11 @@ public class TankController : MonoBehaviour, IHittable
 
         if (isFiringButton)
         {
-            shooter.Fire(TeamId, isPlayer);    // 発射
+            launcher.Fire(TeamId, isPlayer);    // 発射
         }
-        shooter.Update();
+        launcher.Update();
 
-        MoveTank(x, z, isBraking);
+        Move(x, z, isBraking);
 
         // スコープ中はマウスで直接動かし、それ以外はレティクルの先を狙う
         if (TpsCamera.tpsCamera != null && TpsCamera.tpsCamera.isScoping)
@@ -520,7 +520,7 @@ public class TankController : MonoBehaviour, IHittable
 
         // 弾道計算して、届く場合は砲身を向ける
         Vector3 muzzle = firePoint.transform.position;
-        if (Ballistics.TryGetLaunchDirection(muzzle, lookAtPos, shooter.GetBulletSpeed(), out Vector3 aimDirection))
+        if (Ballistics.TryGetLaunchDirection(muzzle, lookAtPos, launcher.GetProjectileSpeed(), out Vector3 aimDirection))
         {
             barrel.SetAimPosition(muzzle + aimDirection * 1000f);
         }
@@ -577,10 +577,10 @@ public class TankController : MonoBehaviour, IHittable
             if (state == AIState.Engage && aligned && inRange && gunner.IsLocked && slowEnough && !FriendlyInLineOfFire()
                 && gunner.Order != GunnerOrder.Hold)
             {
-                if (shooter.Fire(TeamId, isPlayer)) { aimFailCount = 0; aimChaseTried = false; BeginRetreat(); }
+                if (launcher.Fire(TeamId, isPlayer)) { aimFailCount = 0; aimChaseTried = false; BeginRetreat(); }
             }
         }
-        shooter.Update();
+        launcher.Update();
 
         if (HandleYieldOrder()) return;
 
@@ -624,7 +624,7 @@ public class TankController : MonoBehaviour, IHittable
         if (!hasDestination)
         {
             driver.ResetPath();
-            MoveTank(0f, 0f);
+            Move(0f, 0f);
             return;
         }
 
@@ -639,7 +639,7 @@ public class TankController : MonoBehaviour, IHittable
                 if (driver.IsWalkableXZ(behind))
                 {
                     driver.ResetPath();
-                    MoveTank(0f, -0.5f);
+                    Move(0f, -0.5f);
                     return;
                 }
                 // 後ろがメッシュ外なら後退せず、下の通常処理（Drive）へ進む
@@ -654,7 +654,7 @@ public class TankController : MonoBehaviour, IHittable
             driver.ResetPath();
             // 最後に見た位置のある方へ、車体を向ける（許容角度以内なら、そのまま）
             Vector3 facePos = (memory != null && memory.HasMemory) ? memory.LastKnownCenter : destination;
-            MoveTank(HullFacingInput(facePos), 0f, true);
+            Move(HullFacingInput(facePos), 0f, true);
             return;
         }
 
@@ -750,9 +750,9 @@ public class TankController : MonoBehaviour, IHittable
         }
     }
 
-    public Shooter GetShooter()
+    public ProjectileLauncher GetLauncher()
     {
-        return shooter;
+        return launcher;
     }
 
     [Header("誤射防止")]
@@ -793,7 +793,7 @@ public class TankController : MonoBehaviour, IHittable
     private bool AimBarrelAt(Vector3 aimPos)
     {
         Vector3 muzzle = firePoint.transform.position;
-        if (!Ballistics.TryGetLaunchDirection(muzzle, aimPos, shooter.GetBulletSpeed(), out Vector3 aimDirection))
+        if (!Ballistics.TryGetLaunchDirection(muzzle, aimPos, launcher.GetProjectileSpeed(), out Vector3 aimDirection))
         {
             aimOutOfLimits = false;
             return false;
@@ -898,7 +898,7 @@ public class TankController : MonoBehaviour, IHittable
         viaActive = false;
         pivotBlockedTimer = 0f;
 
-        if (next == AIState.Idle) attackEstimator.Reset();    // 落ち着いたら、被弾の記憶はリセット
+        if (next == AIState.Idle) impactSourceEstimator.Reset();    // 落ち着いたら、被弾の記憶はリセット
 
         if (driver != null) driver.ResetPath();    // 状態が変わったら、古い経路を捨てるため
     }
@@ -908,7 +908,7 @@ public class TankController : MonoBehaviour, IHittable
     {
         if (isPlayer || isDead) return;
 
-        if (!attackEstimator.TryRegister(impactDirection, firstHitUncertainty, uncertaintyDecay, minHitUncertainty,
+        if (!impactSourceEstimator.TryRegister(impactDirection, firstHitUncertainty, uncertaintyDecay, minHitUncertainty,
                                          out Vector3 estimated)) return;
         alertDirection = estimated;
         Debug.DrawRay(transform.position + Vector3.up * 2f, alertDirection * 20f, Color.magenta, 3f);
@@ -1301,7 +1301,7 @@ public class TankController : MonoBehaviour, IHittable
 
         phaseTimer += Time.deltaTime;
         bool canSee = vision != null && vision.canSee;
-        bool reloading = shooter.IsReloading();
+        bool reloading = launcher.IsReloading();
 
         Vector3 toDest = phaseDest - transform.position;
         toDest.y = 0f;
@@ -1350,7 +1350,7 @@ public class TankController : MonoBehaviour, IHittable
                     return false;
                 }
                 driver.ResetPath();
-                MoveTank(0f, 0f, true);    // 隠れて待つ（強くブレーキ）
+                Move(0f, 0f, true);    // 隠れて待つ（強くブレーキ）
                 return true;
 
             case EngagePhase.Advance:
@@ -1541,7 +1541,7 @@ public class TankController : MonoBehaviour, IHittable
         // 砲身の付け根の高さと、付け根から砲口までの長さ
         float trunnionHeight = barrel.transform.position.y - transform.position.y;
         float barrelLength = Vector3.Distance(barrel.transform.position, firePoint.transform.position);
-        float speed = shooter.GetBulletSpeed();
+        float speed = launcher.GetProjectileSpeed();
 
         // 砲口の位置は砲身の角度で変わり、角度は砲口の位置で変わる。数回繰り返して収束させる
         float world = 0f;    // 水平から見た上向きの角度(ラジアン)
@@ -1677,7 +1677,7 @@ public class TankController : MonoBehaviour, IHittable
     }
 
     // 物理(TankLocomotion)で動かす車両の移動。入力を渡すだけで、位置や向きは物理が決める
-    private void MoveTankPhysics(float x, float z, bool brake)
+    private void MoveWithLocomotion(float x, float z, bool brake)
     {
         if (!isPlayer && driver != null)
         {
@@ -2115,10 +2115,10 @@ public class TankController : MonoBehaviour, IHittable
                 float escape = EscapeInput(blocker);
                 if (Mathf.Abs(escape) > 0.01f)
                 {
-                    MoveTank(0f, LimitSpeedByTraffic(escape));
+                    Move(0f, LimitSpeedByTraffic(escape));
                     return;
                 }
-                MoveTank(0f, 0f, true);    // 離れられない(譲る側ではない)ときは、待つ
+                Move(0f, 0f, true);    // 離れられない(譲る側ではない)ときは、待つ
                 return;
             }
         }
@@ -2136,7 +2136,7 @@ public class TankController : MonoBehaviour, IHittable
                 if (Mathf.Abs(angle) > 3f) x = Mathf.Clamp(angle / 20f, -1f, 1f);
             }
         }
-        MoveTank(x, zl);
+        Move(x, zl);
     }
 
     private int TrafficPriority(TankController t)
@@ -2266,7 +2266,7 @@ public class TankController : MonoBehaviour, IHittable
             else
             {
                 driver.ResetPath();
-                MoveTank(0f, LimitSpeedByTraffic(-recoverReverseSpeed / vehicleData.maxSpeed));    // 後ろの車両には、近づきすぎない
+                Move(0f, LimitSpeedByTraffic(-recoverReverseSpeed / vehicleData.maxSpeed));    // 後ろの車両には、近づきすぎない
                 return true;
             }
         }
@@ -2276,7 +2276,7 @@ public class TankController : MonoBehaviour, IHittable
             recoverTimer += Time.deltaTime;
             if (recoverTimer < recoverHoldTime)
             {
-                MoveTank(0f, 0f, true);
+                Move(0f, 0f, true);
                 return true;
             }
             // 待ち終わり: 通常の動きに戻す(やり直し)
@@ -2338,7 +2338,7 @@ public class TankController : MonoBehaviour, IHittable
         recoverState = Recover.Back;
         driver.ResetPath();
         Debug.Log($"[渋滞] {name} 後退{recoverBackDist:F1}m 相手={corridorBlocker.name} 譲る側={yielder} 試行{recoverAttempts} 相手との隙間={selfId.DistanceTo(corridorBlocker):F1}m");
-        MoveTank(0f, 0f, true);
+        Move(0f, 0f, true);
         return true;
     }
 
@@ -2476,7 +2476,7 @@ public class TankController : MonoBehaviour, IHittable
                         return true;
                     }
                     driver.ResetPath();
-                    MoveTank(0f, 0f, true);
+                    Move(0f, 0f, true);
                     return true;
                 }
 

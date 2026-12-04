@@ -137,8 +137,8 @@ public class GameManager : MonoBehaviour
         retryAction.performed += OnRetryPerformed;
         retryAction.Enable();
 
-        WeaponEvents.Fired += OnFired;
-        WeaponEvents.HostileHit += OnHostileHit;
+        ProjectileEvents.Fired += OnFired;
+        ProjectileEvents.HostileHit += OnHostileHit;
     }
 
     void OnDisable()
@@ -146,8 +146,8 @@ public class GameManager : MonoBehaviour
         retryAction.performed -= OnRetryPerformed;
         retryAction.Disable();
 
-        WeaponEvents.Fired -= OnFired;
-        WeaponEvents.HostileHit -= OnHostileHit;
+        ProjectileEvents.Fired -= OnFired;
+        ProjectileEvents.HostileHit -= OnHostileHit;
     }
 
     // 統計は、プレイヤーが撃った弾だけ数える
