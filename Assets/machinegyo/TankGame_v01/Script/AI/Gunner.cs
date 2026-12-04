@@ -25,7 +25,7 @@ public class Gunner
     private float lostTimer;
     private float noAssignTimer;
     private float nextSelfPickTime;
-    private VehicleIdentity pendingTarget;    // 自分で選んだ候補(まだ判断中)
+    private ActorIdentity pendingTarget;    // 自分で選んだ候補(まだ判断中)
     private float pendingSince;               // その候補を選び始めた時刻
 
     public Gunner(Transform body, VisionSensor sensor, TargetMemory memory, GunnerOrder initialOrder,
@@ -109,7 +109,7 @@ public class Gunner
         nextSelfPickTime = Time.time + 1f;
 
         // 同じ敵を、判断の遅れの間ずっと選び続けたときだけ、目標にする
-        VehicleIdentity pick = memory.PickSelfTarget(sensor);
+        ActorIdentity pick = memory.PickSelfTarget(sensor);
         if (pick != pendingTarget)
         {
             pendingTarget = pick;
@@ -117,7 +117,7 @@ public class Gunner
         }
 
         float decisionDelay = Mathf.Lerp(1f, 0.3f, memory.GunnerSkill);    // 熟練度から決める(0: 新兵 1秒、1: 熟練 0.3秒)
-        VehicleIdentity confirmed = (pick != null && Time.time - pendingSince >= decisionDelay) ? pick : null;
+        ActorIdentity confirmed = (pick != null && Time.time - pendingSince >= decisionDelay) ? pick : null;
         if (sensor.Target != (confirmed != null ? confirmed.transform : null))
         {
             sensor.SetTarget(confirmed);

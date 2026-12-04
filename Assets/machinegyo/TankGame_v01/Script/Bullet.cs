@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -71,7 +71,7 @@ public class BulletController : MonoBehaviour
         //// 撃たれた側に、被弾を知らせる（貫通でも跳弾でも、衝撃は感じる）。誤射では反応させない
         int targetTeamId = target.TeamId;
         if (targetTeamId >= 0 && shooterTeamId >= 0
-            && VehicleIdentity.GetRelation(shooterTeamId, targetTeamId) == Relation.Hostile)
+            && ActorIdentity.GetRelation(shooterTeamId, targetTeamId) == Relation.Hostile)
         {
             // 同じ対象（親）への接触は、1発につき1回だけ処理する
             if (notifiedTargets.Add(target))

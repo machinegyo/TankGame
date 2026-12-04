@@ -1,15 +1,18 @@
 ﻿using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 public enum Relation { Friendly, Neutral, Hostile }
 
-public class VehicleIdentity : MonoBehaviour
+public class ActorIdentity : MonoBehaviour
 {
     public int teamId = 0;        // プレイヤー側=0、敵=1 など
-    public string vehicleId;      // 護衛対象などに付ける名前。不要なら空
 
-    public static readonly List<VehicleIdentity> All = new List<VehicleIdentity>();
-    public static event System.Action<VehicleIdentity> Destroyed;
+    [FormerlySerializedAs("actorId")]
+    public string actorId;      // 護衛対象などに付ける名前。不要なら空
+
+    public static readonly List<ActorIdentity> All = new List<ActorIdentity>();
+    public static event System.Action<ActorIdentity> Destroyed;
     public bool IsDestroyed { get; private set; }    // 撃破されたか
 
     [Header("大きさ(回避に使う。車体の半分の幅と半分の長さ)")]
@@ -150,7 +153,7 @@ public class VehicleIdentity : MonoBehaviour
     }
 
     // 他の車両の占有範囲までの、おおよその最短距離(角と砲身の点で測る近似)
-    public float DistanceTo(VehicleIdentity o)
+    public float DistanceTo(ActorIdentity o)
     {
         float best = float.MaxValue;
         int n = FillSamples();
@@ -190,7 +193,7 @@ public class VehicleIdentity : MonoBehaviour
         }
     }
 
-    public static void NotifyDestroyed(VehicleIdentity victim)
+    public static void NotifyDestroyed(ActorIdentity victim)
     {
         victim.IsDestroyed = true;
         Destroyed?.Invoke(victim);

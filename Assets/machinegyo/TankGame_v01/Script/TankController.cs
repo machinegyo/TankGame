@@ -6,7 +6,7 @@ using UnityEngine.AI;
 public class TankController : MonoBehaviour, IHittable
 {
     // IHittable
-    public int TeamId => TryGetComponent(out VehicleIdentity id) ? id.teamId : -1;
+    public int TeamId => TryGetComponent(out ActorIdentity id) ? id.teamId : -1;
     public float ArmorThicknessMm => vehicleData.armorThicknessMm;
 
     // 共通
@@ -16,7 +16,6 @@ public class TankController : MonoBehaviour, IHittable
     public GameObject particleObject;
 
     private GunElevation barrel;
-    public SpawnManager spawnManager;       // スポーンマネージャーに敵の破壊を教えるため
 
     public Transform scopeAnchor;    // スコープ時のカメラ位置。TpsCameraのscopeTargetに入れているものと同じ物を、各車両で設定する
     public bool IsDead => isDead;
@@ -186,7 +185,7 @@ public class TankController : MonoBehaviour, IHittable
 
     private PathDriver driver;
     private TrackedLocomotion loco;    // 付いていれば、物理で動く。付いていなければ、従来の移動
-    private VehicleIdentity selfId;
+    private ActorIdentity selfId;
 
     [Header("車間距離")]
     public float trafficLookRange = 200f;     // この距離より先の車両は見ない(最高速度での制動距離より長くする)
@@ -224,7 +223,7 @@ public class TankController : MonoBehaviour, IHittable
     private float dbgRawX, dbgRawZ;    // Drive が出した入力(車間距離の制限の前)
     private bool dbgHasDest;           // 移動先があったか
     private float stallTimer = 0f;
-    private VehicleIdentity dbgBlocker;
+    private ActorIdentity dbgBlocker;
     private float dbgBlockerAlong, dbgBlockerSide, dbgBlockerAllowed;
     private string dbgPickInfo = "";
 
@@ -251,14 +250,14 @@ public class TankController : MonoBehaviour, IHittable
     private float recoverCooldownUntil = 0f;
     private float unblockedTime = 0f;
     private int recoverAttempts = 0;
-    private VehicleIdentity corridorBlocker;    // 進路を塞いでいる、一番近い車両
+    private ActorIdentity corridorBlocker;    // 進路を塞いでいる、一番近い車両
 
     [Header("その場旋回の事前確認")]
     public float pivotBlockDelay = 1.5f;       // 旋回できない状態が、この秒数続いたら、押しのけ要求・後退に進む
     public float pivotPivotRegionMargin = 0.3f;    // 旋回の円に足す余裕(m)
 
     private float pivotBlockedTimer = 0f;
-    private VehicleIdentity pivotBlocker;
+    private ActorIdentity pivotBlocker;
     public bool dbgPivotBlocked;    // 確認用
 
     [Header("別経路(後退してもだめなとき、塞いでいる車両を回る中継点を使う)")]
@@ -272,7 +271,7 @@ public class TankController : MonoBehaviour, IHittable
     private float viaTimer = 0f;
     private Vector3 lastDest;
     private bool hasLastDest = false;
-    private VehicleIdentity recoverBlocker;
+    private ActorIdentity recoverBlocker;
 
     [Header("押しのけ要求(止まっている味方に、脇へ寄ってもらう)")]
     public float yieldRequestWait = 6f;       // 要求した後、相手が動くのを待つ秒数。過ぎたら、自分が下がる
@@ -304,7 +303,7 @@ public class TankController : MonoBehaviour, IHittable
         public float oMin, oMax;   // 基準の線に対する、相手の横の範囲(右が+)。砲身を含む
         public float dist;         // 自分の前端から、相手の手前の端までの距離(進行方向)。0以上
         public float allowed;      // 許される速さ(m/s)
-        public VehicleIdentity who;
+        public ActorIdentity who;
     }
     private readonly List<Obst> obstBuffer = new List<Obst>();
     private readonly List<float> offsetCandidates = new List<float>();
@@ -372,7 +371,7 @@ public class TankController : MonoBehaviour, IHittable
 
         coverRayMask = ~LayerMask.GetMask("Vehicle");
         loco = GetComponent<TrackedLocomotion>();
-        selfId = GetComponent<VehicleIdentity>();
+        selfId = GetComponent<ActorIdentity>();
         if (selfId != null && firePoint != null) selfId.SetGunLengthFromMuzzle(firePoint.transform.position);
     }
 
@@ -738,8 +737,8 @@ public class TankController : MonoBehaviour, IHittable
             // 破壊
             isDead = true;
 
-            VehicleIdentity id = GetComponent<VehicleIdentity>();
-            if (id != null) VehicleIdentity.NotifyDestroyed(id);
+            ActorIdentity id = GetComponent<ActorIdentity>();
+            if (id != null) ActorIdentity.NotifyDestroyed(id);
             Destroy(gameObject);
             Instantiate(particleObject, this.transform.position, Quaternion.identity);
 
@@ -768,14 +767,14 @@ public class TankController : MonoBehaviour, IHittable
         int n = Physics.SphereCastNonAlloc(fp.position, friendlyCheckRadius, fp.forward, fireLineHits,
                                            maxFireDistance, ~0, QueryTriggerInteraction.Ignore);
         float nearest = float.MaxValue;
-        VehicleIdentity nearestId = null;
+        ActorIdentity nearestId = null;
         bool nearestIsOther = false;
 
         for (int i = 0; i < n; i++)
         {
             RaycastHit h = fireLineHits[i];
             if (h.collider == null || h.distance <= 0f) continue;    // 距離0は、砲口が最初から重なっているもの(自車の砲身など)
-            VehicleIdentity id = h.collider.GetComponentInParent<VehicleIdentity>();
+            ActorIdentity id = h.collider.GetComponentInParent<ActorIdentity>();
             if (id == selfId) continue;                              // 自分自身は無視
             if (h.distance < nearest)
             {
@@ -786,7 +785,7 @@ public class TankController : MonoBehaviour, IHittable
         }
 
         if (!nearestIsOther || nearestId == null) return false;
-        return VehicleIdentity.GetRelation(selfId.teamId, nearestId.teamId) == Relation.Friendly;
+        return ActorIdentity.GetRelation(selfId.teamId, nearestId.teamId) == Relation.Friendly;
     }
 
     // 狙う座標へ向けて砲身の目標を更新し、その向きに砲身が揃っているかを返す
@@ -1740,7 +1739,7 @@ public class TankController : MonoBehaviour, IHittable
         public float dist;      // 自分の前端から、相手の手前の端までの距離(進行方向)。負なら、横に並んでいる
         public float allowed;   // 許される速さ(m/s)
         public bool oncoming;   // こちらへ向かってくるAI車両
-        public VehicleIdentity who;
+        public ActorIdentity who;
     }
 
     // origin から dir の向きに見て、進路上(と、すぐ横)の車両のうち、速度の上限が一番低いものを返す。砲身を含む占有範囲で測る
@@ -1758,7 +1757,7 @@ public class TankController : MonoBehaviour, IHittable
         float bestAllowed = float.MaxValue;
         bool found = false;
 
-        foreach (VehicleIdentity other in VehicleIdentity.All)
+        foreach (ActorIdentity other in ActorIdentity.All)
         {
             if (other == null || other == selfId) continue;
 
@@ -1842,7 +1841,7 @@ public class TankController : MonoBehaviour, IHittable
         float selfFront = selfId.Support(dir);
         float selfRear = selfId.Support(-dir);
 
-        foreach (VehicleIdentity other in VehicleIdentity.All)
+        foreach (ActorIdentity other in ActorIdentity.All)
         {
             if (other == null || other == selfId) continue;
 
@@ -2065,20 +2064,20 @@ public class TankController : MonoBehaviour, IHittable
                          $"| メッシュ上={(driver != null && driver.IsWalkableXZ(transform.position))} 速度={currentSpeed:F2}", ctx);
     }
 
-    private static float SweptRadius(VehicleIdentity v)
+    private static float SweptRadius(ActorIdentity v)
     {
         return Mathf.Sqrt(v.halfWidth * v.halfWidth + v.halfLength * v.halfLength);    // その場で旋回したときに、角が掃く半径
     }
 
     // 周りの車両の占有範囲が、自分の旋回の円(砲身の先端まで)の外にあるか。塞いでいる、一番近い車両も返す
-    private bool CanPivotHere(out VehicleIdentity blocker)
+    private bool CanPivotHere(out ActorIdentity blocker)
     {
         blocker = null;
         if (selfId == null) return true;
         float r = selfId.ReachRadius() + pivotPivotRegionMargin;
         Vector3 c = transform.position;
         float best = float.MaxValue;
-        foreach (VehicleIdentity other in VehicleIdentity.All)
+        foreach (ActorIdentity other in ActorIdentity.All)
         {
             if (other == null || other == selfId) continue;
             Vector3 d = other.transform.position - c;
@@ -2105,7 +2104,7 @@ public class TankController : MonoBehaviour, IHittable
         dbgPivotBlocked = false;
         if (pivotingNow && wantsTurn && Mathf.Abs(zl) < 0.05f)
         {
-            if (!CanPivotHere(out VehicleIdentity blocker))
+            if (!CanPivotHere(out ActorIdentity blocker))
             {
                 dbgPivotBlocked = true;
                 pivotBlocker = blocker;
@@ -2171,7 +2170,7 @@ public class TankController : MonoBehaviour, IHittable
         float selfL = selfId.Support(-right) + 0.3f;
         float free = want;
 
-        foreach (VehicleIdentity other in VehicleIdentity.All)
+        foreach (ActorIdentity other in ActorIdentity.All)
         {
             if (other == null || other == selfId) continue;
 
@@ -2221,7 +2220,7 @@ public class TankController : MonoBehaviour, IHittable
         // 旋回できないまま続いたら、塞いでいる車両に脇へ寄ってもらう(優先が低い側が譲る)。だめなら、旋回の円が空くまで下がる
         if (recoverState == Recover.None && pivotBlockedTimer >= pivotBlockDelay && pivotBlocker != null && Time.time >= recoverCooldownUntil)
         {
-            VehicleIdentity pb = pivotBlocker;
+            ActorIdentity pb = pivotBlocker;
             TankController pbt = pb.GetComponent<TankController>();
             bool pbYielder = IsYielder(pbt);
 
@@ -2356,8 +2355,8 @@ public class TankController : MonoBehaviour, IHittable
         if (yieldState != YieldState.None || Time.time < yieldCooldownUntil) return false;
         if (state != AIState.Idle || recoverState != Recover.None) return false;
 
-        VehicleIdentity rid = requester.GetComponent<VehicleIdentity>();
-        if (rid == null || VehicleIdentity.GetRelation(selfId.teamId, rid.teamId) != Relation.Friendly) return false;
+        ActorIdentity rid = requester.GetComponent<ActorIdentity>();
+        if (rid == null || ActorIdentity.GetRelation(selfId.teamId, rid.teamId) != Relation.Friendly) return false;
 
         bool stationary = routine == Routine.Hold || (routine == Routine.Patrol && routineArrived);
         if (!stationary) return false;
@@ -2376,7 +2375,7 @@ public class TankController : MonoBehaviour, IHittable
     }
 
     // 要求した車両の進路から外れる、脇の位置を探す。到達でき、他の車両とぶつからない点だけ
-    private bool TryPickPullOverSpot(TankController requester, VehicleIdentity rid, out Vector3 spot)
+    private bool TryPickPullOverSpot(TankController requester, ActorIdentity rid, out Vector3 spot)
     {
         spot = Vector3.zero;
         Vector3 dirR = requester.TravelDirection();
@@ -2406,7 +2405,7 @@ public class TankController : MonoBehaviour, IHittable
                 if (!driver.IsReachable(transform.position, snapped)) continue;
 
                 bool free = true;
-                foreach (VehicleIdentity other in VehicleIdentity.All)
+                foreach (ActorIdentity other in ActorIdentity.All)
                 {
                     if (other == null || other == selfId) continue;
                     Vector3 d = other.transform.position - snapped;
@@ -2597,7 +2596,7 @@ public class TankController : MonoBehaviour, IHittable
     }
 
     // 塞いでいる車両の周囲に中継点の候補を置き、「自分 → 中継点 → 目的地」の経路が、どちらも引けて、相手の近くを通らないものを探す
-    private bool TryPlanDetour(VehicleIdentity blocker, Vector3 goal, out Vector3 via)
+    private bool TryPlanDetour(ActorIdentity blocker, Vector3 goal, out Vector3 via)
     {
         via = Vector3.zero;
         if (driver == null || selfId == null) return false;
@@ -2633,7 +2632,7 @@ public class TankController : MonoBehaviour, IHittable
         return found;
     }
 
-    private bool TryStartDetour(VehicleIdentity blocker)
+    private bool TryStartDetour(ActorIdentity blocker)
     {
         if (recoverAttempts < detourAfterAttempts || !hasLastDest || viaActive) return false;
         if (blocker == null) return false;    // 相手がいなくなっていれば、何もしない
@@ -2654,7 +2653,7 @@ public class TankController : MonoBehaviour, IHittable
     }
 
     // 旋回できないとき、相手から離れるための前後入力(前進が+)。0なら、動かずに待つ
-    private float EscapeInput(VehicleIdentity blocker)
+    private float EscapeInput(ActorIdentity blocker)
     {
         if (blocker == null || selfId == null) return 0f;
 
@@ -2683,7 +2682,7 @@ public class TankController : MonoBehaviour, IHittable
         if (driver == null) return 0f;
         Vector3 p = transform.position + dir * (selfId.Support(dir) + distance);
         if (!driver.IsWalkableXZ(p)) return 0f;
-        foreach (VehicleIdentity other in VehicleIdentity.All)
+        foreach (ActorIdentity other in ActorIdentity.All)
         {
             if (other == null || other == selfId) continue;
             if (other.DistanceFromPoint(p) < 0.5f) return 0f;

@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -76,7 +76,7 @@ public class PlayerController : MonoBehaviour
     private List<TankController> GetAliveAllies(int teamId)
     {
         var list = new List<TankController>();
-        foreach (VehicleIdentity v in VehicleIdentity.All)
+        foreach (ActorIdentity v in ActorIdentity.All)
         {
             if (v == null || v.teamId != teamId) continue;
             TankController t = v.GetComponent<TankController>();
@@ -110,7 +110,7 @@ public class PlayerController : MonoBehaviour
 
     private void PossessNextAlly()
     {
-        VehicleIdentity me = possessed.GetComponent<VehicleIdentity>();
+        ActorIdentity me = possessed.GetComponent<ActorIdentity>();
         if (me == null) return;
 
         List<TankController> allies = GetAliveAllies(me.teamId);
@@ -125,7 +125,7 @@ public class PlayerController : MonoBehaviour
     {
         if (!autoSwitchOnDeath || dead != possessed) return false;
 
-        VehicleIdentity me = dead.GetComponent<VehicleIdentity>();
+        ActorIdentity me = dead.GetComponent<ActorIdentity>();
         if (me == null) return false;
 
         TankController best = null;

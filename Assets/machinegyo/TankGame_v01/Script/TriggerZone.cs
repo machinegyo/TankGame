@@ -1,5 +1,6 @@
 ﻿using UnityEngine;
 using UnityEngine.Events;
+using UnityEngine.Serialization;
 
 public class TriggerZone : MonoBehaviour
 {
@@ -8,7 +9,8 @@ public class TriggerZone : MonoBehaviour
     public int teamId = 0;          // anyTeam がOFFのとき、このチームの車両だけ反応する
 
     [Header("個体で絞り込む（空なら、チームだけで判定）")]
-    public string vehicleId;        // 指定すると、その vehicleId の車両だけが反応する。チーム設定は無視される
+    [FormerlySerializedAs("actorId")]
+    public string actorId;        // 指定すると、その actorId の車両だけが反応する。チーム設定は無視される
 
     [Header("一度だけ発動するか")]
     public bool triggerOnce = true;
@@ -21,12 +23,12 @@ public class TriggerZone : MonoBehaviour
     {
         if (triggerOnce && hasTriggered) return;
 
-        VehicleIdentity v = other.GetComponentInParent<VehicleIdentity>();
+        ActorIdentity v = other.GetComponentInParent<ActorIdentity>();
         if (v == null) return;
 
-        if (!string.IsNullOrEmpty(vehicleId))
+        if (!string.IsNullOrEmpty(actorId))
         {
-            if (v.vehicleId != vehicleId) return;
+            if (v.actorId != actorId) return;
         }
         else if (!anyTeam && v.teamId != teamId)
         {

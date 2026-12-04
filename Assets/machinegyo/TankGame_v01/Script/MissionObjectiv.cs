@@ -33,9 +33,9 @@ public class MissionObjective : MonoBehaviour
             return;
         }
 
-        VehicleIdentity victim = tank.GetComponent<VehicleIdentity>();
+        ActorIdentity victim = tank.GetComponent<ActorIdentity>();
         if (victim == null) return;
-        if (VehicleIdentity.GetRelation(PlayerTeam, victim.teamId) != Relation.Hostile) return;
+        if (ActorIdentity.GetRelation(PlayerTeam, victim.teamId) != Relation.Hostile) return;
 
         if (byPlayer && GameManager.instance != null) GameManager.instance.killCount++;
 
@@ -46,16 +46,15 @@ public class MissionObjective : MonoBehaviour
     }
 
     // 撃破された個体(except)は、Destroyが次のフレームまで反映されないため、除いて数える
-    private int CountHostileAlive(VehicleIdentity except)
+    private int CountHostileAlive(ActorIdentity except)
     {
         int n = 0;
-        foreach (VehicleIdentity v in VehicleIdentity.All)
+        foreach (ActorIdentity v in ActorIdentity.All)
         {
             if (v == null || v == except) continue;
-            if (VehicleIdentity.GetRelation(PlayerTeam, v.teamId) != Relation.Hostile) continue;
+            if (ActorIdentity.GetRelation(PlayerTeam, v.teamId) != Relation.Hostile) continue;
 
-            TankController t = v.GetComponent<TankController>();
-            if (t != null && t.IsDead) continue;    // 同じフレームに撃破済みの車両は、数えない
+            if (v.IsDestroyed) continue;    // 同じフレームに撃破済みのものは、数えない
 
             n++;
         }
@@ -89,10 +88,10 @@ public class MissionObjective : MonoBehaviour
     private bool AnyPlayerSideAlive()
     {
         int team = PlayerTeam;
-        foreach (VehicleIdentity v in VehicleIdentity.All)
+        foreach (ActorIdentity v in ActorIdentity.All)
         {
             if (v == null) continue;
-            if (VehicleIdentity.GetRelation(team, v.teamId) != Relation.Friendly) continue;
+            if (ActorIdentity.GetRelation(team, v.teamId) != Relation.Friendly) continue;
 
             TankController t = v.GetComponent<TankController>();
             if (t != null && t.IsDead) continue;
@@ -110,7 +109,7 @@ public class MissionObjective : MonoBehaviour
             PlayerController pc = PlayerController.Current;
             if (pc != null && pc.possessed != null)
             {
-                VehicleIdentity id = pc.possessed.GetComponent<VehicleIdentity>();
+                ActorIdentity id = pc.possessed.GetComponent<ActorIdentity>();
                 if (id != null) return id.teamId;
             }
             return playerTeamId;

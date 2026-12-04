@@ -34,7 +34,7 @@ public class VisionSensor : MonoBehaviour
     private bool hasAimPoint;
 
     private Transform target;
-    private VehicleIdentity myIdentity;
+    private ActorIdentity myIdentity;
     private TargetMemory memory;               // いれば、標的の決定は TargetMemory に任せる(車長と砲手で標的が食い違わないように)
     private Collider[] targetColliders;
     private float nextCheckTime;
@@ -42,12 +42,12 @@ public class VisionSensor : MonoBehaviour
     private readonly List<Vector3> points = new List<Vector3>();
     void Awake()
     {
-        myIdentity = GetComponentInParent<VehicleIdentity>();
+        myIdentity = GetComponentInParent<ActorIdentity>();
         memory = GetComponentInParent<TargetMemory>();
     }
 
     // TargetMemory から、標的を設定する。null なら標的なし(見えない扱い)
-    public void SetTarget(VehicleIdentity v)
+    public void SetTarget(ActorIdentity v)
     {
         hasAimPoint = false;
         if (v == null)
@@ -67,7 +67,7 @@ public class VisionSensor : MonoBehaviour
 
     // 標的とは関係なく、指定の車両が今見えるかを調べる(標的の選び直し用。呼び出しは間引くこと)
     // 見えたかどうかだけが要るので、中心が見えれば1本で、中心が隠れていても、最初に見えた点で打ち切る
-    public bool TestVisible(VehicleIdentity v)
+    public bool TestVisible(ActorIdentity v)
     {
         if (v == null) return false;
         Collider[] cols = v.GetComponentsInChildren<Collider>();
@@ -87,12 +87,12 @@ public class VisionSensor : MonoBehaviour
         if (myIdentity == null) return;
 
         float best = float.MaxValue;
-        VehicleIdentity bestV = null;
+        ActorIdentity bestV = null;
 
-        foreach (VehicleIdentity v in VehicleIdentity.All)
+        foreach (ActorIdentity v in ActorIdentity.All)
         {
             if (v == null || v == myIdentity) continue;
-            if (VehicleIdentity.GetRelation(myIdentity.teamId, v.teamId) != Relation.Hostile) continue;
+            if (ActorIdentity.GetRelation(myIdentity.teamId, v.teamId) != Relation.Hostile) continue;
 
             float d = (v.transform.position - transform.position).sqrMagnitude;
             if (d < best) { best = d; bestV = v; }

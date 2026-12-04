@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -110,14 +110,14 @@ public class TargetMemory : MonoBehaviour
     private readonly List<Observation> gunnerObs = new List<Observation>();
 
     // 今の標的。手放したあとは null(記憶は残る)
-    public VehicleIdentity CurrentTarget => currentTarget;
+    public ActorIdentity CurrentTarget => currentTarget;
 
     // 自分と子のVisionSensorのうち、どれか1つでも目標が見えているか
     public bool AnySeeing => TryGetSeeingSensor(out _);
 
     private VisionSensor[] sensors;
-    private VehicleIdentity myIdentity;
-    private VehicleIdentity currentTarget;
+    private ActorIdentity myIdentity;
+    private ActorIdentity currentTarget;
     private bool targetAssigned;             // 標的を設定中か(標的がDestroyされて null になったことを見分けるため)
     private float targetLastSeen;           // 今の標的を、最後に見た時刻(被弾などの外部報告では更新しない)
     private float nextSelectTime;
@@ -126,14 +126,14 @@ public class TargetMemory : MonoBehaviour
     private float heightAbovePivot = 1.5f;    // 車体の中心が、基準位置(底面)よりどれだけ上か
 
     // 選び直し用の作業領域
-    private readonly List<VehicleIdentity> candidates = new List<VehicleIdentity>();
+    private readonly List<ActorIdentity> candidates = new List<ActorIdentity>();
     private readonly List<float> candidateDist = new List<float>();
 
     void Awake()
     {
         // 自分自身と、子オブジェクト（車長・砲手の目など）のセンサーを全部集める
         sensors = GetComponentsInChildren<VisionSensor>();
-        myIdentity = GetComponent<VehicleIdentity>();
+        myIdentity = GetComponent<ActorIdentity>();
         commanderSensor = GetComponent<VisionSensor>();
         nextSelectTime = Time.time + Random.Range(0f, 0.5f);
     }
@@ -221,7 +221,7 @@ public class TargetMemory : MonoBehaviour
             maxDist = curDist * switchDistanceRatio;
         }
 
-        VehicleIdentity chosen = FindNearestVisibleHostile(maxDist);
+        ActorIdentity chosen = FindNearestVisibleHostile(maxDist);
         if (chosen != null && chosen != currentTarget)
         {
             if (debugLog) Debug.Log($"{name}: 標的を {chosen.name} に変更", this);
@@ -230,14 +230,14 @@ public class TargetMemory : MonoBehaviour
     }
 
     // 対象として選べるか(認識しているか、実際に選ぶかは、別に判断する)
-    private bool IsTargetCandidate(VehicleIdentity v)
+    private bool IsTargetCandidate(ActorIdentity v)
     {
         return v != null && v != myIdentity && !v.IsDestroyed
-               && VehicleIdentity.GetRelation(myIdentity.teamId, v.teamId) == Relation.Hostile;
+               && ActorIdentity.GetRelation(myIdentity.teamId, v.teamId) == Relation.Hostile;
     }
 
     // 敵対車両のうち、近い順に maxCandidates 台まで視界を確認して、最初に見えたものを返す
-    private VehicleIdentity FindNearestVisibleHostile(float maxDist)
+    private ActorIdentity FindNearestVisibleHostile(float maxDist)
     {
         candidates.Clear();
         candidateDist.Clear();
@@ -247,7 +247,7 @@ public class TargetMemory : MonoBehaviour
         float limit = Mathf.Min(maxDist, range);
 
         Vector3 me = transform.position;
-        foreach (VehicleIdentity v in VehicleIdentity.All)
+        foreach (ActorIdentity v in ActorIdentity.All)
         {
             if (v == currentTarget || !IsTargetCandidate(v)) continue;
 
@@ -267,7 +267,7 @@ public class TargetMemory : MonoBehaviour
             }
         }
 
-        foreach (VehicleIdentity v in candidates)
+        foreach (ActorIdentity v in candidates)
         {
             foreach (VisionSensor s in sensors)
             {
@@ -277,7 +277,7 @@ public class TargetMemory : MonoBehaviour
         return null;
     }
 
-    private void SetTarget(VehicleIdentity v)
+    private void SetTarget(ActorIdentity v)
     {
         targetAssigned = v != null;
         currentTarget = v;
@@ -432,14 +432,14 @@ public class TargetMemory : MonoBehaviour
     }
 
     // 砲手が自分のセンサーで見えている敵から選ぶ(自由判断のとき)。車長の割り当ては使わない。近い順に、見えているものを返す
-    public VehicleIdentity PickSelfTarget(VisionSensor gunner)
+    public ActorIdentity PickSelfTarget(VisionSensor gunner)
     {
         if (gunner == null || myIdentity == null) return null;
 
-        VehicleIdentity best = null;
+        ActorIdentity best = null;
         float bestDist = float.MaxValue;
 
-        foreach (VehicleIdentity v in VehicleIdentity.All)
+        foreach (ActorIdentity v in ActorIdentity.All)
         {
             if (!IsTargetCandidate(v)) continue;
 
