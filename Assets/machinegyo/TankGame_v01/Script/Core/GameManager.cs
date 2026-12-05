@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
@@ -137,8 +137,8 @@ public class GameManager : MonoBehaviour
         retryAction.performed += OnRetryPerformed;
         retryAction.Enable();
 
-        ProjectileEvents.Fired += OnFired;
-        ProjectileEvents.HostileHit += OnHostileHit;
+        ProjectileEvents.Triggered += OnTriggered;
+        ProjectileEvents.Hit += OnHit;
     }
 
     void OnDisable()
@@ -146,19 +146,19 @@ public class GameManager : MonoBehaviour
         retryAction.performed -= OnRetryPerformed;
         retryAction.Disable();
 
-        ProjectileEvents.Fired -= OnFired;
-        ProjectileEvents.HostileHit -= OnHostileHit;
+        ProjectileEvents.Triggered -= OnTriggered;
+        ProjectileEvents.Hit -= OnHit;
     }
 
     // 統計は、プレイヤーが撃った弾だけ数える
-    private void OnFired(int teamId, bool firedByPlayer)
+    private void OnTriggered(int teamId, bool triggeredByPlayer)
     {
-        if (firedByPlayer) shotCount++;
+        if (triggeredByPlayer) shotCount++;
     }
 
-    private void OnHostileHit(int teamId, bool firedByPlayer)
+    private void OnHit(int teamId, bool triggeredByPlayer)
     {
-        if (firedByPlayer) hitCount++;
+        if (triggeredByPlayer) hitCount++;
     }
 
     private void OnRetryPerformed(InputAction.CallbackContext context)

@@ -70,9 +70,6 @@ public class SpawnManager : MonoBehaviour
                 // スポーンポイントの周囲に他の敵がいないか確認
                 if (!IsSameTeamNearby(spawnPoint.position))
                 {
-                    // 敵の生成
-                    //GameObject actor = Instantiate(spawnPrefab, spawnPoint.position, spawnPoint.rotation);
-
                     //スポーンポイントに最も近いNavMesh上の座標に敵を生成
                     NavMeshHit navHit;
                     if (NavMesh.SamplePosition(spawnPoint.position, out navHit, 50.0f, NavMesh.AllAreas))
@@ -89,19 +86,6 @@ public class SpawnManager : MonoBehaviour
             }
         }
     }
-
-    //public void EnemyDestroyed()
-    //{
-    //    // 撃破時に総数を再カウント
-    //    UpdateAliveCount();
-    //    aliveCount--;
-    //    Debug.Log("aliveCount: " + aliveCount);
-
-    //    if (aliveCount <= 0)
-    //    {
-    //        GameManager.instance.Victory();
-    //    }
-    //}
 
     // スポーンポイントをランダムに選択
     private Transform GetRandomSpawnPoint()

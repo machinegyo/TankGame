@@ -339,7 +339,7 @@ public class TargetMemory : MonoBehaviour
     }
 
     [Header("熟練度")]
-    [Range(0f, 1f)] public float commanderSkill = 0.5f;    // 車長の熟練度。0: 新兵、1: 熟練。人間の反応や判断の範囲の中で、値を決める
+    [Range(0f, 1f)] public float commanderSkill = 0.5f;    // 車長の熟練度。0: 未熟、1: 熟練。人間の反応や判断の範囲の中で、値を決める
     [Range(0f, 1f)] public float gunnerSkill = 0.5f;       // 砲手の熟練度。同じ見方
 
     public float GunnerSkill => gunnerSkill;

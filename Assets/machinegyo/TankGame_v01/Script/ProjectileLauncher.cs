@@ -1,9 +1,9 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 //射撃を行いたいタイミングで Fire() メソッドを呼び出し、装填中でなければ射撃
 public class ProjectileLauncher
 {
-    public GameObject firePoint;
+    public GameObject startPoint;
     private BulletData currentBullet;
     private float reloadTime;
     private bool isReloading;
@@ -11,10 +11,10 @@ public class ProjectileLauncher
     private float totalReloadTime;    // 装填時間リセット
     private GameObject muzzleFlashPrefab;
 
-    public ProjectileLauncher(BulletData bulletData, GameObject firePoint, float reloadTime, GameObject muzzleFlashPrefab)
+    public ProjectileLauncher(BulletData bulletData, GameObject startPoint, float reloadTime, GameObject muzzleFlashPrefab)
     {
         this.currentBullet = bulletData;
-        this.firePoint = firePoint;
+        this.startPoint = startPoint;
         this.reloadTime = reloadTime;
         this.muzzleFlashPrefab = muzzleFlashPrefab;
         isReloading = false;
@@ -31,7 +31,7 @@ public class ProjectileLauncher
         return 0.0f; // もしくはデフォルトの速度を返す
     }
 
-    public bool Fire(int teamId, bool firedByPlayer)
+    public bool Fire(int teamId, bool triggeredByPlayer)
     {
         if (isReloading) return false;
 
@@ -43,11 +43,11 @@ public class ProjectileLauncher
 
         GameObject bullet = GameObject.Instantiate(
             currentBullet.bulletPrefab,
-            firePoint.transform.position,
-            firePoint.transform.rotation
+            startPoint.transform.position,
+            startPoint.transform.rotation
         );
         Rigidbody rb = bullet.GetComponent<Rigidbody>();
-        rb.AddForce(firePoint.transform.forward * currentBullet.speed, ForceMode.VelocityChange);
+        rb.AddForce(startPoint.transform.forward * currentBullet.speed, ForceMode.VelocityChange);
 
         PlayMuzzleFlash();
 
@@ -58,13 +58,13 @@ public class ProjectileLauncher
         if (bc != null)
         {
             bc.shooterTeamId = teamId;
-            bc.firedByPlayer = firedByPlayer;
+            bc.triggerdByPlayer = triggeredByPlayer;
             bc.mass = currentBullet.mass;       // 貫通計算用の質量
             bc.caliber = currentBullet.caliber; // 貫通計算用の口径
             bc.damage = currentBullet.damage;
         }
 
-        ProjectileEvents.NotifyFired(teamId, firedByPlayer);
+        ProjectileEvents.NotifyTriggered(teamId, triggeredByPlayer);
 
         return true;
     }
@@ -76,8 +76,8 @@ public class ProjectileLauncher
 
         GameObject flash = GameObject.Instantiate(
             muzzleFlashPrefab,
-            firePoint.transform.position,
-            firePoint.transform.rotation
+            startPoint.transform.position,
+            startPoint.transform.rotation
         );
         ParticleSystem ps = flash.GetComponent<ParticleSystem>();
         float duration = ps != null ? ps.main.duration : 1.0f;

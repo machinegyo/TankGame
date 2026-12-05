@@ -28,7 +28,7 @@ public class BulletController : MonoBehaviour
 
 
     public int shooterTeamId = -1;    // 撃ったチーム。不明なら-1
-    public bool firedByPlayer = false;    // 発射の瞬間に、プレイヤー操作の車両から撃たれたか（カウント用）
+    public bool triggerdByPlayer = false;    // 発射の瞬間に、プレイヤー操作の車両から撃たれたか（カウント用）
 
     public GameObject particleObject;
 
@@ -68,17 +68,16 @@ public class BulletController : MonoBehaviour
 
         if (target == null) return;
 
-        //// 撃たれた側に、被弾を知らせる（貫通でも跳弾でも、衝撃は感じる）。誤射では反応させない
-        int targetTeamId = target.TeamId;
-        if (targetTeamId >= 0 && shooterTeamId >= 0
-            && ActorIdentity.GetRelation(shooterTeamId, targetTeamId) == Relation.Hostile)
+        // 撃たれた側に、被弾を知らせる（貫通でも跳弾でも、衝撃は感じる）。誤射では反応させない
+        if (target.TeamId >= 0 && shooterTeamId >= 0
+            && ActorIdentity.GetRelation(shooterTeamId, target.TeamId) == Relation.Hostile)
         {
             // 同じ対象（親）への接触は、1発につき1回だけ処理する
             if (notifiedTargets.Add(target))
             {
                 target.OnAttacked(transform.forward);
 
-                ProjectileEvents.NotifyHostileHit(shooterTeamId, firedByPlayer);
+                ProjectileEvents.NotifyHit(shooterTeamId, triggerdByPlayer);
             }
         }
 
@@ -110,7 +109,7 @@ public class BulletController : MonoBehaviour
             // 通り抜けた面（コライダー）の中にいる間だけ、その面との衝突を無視する
             IgnoreCollider(collision.collider);
 
-            target.OnBulletHit(damage, firedByPlayer);
+            target.OnBulletHit(damage, triggerdByPlayer);
             Instantiate(particleObject, contact.point, Quaternion.identity);
 
             // 装甲を抜くのに使ったエネルギー分を差し引く

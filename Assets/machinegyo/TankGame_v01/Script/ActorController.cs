@@ -12,7 +12,7 @@ public class ActorController : MonoBehaviour, IHittable
     // 共通
     private ProjectileLauncher launcher;
     public GameObject bulletPrefab;
-    public GameObject firePoint;
+    public GameObject startPoint;
     public GameObject particleObject;
 
     private GunElevation barrel;
@@ -33,7 +33,7 @@ public class ActorController : MonoBehaviour, IHittable
     // NPCの挙動パラメーター
     private float stopDistance = 20.0f;     // ターゲットの追尾を停止する距離
     private float safeDistance = 5.0f;      // ターゲットが近すぎたら距離を置く距離
-    private float maxFireDistance = 200.0f;  // 射撃可能距離
+    private float maxTriggerDistance = 200.0f;  // 射撃可能距離
 
     //private float separationDistanceThreshold = 30.0f;  // 分離を始める距離の閾値
     public float agentSpeed = 15.0f;                    // エージェントの移動速度
@@ -75,7 +75,7 @@ public class ActorController : MonoBehaviour, IHittable
     public float relocateArriveDistance = 6f;     // 着いたとみなす距離
     public float relocateMaxTime = 8f;            // 移動にかける最大の秒数
     public float relocateSpeedRatio = 0.6f;       // 移動の速度の割合
-    public float fireSpeedLimit = 4f;             // 停止射撃タイプは、この速度以下でないと撃たない
+    public float triggerSpeedLimit = 4f;             // 停止射撃タイプは、この速度以下でないと撃たない
     private EngagePhase phase = EngagePhase.Hold;
 
     private Vector3 phaseDest;
@@ -313,7 +313,7 @@ public class ActorController : MonoBehaviour, IHittable
     public bool edgeProbe = true;
 
     // プレイヤー用
-    private bool isFiringButton = false;  // Input用フラグ
+    private bool isTriggerButton = false;  // Input用フラグ
     private bool isDead = false;    // 勝敗判定用
 
     // Input System用
@@ -326,7 +326,7 @@ public class ActorController : MonoBehaviour, IHittable
         // vehicleDataの最初の武装(weapons[0])
         WeaponData weapon = vehicleData.weapons[0];
         BulletData bullet = weapon.compatibleBullets[weapon.defaultBulletIndex];
-        launcher = new ProjectileLauncher(bullet, firePoint, weapon.reloadTime, weapon.muzzleFlashPrefab);
+        launcher = new ProjectileLauncher(bullet, startPoint, weapon.reloadTime, weapon.muzzleFlashPrefab);
 
         currentHitPoint = vehicleData.hitPoint;
 
@@ -372,7 +372,7 @@ public class ActorController : MonoBehaviour, IHittable
         coverRayMask = ~LayerMask.GetMask("Vehicle");
         loco = GetComponent<TrackedLocomotion>();
         selfId = GetComponent<ActorIdentity>();
-        if (selfId != null && firePoint != null) selfId.SetGunLengthFromMuzzle(firePoint.transform.position);
+        if (selfId != null && startPoint != null) selfId.SetGunLengthFromMuzzle(startPoint.transform.position);
     }
 
     void FixedUpdate()
@@ -481,7 +481,7 @@ public class ActorController : MonoBehaviour, IHittable
         float x = moveInput.x;   // 旋回 (A/D)
         float z = moveInput.y;   // 前後 (W/S)
 
-        if (isFiringButton)
+        if (isTriggerButton)
         {
             launcher.Fire(TeamId, isPlayer);    // 発射
         }
@@ -518,7 +518,7 @@ public class ActorController : MonoBehaviour, IHittable
         Debug.DrawRay(lookAtPos, Vector3.forward, Color.blue);
 
         // 弾道計算して、届く場合は砲身を向ける
-        Vector3 muzzle = firePoint.transform.position;
+        Vector3 muzzle = startPoint.transform.position;
         if (Ballistics.TryGetLaunchDirection(muzzle, lookAtPos, launcher.GetProjectileSpeed(), out Vector3 aimDirection))
         {
             barrel.SetAimPosition(muzzle + aimDirection * 1000f);
@@ -552,7 +552,7 @@ public class ActorController : MonoBehaviour, IHittable
         {
             // 平時：砲塔と砲身は、車体の前方に戻しておく
             turret.SetAimPosition(transform.position + transform.forward * 100f);
-            barrel.SetAimPosition(firePoint.transform.position + transform.forward * 1000f);
+            barrel.SetAimPosition(startPoint.transform.position + transform.forward * 1000f);
         }
         else if (state != AIState.Idle && vision != null && gunner.TryGetAimPosition(out Vector3 aimPos))
         {
@@ -570,10 +570,10 @@ public class ActorController : MonoBehaviour, IHittable
                 BeginReaim(aimPos);
             }
 
-            bool inRange = Vector3.Distance(transform.position, aimPos) <= maxFireDistance;
+            bool inRange = Vector3.Distance(transform.position, aimPos) <= maxTriggerDistance;
 
-            bool slowEnough = engageStyle == EngageStyle.Chase || Time.time < chaseUntil || Mathf.Abs(currentSpeed) <= fireSpeedLimit;
-            if (state == AIState.Engage && aligned && inRange && gunner.IsLocked && slowEnough && !FriendlyInLineOfFire()
+            bool slowEnough = engageStyle == EngageStyle.Chase || Time.time < chaseUntil || Mathf.Abs(currentSpeed) <= triggerSpeedLimit;
+            if (state == AIState.Engage && aligned && inRange && gunner.IsLocked && slowEnough && !CheckLineObstruction()
                 && gunner.Order != GunnerOrder.Hold)
             {
                 if (launcher.Fire(TeamId, isPlayer)) { aimFailCount = 0; aimChaseTried = false; BeginRetreat(); }
@@ -729,26 +729,26 @@ public class ActorController : MonoBehaviour, IHittable
         return launcher;
     }
 
-    [Header("誤射防止")]
-    public float friendlyCheckRadius = 0.4f;    // 射線チェックの太さ(m)。弾の太さと、狙いのずれの余裕
-    private readonly RaycastHit[] fireLineHits = new RaycastHit[16];
+    [Header("クリアランス判定")]
+    public float checkRadius = 0.4f;    // 判定の太さ(m)、狙いのずれの余裕幅
+    private readonly RaycastHit[] castHits = new RaycastHit[16];
 
-    // 砲口の正面の射線上で、最初に当たるものが味方の車両なら true(撃たない)。地形や壁、標的が先なら false
-    private bool FriendlyInLineOfFire()
+    // 延長線上で、最初に接触する対象が同チームなら true(実行待機)。地形や壁、別チームが先なら false
+    private bool CheckLineObstruction()
     {
-        if (firePoint == null || selfId == null) return false;
+        if (startPoint == null || selfId == null) return false;
 
-        Transform fp = firePoint.transform;
-        int n = Physics.SphereCastNonAlloc(fp.position, friendlyCheckRadius, fp.forward, fireLineHits,
-                                           maxFireDistance, ~0, QueryTriggerInteraction.Ignore);
+        Transform fp = startPoint.transform;
+        int n = Physics.SphereCastNonAlloc(fp.position, checkRadius, fp.forward, castHits,
+                                           maxTriggerDistance, ~0, QueryTriggerInteraction.Ignore);
         float nearest = float.MaxValue;
         ActorIdentity nearestId = null;
         bool nearestIsOther = false;
 
         for (int i = 0; i < n; i++)
         {
-            RaycastHit h = fireLineHits[i];
-            if (h.collider == null || h.distance <= 0f) continue;    // 距離0は、砲口が最初から重なっているもの(自車の砲身など)
+            RaycastHit h = castHits[i];
+            if (h.collider == null || h.distance <= 0f) continue;    // 距離0は、始点が最初から重なっているもの(自身)
             ActorIdentity id = h.collider.GetComponentInParent<ActorIdentity>();
             if (id == selfId) continue;                              // 自分自身は無視
             if (h.distance < nearest)
@@ -766,7 +766,7 @@ public class ActorController : MonoBehaviour, IHittable
     // 狙う座標へ向けて砲身の目標を更新し、その向きに砲身が揃っているかを返す
     private bool AimBarrelAt(Vector3 aimPos)
     {
-        Vector3 muzzle = firePoint.transform.position;
+        Vector3 muzzle = startPoint.transform.position;
         if (!Ballistics.TryGetLaunchDirection(muzzle, aimPos, launcher.GetProjectileSpeed(), out Vector3 aimDirection))
         {
             aimOutOfLimits = false;
@@ -1102,11 +1102,11 @@ public class ActorController : MonoBehaviour, IHittable
 
         if (!holding)
         {
-            if (lineClear && dist <= maxFireDistance * holdRangeRatio) holding = true;
+            if (lineClear && dist <= maxTriggerDistance * holdRangeRatio) holding = true;
         }
         else
         {
-            if (noLineTimer >= holdLostSightTime || dist > maxFireDistance * holdResumeRatio) holding = false;
+            if (noLineTimer >= holdLostSightTime || dist > maxTriggerDistance * holdResumeRatio) holding = false;
         }
         return holding;
     }
@@ -1132,7 +1132,7 @@ public class ActorController : MonoBehaviour, IHittable
             if (!driver.IsReachable(transform.position, snapped)) continue;
 
             float d = Vector3.Distance(snapped, targetPos);
-            if (d > maxFireDistance * holdRangeRatio || d < safeDistance * 2f) continue;
+            if (d > maxTriggerDistance * holdRangeRatio || d < safeDistance * 2f) continue;
 
             point = snapped;
             return true;
@@ -1223,7 +1223,7 @@ public class ActorController : MonoBehaviour, IHittable
 
                 float dist = Vector3.Distance(p, targetPos);
                 if (dist < safeDistance * 2f) continue;
-                if (kind != SpotKind.Cover && dist > maxFireDistance * holdRangeRatio) continue;
+                if (kind != SpotKind.Cover && dist > maxTriggerDistance * holdRangeRatio) continue;
 
                 bool hullBlocked = IsBlocked(p + Vector3.up * hullHeight, targetPos, targetRoot);
                 bool turretBlocked = IsBlocked(p + Vector3.up * turretHeight, targetPos, targetRoot);
@@ -1335,7 +1335,7 @@ public class ActorController : MonoBehaviour, IHittable
                 }
                 // ハルダウン位置を目指しているとき以外は、射線が通ったらその場で止まって撃つ
                 if (!advanceIsHullDown && canSee
-                    && Vector3.Distance(transform.position, targetPos) <= maxFireDistance * holdRangeRatio)
+                    && Vector3.Distance(transform.position, targetPos) <= maxTriggerDistance * holdRangeRatio)
                 {
                     phase = EngagePhase.Hold;
                     return false;
@@ -1492,7 +1492,7 @@ public class ActorController : MonoBehaviour, IHittable
                 // 敗走では、射程と撃てるかを問わない
                 if (requireAim)
                 {
-                    if (dist > maxFireDistance * holdRangeRatio) continue;                // 射程から外れる点は使わない
+                    if (dist > maxTriggerDistance * holdRangeRatio) continue;                // 射程から外れる点は使わない
 
                     if (!AimFeasibleAt(snapped, threatPos, aimSpotMargin)) continue;    // ハルダウン・射撃位置は、撃てる位置だけ
                 }
@@ -1514,7 +1514,7 @@ public class ActorController : MonoBehaviour, IHittable
 
         // 砲身の付け根の高さと、付け根から砲口までの長さ
         float trunnionHeight = barrel.transform.position.y - transform.position.y;
-        float barrelLength = Vector3.Distance(barrel.transform.position, firePoint.transform.position);
+        float barrelLength = Vector3.Distance(barrel.transform.position, startPoint.transform.position);
         float speed = launcher.GetProjectileSpeed();
 
         // 砲口の位置は砲身の角度で変わり、角度は砲口の位置で変わる。数回繰り返して収束させる
@@ -1634,7 +1634,7 @@ public class ActorController : MonoBehaviour, IHittable
         else
         {
             moveInput = Vector2.zero;
-            isFiringButton = false;
+            isTriggerButton = false;
             isBraking = false;
             if (driver == null) driver = gameObject.AddComponent<PathDriver>();
             ChangeState(AIState.Idle);
@@ -1643,10 +1643,10 @@ public class ActorController : MonoBehaviour, IHittable
     }
 
     // PlayerController から、毎フレーム呼ばれる
-    public void SetPlayerInput(Vector2 move, bool fire, bool brake)
+    public void SetPlayerInput(Vector2 move, bool trigger, bool brake)
     {
         moveInput = move;
-        isFiringButton = fire;
+        isTriggerButton = trigger;
         isBraking = brake;
     }
 
