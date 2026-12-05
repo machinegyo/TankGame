@@ -24,7 +24,7 @@ public class ActorIdentity : MonoBehaviour
 
     [Header("砲身(車両同士の間隔に使う。地面の判定には使わない)")]
     public Transform turret;             // 砲塔。空なら、子の TurretTraverse を自動で探す
-    public bool autoGunLength = true;    // ONなら、砲塔の中心から startPoint までの距離を、砲身の長さにする
+    public bool autoGunLength = true;    // ONなら、砲塔の中心から emitPoint までの距離を、砲身の長さにする
     public float gunLength = 5.0f;       // 砲塔の中心から砲身の先端までの長さ(m)
     public float gunHalfWidth = 0.25f;   // 砲身の太さの半分(m)
     public bool drawFootprint = true;    // シーンビューに、占有範囲を描く(緑=車体、橙=砲身、水色=旋回で掃く円)

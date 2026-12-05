@@ -12,7 +12,7 @@ public class ActorController : MonoBehaviour, IHittable
     // 共通
     private ProjectileLauncher launcher;
     public GameObject bulletPrefab;
-    public GameObject startPoint;
+    public GameObject emitPoint;
     public GameObject particleObject;
 
     private GunElevation barrel;
@@ -326,7 +326,7 @@ public class ActorController : MonoBehaviour, IHittable
         // vehicleDataの最初の武装(weapons[0])
         WeaponData weapon = vehicleData.weapons[0];
         BulletData bullet = weapon.compatibleBullets[weapon.defaultBulletIndex];
-        launcher = new ProjectileLauncher(bullet, startPoint, weapon.reloadTime, weapon.muzzleFlashPrefab);
+        launcher = new ProjectileLauncher(bullet, emitPoint, weapon.reloadTime, weapon.muzzleFlashPrefab);
 
         currentHitPoint = vehicleData.hitPoint;
 
@@ -372,7 +372,7 @@ public class ActorController : MonoBehaviour, IHittable
         coverRayMask = ~LayerMask.GetMask("Vehicle");
         loco = GetComponent<TrackedLocomotion>();
         selfId = GetComponent<ActorIdentity>();
-        if (selfId != null && startPoint != null) selfId.SetGunLengthFromMuzzle(startPoint.transform.position);
+        if (selfId != null && emitPoint != null) selfId.SetGunLengthFromMuzzle(emitPoint.transform.position);
     }
 
     void FixedUpdate()
@@ -518,7 +518,7 @@ public class ActorController : MonoBehaviour, IHittable
         Debug.DrawRay(lookAtPos, Vector3.forward, Color.blue);
 
         // 弾道計算して、届く場合は砲身を向ける
-        Vector3 muzzle = startPoint.transform.position;
+        Vector3 muzzle = emitPoint.transform.position;
         if (Ballistics.TryGetLaunchDirection(muzzle, lookAtPos, launcher.GetProjectileSpeed(), out Vector3 aimDirection))
         {
             barrel.SetAimPosition(muzzle + aimDirection * 1000f);
@@ -552,7 +552,7 @@ public class ActorController : MonoBehaviour, IHittable
         {
             // 平時：砲塔と砲身は、車体の前方に戻しておく
             turret.SetAimPosition(transform.position + transform.forward * 100f);
-            barrel.SetAimPosition(startPoint.transform.position + transform.forward * 1000f);
+            barrel.SetAimPosition(emitPoint.transform.position + transform.forward * 1000f);
         }
         else if (state != AIState.Idle && vision != null && gunner.TryGetAimPosition(out Vector3 aimPos))
         {
@@ -736,9 +736,9 @@ public class ActorController : MonoBehaviour, IHittable
     // 延長線上で、最初に接触する対象が同チームなら true(実行待機)。地形や壁、別チームが先なら false
     private bool CheckLineObstruction()
     {
-        if (startPoint == null || selfId == null) return false;
+        if (emitPoint == null || selfId == null) return false;
 
-        Transform fp = startPoint.transform;
+        Transform fp = emitPoint.transform;
         int n = Physics.SphereCastNonAlloc(fp.position, checkRadius, fp.forward, castHits,
                                            maxTriggerDistance, ~0, QueryTriggerInteraction.Ignore);
         float nearest = float.MaxValue;
@@ -766,7 +766,7 @@ public class ActorController : MonoBehaviour, IHittable
     // 狙う座標へ向けて砲身の目標を更新し、その向きに砲身が揃っているかを返す
     private bool AimBarrelAt(Vector3 aimPos)
     {
-        Vector3 muzzle = startPoint.transform.position;
+        Vector3 muzzle = emitPoint.transform.position;
         if (!Ballistics.TryGetLaunchDirection(muzzle, aimPos, launcher.GetProjectileSpeed(), out Vector3 aimDirection))
         {
             aimOutOfLimits = false;
@@ -1514,7 +1514,7 @@ public class ActorController : MonoBehaviour, IHittable
 
         // 砲身の付け根の高さと、付け根から砲口までの長さ
         float trunnionHeight = barrel.transform.position.y - transform.position.y;
-        float barrelLength = Vector3.Distance(barrel.transform.position, startPoint.transform.position);
+        float barrelLength = Vector3.Distance(barrel.transform.position, emitPoint.transform.position);
         float speed = launcher.GetProjectileSpeed();
 
         // 砲口の位置は砲身の角度で変わり、角度は砲口の位置で変わる。数回繰り返して収束させる

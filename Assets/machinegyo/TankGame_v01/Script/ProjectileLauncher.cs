@@ -3,7 +3,7 @@
 //射撃を行いたいタイミングで Fire() メソッドを呼び出し、装填中でなければ射撃
 public class ProjectileLauncher
 {
-    public GameObject startPoint;
+    public GameObject emitPoint;
     private BulletData currentBullet;
     private float reloadTime;
     private bool isReloading;
@@ -11,10 +11,10 @@ public class ProjectileLauncher
     private float totalReloadTime;    // 装填時間リセット
     private GameObject muzzleFlashPrefab;
 
-    public ProjectileLauncher(BulletData bulletData, GameObject startPoint, float reloadTime, GameObject muzzleFlashPrefab)
+    public ProjectileLauncher(BulletData bulletData, GameObject emitPoint, float reloadTime, GameObject muzzleFlashPrefab)
     {
         this.currentBullet = bulletData;
-        this.startPoint = startPoint;
+        this.emitPoint = emitPoint;
         this.reloadTime = reloadTime;
         this.muzzleFlashPrefab = muzzleFlashPrefab;
         isReloading = false;
@@ -43,11 +43,11 @@ public class ProjectileLauncher
 
         GameObject bullet = GameObject.Instantiate(
             currentBullet.bulletPrefab,
-            startPoint.transform.position,
-            startPoint.transform.rotation
+            emitPoint.transform.position,
+            emitPoint.transform.rotation
         );
         Rigidbody rb = bullet.GetComponent<Rigidbody>();
-        rb.AddForce(startPoint.transform.forward * currentBullet.speed, ForceMode.VelocityChange);
+        rb.AddForce(emitPoint.transform.forward * currentBullet.speed, ForceMode.VelocityChange);
 
         PlayMuzzleFlash();
 
@@ -76,8 +76,8 @@ public class ProjectileLauncher
 
         GameObject flash = GameObject.Instantiate(
             muzzleFlashPrefab,
-            startPoint.transform.position,
-            startPoint.transform.rotation
+            emitPoint.transform.position,
+            emitPoint.transform.rotation
         );
         ParticleSystem ps = flash.GetComponent<ParticleSystem>();
         float duration = ps != null ? ps.main.duration : 1.0f;

@@ -280,7 +280,7 @@ GameObject:
   m_Component:
   - component: {fileID: 688909460406785568}
   m_Layer: 6
-  m_Name: firepoint
+  m_Name: emitPoint
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -686,9 +686,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TankController
   bulletPrefab: {fileID: 6752003465226529013, guid: 8731e8ea10d2ec64fae01e4b32b94453, type: 3}
-  firePoint: {fileID: 2620026648530056216}
+  emitPoint: {fileID: 2620026648530056216}
   particleObject: {fileID: 3558900739651054054, guid: a4bd60bd62bab8341a60828cd38e8de9, type: 3}
-  spawnManager: {fileID: 0}
   scopeAnchor: {fileID: 1019696561961198945}
   vehicleData: {fileID: 11400000, guid: 94569d6453ba0c34db526a2ca583f284, type: 2}
   agentSpeed: 15
@@ -708,7 +707,7 @@ MonoBehaviour:
   relocateArriveDistance: 6
   relocateMaxTime: 8
   relocateSpeedRatio: 0.6
-  fireSpeedLimit: 4
+  triggerSpeedLimit: 4
   hullFacingTolerance: 30
   backoffDistance: 20
   backoffConeAngle: 30
@@ -752,6 +751,10 @@ MonoBehaviour:
   - 40
   - 70
   - 100
+  gunnerOrder: 0
+  startWithSelfDecide: 0
+  allowGunnerSelfDecide: 0
+  noAssignFreeTime: 2
   gunnerAcquireTime: 1
   gunnerLockGrace: 0.3
   alertLookTime: 1.5
@@ -769,7 +772,49 @@ MonoBehaviour:
   trafficSideMargin: 0.8
   trafficLeadTrust: 0.7
   trafficLimitRatio: 1
+  avoidScanRange: 25
+  avoidMaxOffset: 5
+  detourMaxOffset: 10
+  detourDelay: 2
+  avoidApproachSlope: 0.4
+  avoidReturnSlope: 0.15
+  trafficOffset: 0
+  blockedTime: 0
+  avoidWindow: 12
+  trafficLimitMargin: 0.3
+  trafficPassBand: 3
+  trafficPassRange: 15
+  trafficPassSpeed: 6
+  dbgEdgeBraking: 0
+  trafficReactionTime: 0.4
+  trafficYawAllowance: 0.5
+  avoidPassedMargin: 0.5
+  recoverDelay: 3
+  recoverPatience: 4
+  recoverBackMargin: 1
+  recoverBackMax: 12
+  recoverReverseSpeed: 4
+  recoverHoldMin: 1
+  recoverHoldMax: 3
+  recoverMaxAttempts: 3
+  pivotBlockDelay: 1.5
+  pivotPivotRegionMargin: 0.3
+  dbgPivotBlocked: 0
+  detourRadiusExtra: 6
+  detourViaArrive: 7
+  detourViaMaxTime: 20
+  detourAfterAttempts: 1
+  yieldRequestWait: 6
+  yieldMoveMargin: 1.5
+  yieldMaxHold: 12
+  yieldPassDistance: 8
+  yieldCooldown: 5
+  stuckWindow: 3
+  stuckMoveMin: 0.5
+  stuckTurnMin: 5
+  stuckForgetTime: 20
   edgeProbe: 1
+  checkRadius: 0.4
 --- !u!195 &4601592079037477404
 NavMeshAgent:
   m_ObjectHideFlags: 0
@@ -827,6 +872,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TargetMemory
   maxPredictionTime: 3
   velocitySmoothing: 0.2
+  selectInterval: 1.5
+  lostReleaseTime: 4
+  switchDistanceRatio: 0.6
+  maxCandidates: 6
+  debugLog: 0
+  maxObservations: 8
+  observationForgetTime: 20
+  reportInterval: 2
+  cueLifetime: 10
+  associateRadius: 8
+  commanderSkill: 0.5
+  gunnerSkill: 0.5
 --- !u!114 &300668302873548718
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -840,9 +897,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::VehicleIdentity
   teamId: 1
-  vehicleId: 
+  actorId: 
   halfWidth: 1.4
   halfLength: 3
+  turret: {fileID: 0}
+  autoGunLength: 1
+  gunLength: 5
+  gunHalfWidth: 0.25
+  drawFootprint: 1
 --- !u!114 &3851577037309430006
 MonoBehaviour:
   m_ObjectHideFlags: 0
