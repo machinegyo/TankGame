@@ -6,7 +6,7 @@ using UnityEngine.InputSystem;
 [RequireComponent(typeof(Rigidbody))]
 public class TrackedLocomotion : MonoBehaviour
 {
-    [Header("車両データ(空なら、同じオブジェクトのTankControllerから取る)")]
+    [Header("車両データ(空なら、同じオブジェクトのActorControllerから取る)")]
     public VehicleData vehicleData;
 
     [Header("車体")]
@@ -83,7 +83,7 @@ public class TrackedLocomotion : MonoBehaviour
 
         if (vehicleData == null)
         {
-            TankController tc = GetComponent<TankController>();
+            ActorController tc = GetComponent<ActorController>();
             if (tc != null) vehicleData = tc.vehicleData;
         }
         if (vehicleData == null)

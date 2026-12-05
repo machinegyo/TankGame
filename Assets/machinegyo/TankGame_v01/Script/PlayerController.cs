@@ -7,7 +7,7 @@ public class PlayerController : MonoBehaviour
     public static PlayerController Current { get; private set; }
 
     public UnityEngine.InputSystem.PlayerInput playerInput;
-    public TankController possessed;    // 今、操作している車両
+    public ActorController possessed;    // 今、操作している車両
     public bool autoSwitchOnDeath = true;    // 撃破されたら、最も近い味方へ自動で移る
 
     private InputAction move, fire, brake;
@@ -39,7 +39,7 @@ public class PlayerController : MonoBehaviour
 
     void Update()
     {
-        if (possessed == null || possessed.Control != TankController.ControlMode.Player)
+        if (possessed == null || possessed.Control != ActorController.ControlMode.Player)
         {
             possessed = null;
             searchTimer -= Time.unscaledDeltaTime;
@@ -62,9 +62,9 @@ public class PlayerController : MonoBehaviour
 
     private void FindPlayerUnit()
     {
-        foreach (TankController t in FindObjectsByType<TankController>(FindObjectsSortMode.None))
+        foreach (ActorController t in FindObjectsByType<ActorController>(FindObjectsSortMode.None))
         {
-            if (t.Control == TankController.ControlMode.Player && !t.IsDead)
+            if (t.Control == ActorController.ControlMode.Player && !t.IsDead)
             {
                 possessed = t;
                 return;
@@ -73,20 +73,20 @@ public class PlayerController : MonoBehaviour
     }
 
     // 指定チームの、生存中の車両
-    private List<TankController> GetAliveAllies(int teamId)
+    private List<ActorController> GetAliveAllies(int teamId)
     {
-        var list = new List<TankController>();
+        var list = new List<ActorController>();
         foreach (ActorIdentity v in ActorIdentity.All)
         {
             if (v == null || v.teamId != teamId) continue;
-            TankController t = v.GetComponent<TankController>();
+            ActorController t = v.GetComponent<ActorController>();
             if (t != null && !t.IsDead) list.Add(t);
         }
         return list;
     }
 
     // 操作する車両を切り替える。force=trueなら、スコープ中でも切り替える（撃破時用）
-    public void Possess(TankController next, bool force = false)
+    public void Possess(ActorController next, bool force = false)
     {
         if (next == null || next == possessed) return;
 
@@ -98,8 +98,8 @@ public class PlayerController : MonoBehaviour
             if (scope != null) scope.ExitScope();    // 車両のscopeTargetを差し替える前に、スコープを抜ける
         }
 
-        if (possessed != null && !possessed.IsDead) possessed.SetControl(TankController.ControlMode.AI);
-        next.SetControl(TankController.ControlMode.Player);
+        if (possessed != null && !possessed.IsDead) possessed.SetControl(ActorController.ControlMode.AI);
+        next.SetControl(ActorController.ControlMode.Player);
         possessed = next;
 
         if (TpsCamera.tpsCamera != null)
@@ -113,7 +113,7 @@ public class PlayerController : MonoBehaviour
         ActorIdentity me = possessed.GetComponent<ActorIdentity>();
         if (me == null) return;
 
-        List<TankController> allies = GetAliveAllies(me.teamId);
+        List<ActorController> allies = GetAliveAllies(me.teamId);
         if (allies.Count < 2) return;
 
         int i = allies.IndexOf(possessed);
@@ -121,16 +121,16 @@ public class PlayerController : MonoBehaviour
     }
 
     // 操作中の車両が撃破されたときに呼ばれる。移れたらtrue、移れなければfalse（敗北）
-    public bool TrySwitchOnDeath(TankController dead)
+    public bool TrySwitchOnDeath(ActorController dead)
     {
         if (!autoSwitchOnDeath || dead != possessed) return false;
 
         ActorIdentity me = dead.GetComponent<ActorIdentity>();
         if (me == null) return false;
 
-        TankController best = null;
+        ActorController best = null;
         float bestDist = float.MaxValue;
-        foreach (TankController t in GetAliveAllies(me.teamId))
+        foreach (ActorController t in GetAliveAllies(me.teamId))
         {
             if (t == dead) continue;
             float d = (t.transform.position - dead.transform.position).sqrMagnitude;

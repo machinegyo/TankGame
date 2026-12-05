@@ -18,8 +18,8 @@ public enum ObservationSource
 public enum RecognitionLevel
 {
     Something = 0,    // 何かいる
-    Category = 1,      // 敵車両らしい
-    Identified = 2    // 敵戦車と識別
+    Category = 1,      // 車両らしい
+    Identified = 2    // 車種識別
 }
 
 // 1回分の観測記録
@@ -64,8 +64,8 @@ public class TargetMemory : MonoBehaviour
     public float selectInterval = 1.5f;      // 標的を選び直す間隔(秒)。車両ごとに少しずらす
     public float lostReleaseTime = 4f;       // 標的がこの秒数見えなければ、標的を手放す(記憶は残る)
     [Range(0.1f, 1f)]
-    public float switchDistanceRatio = 0.6f; // 今の標的が見えていても、見えている別の敵が、今の標的までの距離のこの割合より近ければ、乗り換える
-    public int maxCandidates = 6;            // 選び直しのとき、視界を確認する敵の数(近い順)。多いほど重い
+    public float switchDistanceRatio = 0.6f; // 今の標的が見えていても、見えている別の標的が、今の標的までの距離のこの割合より近ければ、乗り換える
+    public int maxCandidates = 6;            // 選び直しのとき、視界を確認する標的の数(近い順)。多いほど重い
     public bool debugLog = false;
 
     public bool HasMemory { get; private set; }
@@ -213,7 +213,7 @@ public class TargetMemory : MonoBehaviour
             SetTarget(null);
         }
 
-        // 乗り換えの上限距離。今の標的が見えていれば、それより十分近い敵だけを候補にする
+        // 乗り換えの上限距離。今の標的が見えていれば、それより十分近い標的だけを候補にする
         float maxDist = float.MaxValue;
         if (seen)
         {
@@ -236,7 +236,7 @@ public class TargetMemory : MonoBehaviour
                && ActorIdentity.GetRelation(myIdentity.teamId, v.teamId) == Relation.Hostile;
     }
 
-    // 敵対車両のうち、近い順に maxCandidates 台まで視界を確認して、最初に見えたものを返す
+    // チーム外車両のうち、近い順に maxCandidates 台まで視界を確認して、最初に見えたものを返す
     private ActorIdentity FindNearestVisibleHostile(float maxDist)
     {
         candidates.Clear();
@@ -347,7 +347,7 @@ public class TargetMemory : MonoBehaviour
     // 熟練度から決まる値(乱数は使わない)。両端は、人間の反応や判断の幅を目安にした仮の値
     private float ReportDelay => Mathf.Lerp(0.8f, 0.3f, commanderSkill);      // 伝達にかかる時間(秒)
     private float DecisionDelay => Mathf.Lerp(1.5f, 0.5f, commanderSkill);    // 見始めてから伝えるまでの時間(秒)
-    private static float CategoryExposureFor(float s) => Mathf.Lerp(0.4f, 0.15f, s);   // 「敵車両らしい」の閾値(見えている割合)
+    private static float CategoryExposureFor(float s) => Mathf.Lerp(0.4f, 0.15f, s);   // 「車両らしい」の閾値(見えている割合)
     private static float IdentifyExposureFor(float s) => Mathf.Lerp(0.8f, 0.45f, s);  // 「識別」の閾値(見えている割合)
     private static float IdentifyRangeFor(float s) => Mathf.Lerp(100f, 200f, s);      // 識別できる距離(m)
 
@@ -363,8 +363,8 @@ public class TargetMemory : MonoBehaviour
     {
         switch (level)
         {
-            case RecognitionLevel.Identified: return "敵戦車と識別";
-            case RecognitionLevel.Category: return "敵車両らしい";
+            case RecognitionLevel.Identified: return "車種識別";
+            case RecognitionLevel.Category: return "車両らしい";
             default: return "何かいる";
         }
     }
@@ -431,7 +431,7 @@ public class TargetMemory : MonoBehaviour
         return "遠距離";
     }
 
-    // 砲手が自分のセンサーで見えている敵から選ぶ(自由判断のとき)。車長の割り当ては使わない。近い順に、見えているものを返す
+    // 砲手が自分のセンサーで見えている標的から選ぶ(自由判断のとき)。車長の割り当ては使わない。近い順に、見えているものを返す
     public ActorIdentity PickSelfTarget(VisionSensor gunner)
     {
         if (gunner == null || myIdentity == null) return null;

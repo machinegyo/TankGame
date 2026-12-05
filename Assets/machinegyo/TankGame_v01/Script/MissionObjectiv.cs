@@ -20,20 +20,23 @@ public class MissionObjective : MonoBehaviour
         if (Current == this) Current = null;
     }
 
-    // 戦車が撃破されたときに呼ばれる
-    public void ReportDestroyed(TankController tank, bool byPlayer = false)
+    // 車両が撃破されたときに呼ばれる
+    public void ReportDestroyed(ActorController actor, bool byPlayer = false)
     {
-        if (finished) return;
+        if (finished)
+        {
+            return;
+        }
 
-        if (tank.Control == TankController.ControlMode.Player)
+        if (actor.Control == ActorController.ControlMode.Player)
         {
             // 生存中の味方がいれば、操作が自動で移る。いなければ敗北
-            if (PlayerController.Current != null && PlayerController.Current.TrySwitchOnDeath(tank)) return;
+            if (PlayerController.Current != null && PlayerController.Current.TrySwitchOnDeath(actor)) return;
             Fail();
             return;
         }
 
-        ActorIdentity victim = tank.GetComponent<ActorIdentity>();
+        ActorIdentity victim = actor.GetComponent<ActorIdentity>();
         if (victim == null) return;
         if (ActorIdentity.GetRelation(PlayerTeam, victim.teamId) != Relation.Hostile) return;
 
@@ -93,7 +96,7 @@ public class MissionObjective : MonoBehaviour
             if (v == null) continue;
             if (ActorIdentity.GetRelation(team, v.teamId) != Relation.Friendly) continue;
 
-            TankController t = v.GetComponent<TankController>();
+            ActorController t = v.GetComponent<ActorController>();
             if (t != null && t.IsDead) continue;
 
             return true;

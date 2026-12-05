@@ -108,7 +108,7 @@ public class Gunner
         if (Order != GunnerOrder.SelfDecide || sensor == null || memory == null || Time.time < nextSelfPickTime) return;
         nextSelfPickTime = Time.time + 1f;
 
-        // 同じ敵を、判断の遅れの間ずっと選び続けたときだけ、目標にする
+        // 同じ標的を、判断の遅れの間ずっと選び続けたときだけ、目標にする
         ActorIdentity pick = memory.PickSelfTarget(sensor);
         if (pick != pendingTarget)
         {

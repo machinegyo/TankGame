@@ -6,7 +6,7 @@ public enum Relation { Friendly, Neutral, Hostile }
 
 public class ActorIdentity : MonoBehaviour
 {
-    public int teamId = 0;        // プレイヤー側=0、敵=1 など
+    public int teamId = 0;        // プレイヤー側=0、別勢力=1 など
 
     [FormerlySerializedAs("actorId")]
     public string actorId;      // 護衛対象などに付ける名前。不要なら空

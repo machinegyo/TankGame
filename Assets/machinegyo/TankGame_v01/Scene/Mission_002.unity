@@ -1347,13 +1347,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 70ce1e0e35549374283722e05c2dc003, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SpawnManager
-  enemyPrefab: {fileID: 6270032785049276220, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
+  spawnPrefab: {fileID: 6270032785049276220, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
   spawnTeamId: 1
   spawnPoints:
   - {fileID: 1513984233}
   - {fileID: 561128237}
   maxEnemies: 128
-  currentMaxEnemies: 0
+  maxAlive: 0
   spawnInterval: 3
   minDistance: 10
   maxTotalSpawns: 2

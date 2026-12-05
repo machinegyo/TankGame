@@ -5,7 +5,7 @@ using UnityEngine.AI;
 
 public class SpawnManager : MonoBehaviour
 {
-    public GameObject spawnPrefab;  // 敵のプレハブ
+    public GameObject spawnPrefab;  // スポーン対象のプレハブ
     public int spawnTeamId = 1;    // このスポーナーが数える・湧かせる車両のチーム
     public List<Transform> spawnPoints;  // スポーンポイントのリスト
     public int maxEnemies = 128;  // 最大湧き数
@@ -49,6 +49,12 @@ public class SpawnManager : MonoBehaviour
 
     private IEnumerator SpawnEnemies()
     {
+        if (spawnPrefab == null || spawnPoints == null || spawnPoints.Count == 0)
+        {
+            Debug.LogWarning($"{name}: 生成対象か生成地点が未設定です", this);
+            yield break;
+        }
+
         while (maxTotalSpawns <= 0 || totalSpawnedSoFar < maxTotalSpawns)
         {
             yield return new WaitForSeconds(spawnInterval);
@@ -65,13 +71,13 @@ public class SpawnManager : MonoBehaviour
                 if (!IsSameTeamNearby(spawnPoint.position))
                 {
                     // 敵の生成
-                    //GameObject enemy = Instantiate(spawnPrefab, spawnPoint.position, spawnPoint.rotation);
+                    //GameObject actor = Instantiate(spawnPrefab, spawnPoint.position, spawnPoint.rotation);
 
                     //スポーンポイントに最も近いNavMesh上の座標に敵を生成
                     NavMeshHit navHit;
                     if (NavMesh.SamplePosition(spawnPoint.position, out navHit, 50.0f, NavMesh.AllAreas))
                     {
-                        GameObject enemy = Instantiate(spawnPrefab, navHit.position, spawnPoint.rotation);
+                        GameObject actor = Instantiate(spawnPrefab, navHit.position, spawnPoint.rotation);
 
                         totalSpawnedSoFar++;
                         UpdateAliveCount();
@@ -86,7 +92,7 @@ public class SpawnManager : MonoBehaviour
 
     //public void EnemyDestroyed()
     //{
-    //    // 敵撃破時に総数を再カウント
+    //    // 撃破時に総数を再カウント
     //    UpdateAliveCount();
     //    aliveCount--;
     //    Debug.Log("aliveCount: " + aliveCount);
@@ -107,7 +113,7 @@ public class SpawnManager : MonoBehaviour
         return spawnPoints[randomIndex];
     }
 
-    // スポーンポイントの周囲に他の敵がいないか確認
+    // スポーンポイントの周囲に他の同チームActorがいないか確認
     private bool IsSameTeamNearby(Vector3 spawnPosition)
     {
         foreach (ActorIdentity v in ActorIdentity.All)
@@ -117,8 +123,8 @@ public class SpawnManager : MonoBehaviour
                 continue;
             }
 
-            // スポーンポイントと他の敵の距離を計算
-            // 一定範囲内に他の敵がいる場合はtrueを返す
+            // スポーンポイントと他のActorの距離を計算
+            // 一定範囲内に他のActorがいる場合はtrueを返す
             if (Vector3.Distance(spawnPosition, v.transform.position) < minDistance)
             {
                 return true;

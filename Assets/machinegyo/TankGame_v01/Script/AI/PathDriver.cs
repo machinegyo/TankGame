@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.AI;
 
 // NavMeshで経路を1回引き、先読み点(pure pursuit)を目指して走るための入力(旋回x、前後z)を出す。
@@ -21,7 +21,7 @@ public class PathDriver : MonoBehaviour
     public float minLookahead = 6f;
     public float maxLookahead = 60f;
 
-    public float avoidLookahead = 6f;                       // 車両を避けるときの、先読み距離(m)。TankController が毎フレーム設定する
+    public float avoidLookahead = 6f;                       // 車両を避けるときの、先読み距離(m)。ActorController が毎フレーム設定する
     public Vector3 PathPoint { get; private set; }          // 経路上で、車体に一番近い点(水平)
     public Vector3 PathDirection { get; private set; } = Vector3.forward;    // その先の、経路の向き(水平)
     public bool HasPath => cornerCount >= 2;
@@ -388,7 +388,7 @@ public class PathDriver : MonoBehaviour
         return v;
     }
 
-    // 敵を選ぶと、シーンビューに経路（水色）と先読み点（マゼンタ）が出る
+    // 標的を選ぶと、シーンビューに経路（水色）と先読み点（マゼンタ）が出る
     void OnDrawGizmosSelected()
     {
         Gizmos.color = Color.cyan;

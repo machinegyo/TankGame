@@ -344,7 +344,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b80224b7892f6614ba9507ee4c9f1153, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::VehicleDestroyedTrigger
-  vehicleId: vip
+  actorId: vip
   triggerOnce: 1
   onTriggered:
     m_PersistentCalls:
@@ -558,7 +558,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TriggerZone
   anyTeam: 0
   teamId: 0
-  vehicleId: vip
+  actorId: vip
   triggerOnce: 0
   onTriggered:
     m_PersistentCalls:
@@ -995,13 +995,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 70ce1e0e35549374283722e05c2dc003, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SpawnManager
-  enemyPrefab: {fileID: 6270032785049276220, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
+  spawnPrefab: {fileID: 2045603947}
   spawnTeamId: 1
   spawnPoints:
   - {fileID: 1513984233}
   - {fileID: 561128237}
   maxEnemies: 128
-  currentMaxEnemies: 0
+  maxAlive: 0
   spawnInterval: 3
   minDistance: 10
   maxTotalSpawns: 2
@@ -2091,6 +2091,11 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &2045603947 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 6270032785049276220, guid: 4663038f21be9ad498b577eeeab7a7e4, type: 3}
+  m_PrefabInstance: {fileID: 6670940582122140531}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &2130393543988344693
 PrefabInstance:
   m_ObjectHideFlags: 0

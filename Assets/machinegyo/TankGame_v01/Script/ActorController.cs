@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 
-public class TankController : MonoBehaviour, IHittable
+public class ActorController : MonoBehaviour, IHittable
 {
     // IHittable
     public int TeamId => TryGetComponent(out ActorIdentity id) ? id.teamId : -1;
@@ -86,11 +86,11 @@ public class TankController : MonoBehaviour, IHittable
     private readonly List<Spot> spotBuffer = new List<Spot>();
 
     [Header("停止射撃中の向き")]
-    public float hullFacingTolerance = 30f;    // 敵の方向からこの角度以内なら、車体の向きは変えない
+    public float hullFacingTolerance = 30f;    // 標的の方向からこの角度以内なら、車体の向きは変えない
 
     [Header("開けた場所での後退")]
     public float backoffDistance = 20f;       // 下がる距離
-    public float backoffConeAngle = 30f;      // 敵と反対の方向から、この角度の範囲で探す（±この角度）
+    public float backoffConeAngle = 30f;      // 標的と反対の方向から、この角度の範囲で探す（±この角度）
 
     [Header("遮蔽と再進出")]
     public float hullHeight = 1.3f;           // 車体の高さ（遮蔽判定のレイの高さ）
@@ -282,7 +282,7 @@ public class TankController : MonoBehaviour, IHittable
 
     private enum YieldState { None, Moving, Waiting, Returning }
     private YieldState yieldState = YieldState.None;
-    private TankController yieldFor;          // 要求してきた車両
+    private ActorController yieldFor;          // 要求してきた車両
     private Vector3 yieldDest, yieldHome;
     private float yieldTimer, yieldCooldownUntil;
 
@@ -452,7 +452,7 @@ public class TankController : MonoBehaviour, IHittable
         // 前後移動
         Vector3 wantedPosition = transform.position + (transform.forward * currentSpeed * Time.deltaTime);
 
-        // 敵のみ：進む先がNavMesh外なら、その場で止まる（安全装置）
+        // NPCのみ：進む先がNavMesh外なら、その場で止まる（安全装置）
         if (edgeProbe && !isPlayer && driver != null && Mathf.Abs(currentSpeed) > 0.01f)
         {
             Vector3 dir = currentSpeed > 0f ? transform.forward : -transform.forward;
@@ -700,31 +700,6 @@ public class TankController : MonoBehaviour, IHittable
         return sqrMagnitudeDifference <= tolerance * tolerance;
     }
 
-    //private Vector3 CalculateSeparationDirection()
-    //{
-    //    Vector3 separationDirection = Vector3.zero;
-    //    var counted = new HashSet<Transform>();
-    //    Collider[] colliders = Physics.OverlapSphere(transform.position, separationDistanceThreshold);
-
-    //    foreach (Collider collider in colliders)
-    //    {
-    //        Transform root = collider.transform.root;
-    //        if (root == transform.root) continue;           // 自分自身（子のコライダーも）
-    //        if (!root.CompareTag("Enemy")) continue;        // 離れる相手は、敵同士だけ
-    //        if (!counted.Add(root)) continue;               // 1両につき1回だけ数える
-
-    //        Vector3 v = transform.position - root.position;
-    //        v.y = 0f;
-    //        float d = v.magnitude;
-    //        // 分離距離内にある場合、遠ざかる方向ベクトルを加算
-    //        if (d < 0.01f || d >= separationDistanceThreshold) continue;
-
-    //        separationDirection += v.normalized * (1f - d / separationDistanceThreshold);    // 近いほど強く
-    //    }
-
-    //    return Vector3.ClampMagnitude(separationDirection, 1f);
-    //}
-
     // 弾によるダメージ
     public void OnBulletHit(float damage, bool byPlayer = false)
     {
@@ -758,7 +733,7 @@ public class TankController : MonoBehaviour, IHittable
     public float friendlyCheckRadius = 0.4f;    // 射線チェックの太さ(m)。弾の太さと、狙いのずれの余裕
     private readonly RaycastHit[] fireLineHits = new RaycastHit[16];
 
-    // 砲口の正面の射線上で、最初に当たるものが味方の車両なら true(撃たない)。地形や壁、敵が先なら false
+    // 砲口の正面の射線上で、最初に当たるものが味方の車両なら true(撃たない)。地形や壁、標的が先なら false
     private bool FriendlyInLineOfFire()
     {
         if (firePoint == null || selfId == null) return false;
@@ -1043,7 +1018,7 @@ public class TankController : MonoBehaviour, IHittable
         routine = Routine.Hold;
     }
 
-    // 地点の確認用：敵を選択すると、シーンビューに巡回ルートが出る
+    // 地点の確認用：NPCを選択すると、シーンビューに巡回ルートが出る
     void OnDrawGizmosSelected()
     {
         if (waypoints == null) return;
@@ -1482,7 +1457,7 @@ public class TankController : MonoBehaviour, IHittable
         return Mathf.Clamp(angle / 45f, -1f, 1f);
     }
 
-    // 遮蔽がない時の退避点。敵と反対側（後ろ）へ、まっすぐ下がれる点を探す
+    // 遮蔽がない時の退避点。標的と反対側（後ろ）へ、まっすぐ下がれる点を探す
     private bool TryPickBackoffPoint(Vector3 threatPos, out Vector3 point, bool requireAim = true)
     {
         point = Vector3.zero;
@@ -1513,7 +1488,7 @@ public class TankController : MonoBehaviour, IHittable
                 if (!driver.IsStraightWalkable(transform.position, snapped)) continue;    // まっすぐ行けない点は使わない
 
                 float dist = Vector3.Distance(snapped, threatPos);
-                if (dist < nowDist) continue;                                         // 敵に近づく点は使わない
+                if (dist < nowDist) continue;                                         // 標的に近づく点は使わない
                 // 敗走では、射程と撃てるかを問わない
                 if (requireAim)
                 {
@@ -1699,7 +1674,7 @@ public class TankController : MonoBehaviour, IHittable
 
         dbgEdgeBraking = false;
 
-        // 敵のみ: 進む先がNavMesh外なら、ブレーキをかけて止まる(安全装置)。慣性があるので、止まるまでの距離だけ先を調べる
+        // 標的のみ: 進む先がNavMesh外なら、ブレーキをかけて止まる(安全装置)。慣性があるので、止まるまでの距離だけ先を調べる
         if (edgeProbe && !isPlayer && driver != null && Mathf.Abs(currentSpeed) > 0.01f)
         {
             float effectiveBrake = EffectiveDeceleration(vehicleData.brakeDeceleration);
@@ -1794,7 +1769,7 @@ public class TankController : MonoBehaviour, IHittable
 
             if (allowed < bestAllowed)
             {
-                TankController ot = other.GetComponent<TankController>();
+                ActorController ot = other.GetComponent<ActorController>();
                 bool oncoming = ot != null && ot.Control == ControlMode.AI && Vector3.Dot(other.Velocity, dir) < -1.5f;
                 bestAllowed = allowed;
                 best = new TrafficHit { side = side, dist = dist, allowed = allowed, oncoming = oncoming, who = other };
@@ -1865,7 +1840,7 @@ public class TankController : MonoBehaviour, IHittable
             if (oMin - trafficSideMargin - selfR >= maxOffset || oMax + trafficSideMargin + selfL <= -maxOffset) continue;
 
             // 向かってくるAI車両が、実際に横へずれている分だけ、こちらの必要幅を減らす(ずれていなければ、全幅を確保する)
-            TankController ot = other.GetComponent<TankController>();
+            ActorController ot = other.GetComponent<ActorController>();
             if (ot != null && ot.Control == ControlMode.AI && leadAlong < -1.5f)
             {
                 Vector3 oRightT = Vector3.Cross(Vector3.up, ot.TravelDirection());
@@ -2011,7 +1986,7 @@ public class TankController : MonoBehaviour, IHittable
         return d.magnitude < 1.5f && driver.IsStraightWalkable(transform.position, snapped);
     }
 
-    // 止まったまま動かない敵の診断。動くはずなのに、3秒以上ほぼ止まっていたら、状況を出力する
+    // 止まったまま動かないNPCの診断。動くはずなのに、3秒以上ほぼ止まっていたら、状況を出力する
     private void LogStall(float x, float zFinal, bool brake)
     {
         if (isPlayer) return;
@@ -2043,9 +2018,9 @@ public class TankController : MonoBehaviour, IHittable
         string blk = "なし";
         if (dbgBlocker != null)
         {
-            TankController bt = dbgBlocker.GetComponent<TankController>();
+            ActorController bt = dbgBlocker.GetComponent<ActorController>();
             blk = $"{dbgBlocker.name} 前方{dbgBlockerAlong:F1}m 横{dbgBlockerSide:F1}m 速度{dbgBlocker.Velocity.magnitude:F2} " +
-                  (bt != null ? $"state={bt.state} 操作={bt.Control}" : "TankControllerなし") +
+                  (bt != null ? $"state={bt.state} 操作={bt.Control}" : "ActorControllerなし") +
                   $" 許容速度={dbgBlockerAllowed:F2}m/s" +
                   $" 占有範囲の隙間={selfId.DistanceTo(dbgBlocker):F1}m";
         }
@@ -2138,7 +2113,7 @@ public class TankController : MonoBehaviour, IHittable
         Move(x, zl);
     }
 
-    private int TrafficPriority(TankController t)
+    private int TrafficPriority(ActorController t)
     {
         if (t == null) return 0;
         if (t.Control == ControlMode.Player) return 100;
@@ -2152,7 +2127,7 @@ public class TankController : MonoBehaviour, IHittable
     }
 
     // 譲る側か。優先順位が低い方。同順位は、固定の順序(インスタンスID)
-    private bool IsYielder(TankController other)
+    private bool IsYielder(ActorController other)
     {
         int mine = TrafficPriority(this);
         int theirs = TrafficPriority(other);
@@ -2221,7 +2196,7 @@ public class TankController : MonoBehaviour, IHittable
         if (recoverState == Recover.None && pivotBlockedTimer >= pivotBlockDelay && pivotBlocker != null && Time.time >= recoverCooldownUntil)
         {
             ActorIdentity pb = pivotBlocker;
-            TankController pbt = pb.GetComponent<TankController>();
+            ActorController pbt = pb.GetComponent<ActorController>();
             bool pbYielder = IsYielder(pbt);
 
             if (pbt != null && !pbYielder && pbt.TryRequestYield(this))
@@ -2298,7 +2273,7 @@ public class TankController : MonoBehaviour, IHittable
         if (Time.time < recoverCooldownUntil) return false;
         if (recoverJitter < 0f) recoverJitter = UnityEngine.Random.Range(0f, 1.5f);
 
-        TankController bt = corridorBlocker.GetComponent<TankController>();
+        ActorController bt = corridorBlocker.GetComponent<ActorController>();
         bool yielder = IsYielder(bt);
 
         // 止まっている味方が相手なら、まず脇へ寄ってもらう(それでも動かなければ、自分が下がる)
@@ -2349,7 +2324,7 @@ public class TankController : MonoBehaviour, IHittable
     }
 
     // 通れない車両から、脇へ寄るよう頼まれる。受けられるなら true
-    public bool TryRequestYield(TankController requester)
+    public bool TryRequestYield(ActorController requester)
     {
         if (isPlayer || isDead || driver == null || loco == null || selfId == null || requester == null) return false;
         if (yieldState != YieldState.None || Time.time < yieldCooldownUntil) return false;
@@ -2375,7 +2350,7 @@ public class TankController : MonoBehaviour, IHittable
     }
 
     // 要求した車両の進路から外れる、脇の位置を探す。到達でき、他の車両とぶつからない点だけ
-    private bool TryPickPullOverSpot(TankController requester, ActorIdentity rid, out Vector3 spot)
+    private bool TryPickPullOverSpot(ActorController requester, ActorIdentity rid, out Vector3 spot)
     {
         spot = Vector3.zero;
         Vector3 dirR = requester.TravelDirection();
@@ -2671,7 +2646,7 @@ public class TankController : MonoBehaviour, IHittable
         }
 
         // ほぼ真横(横並び): 譲る側だけが、前進して抜ける。譲らない側は、待つ
-        TankController bt = blocker.GetComponent<TankController>();
+        ActorController bt = blocker.GetComponent<ActorController>();
         if (!IsYielder(bt)) return 0f;
         return CanMoveDir(fwd, 3f) * speed;
     }

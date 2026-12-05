@@ -1,12 +1,12 @@
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.Serialization;
 
 [CreateAssetMenu(fileName = "VehicleData", menuName = "TankGame/VehicleData")]
 public class VehicleData : ScriptableObject
 {
     [Header("移動性能")]
-    [FormerlySerializedAs("tankSpeed")]
-    [FormerlySerializedAs("tankSpeedKmh")]
+    [FormerlySerializedAs("vehicleSpeed")]
+    [FormerlySerializedAs("vehicleSpeedKmh")]
     public float maxSpeedKmh = 15.0f;                 // 最高速度(km/h)
     public float maxSpeed => maxSpeedKmh / 3.6f;      // コードから使う値(m/s)
     public float acceleration = 5.0f;                 // 加速度
@@ -15,7 +15,7 @@ public class VehicleData : ScriptableObject
     public float maxClimbAngle = 35.0f;               // 登坂限界角度
     public float minSpeedMultiplier = 0.05f;          // 登坂限界時でも出せる速度（0.05fで5%）
     public float slopeSpeedBoost = 0.5f;              // 下り加速の強さ
-    [FormerlySerializedAs("tankRotateSpeed")]
+    [FormerlySerializedAs("vehicleRotateSpeed")]
     public float maxTurnSpeed = 80.0f;                // 最高旋回速度
     public float speedTurndecelerationRate = 0.5f;    // 前進速度が出ているときの旋回減速比率
 
