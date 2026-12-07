@@ -11,7 +11,7 @@ public class ActorController : MonoBehaviour, IHittable
 
     // 共通
     private ProjectileLauncher launcher;
-    public GameObject bulletPrefab;
+    public GameObject projectilePrefab;
     public GameObject emitPoint;
     public GameObject particleObject;
 
@@ -325,8 +325,8 @@ public class ActorController : MonoBehaviour, IHittable
 
         // vehicleDataの最初の武装(weapons[0])
         WeaponData weapon = vehicleData.weapons[0];
-        BulletData bullet = weapon.compatibleBullets[weapon.defaultBulletIndex];
-        launcher = new ProjectileLauncher(bullet, emitPoint, weapon.reloadTime, weapon.muzzleFlashPrefab);
+        ProjectileData projectile = weapon.compatibleProjectiles[weapon.defaultProjectileIndex];
+        launcher = new ProjectileLauncher(projectile, emitPoint, weapon.reloadTime, weapon.muzzleFlashPrefab);
 
         currentHitPoint = vehicleData.hitPoint;
 
@@ -517,7 +517,7 @@ public class ActorController : MonoBehaviour, IHittable
         Debug.DrawRay(lookAtPos, Vector3.up, Color.green);
         Debug.DrawRay(lookAtPos, Vector3.forward, Color.blue);
 
-        // 弾道計算して、届く場合は砲身を向ける
+        // 軌道計算して、届く場合は砲身を向ける
         Vector3 muzzle = emitPoint.transform.position;
         if (Ballistics.TryGetLaunchDirection(muzzle, lookAtPos, launcher.GetProjectileSpeed(), out Vector3 aimDirection))
         {
@@ -701,7 +701,7 @@ public class ActorController : MonoBehaviour, IHittable
     }
 
     // 弾によるダメージ
-    public void OnBulletHit(float damage, bool byPlayer = false)
+    public void OnProjectileHit(float damage, bool byPlayer = false)
     {
         if (isDead) return;    // 同じフレームに複数の弾が当たっても、撃破処理は1回だけ
 
@@ -1650,7 +1650,7 @@ public class ActorController : MonoBehaviour, IHittable
         isBraking = brake;
     }
 
-    // 物理(TankLocomotion)で動かす車両の移動。入力を渡すだけで、位置や向きは物理が決める
+    // 物理(TrackedLocomotion)で動かす車両の移動。入力を渡すだけで、位置や向きは物理が決める
     private void MoveWithLocomotion(float x, float z, bool brake)
     {
         if (!isPlayer && driver != null)

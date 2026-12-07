@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::WeaponData
   weaponName: Sherman_75mm
   reloadTime: 5
-  compatibleBullets:
+  compatibleProjectiles:
   - {fileID: 11400000, guid: cb765fe9983ce934b8a6f06daf5995df, type: 2}
-  defaultBulletIndex: 0
+  defaultProjectileIndex: 0
   muzzleFlashPrefab: {fileID: 3558900739651054054, guid: a4bd60bd62bab8341a60828cd38e8de9, type: 3}

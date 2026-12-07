@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2a4f3d9676d6fcb43b7e8c158d4e9f8c, type: 3}
   m_Name: 75mm_APCBC
   m_EditorClassIdentifier: Assembly-CSharp::BulletData
-  bulletName: 75mm_M61_APCBC
-  bulletPrefab: {fileID: 6752003465226529013, guid: 8731e8ea10d2ec64fae01e4b32b94453, type: 3}
+  projectileName: 
+  projectilePrefab: {fileID: 6752003465226529013, guid: 8731e8ea10d2ec64fae01e4b32b94453, type: 3}
   speed: 619
   mass: 6.79
   caliber: 0.075

@@ -4,16 +4,16 @@
 public class ProjectileLauncher
 {
     public GameObject emitPoint;
-    private BulletData currentBullet;
+    private ProjectileData currentProjectile;
     private float reloadTime;
     private bool isReloading;
     private float currentReloadTime;
     private float totalReloadTime;    // 装填時間リセット
     private GameObject muzzleFlashPrefab;
 
-    public ProjectileLauncher(BulletData bulletData, GameObject emitPoint, float reloadTime, GameObject muzzleFlashPrefab)
+    public ProjectileLauncher(ProjectileData projectileData, GameObject emitPoint, float reloadTime, GameObject muzzleFlashPrefab)
     {
-        this.currentBullet = bulletData;
+        this.currentProjectile = projectileData;
         this.emitPoint = emitPoint;
         this.reloadTime = reloadTime;
         this.muzzleFlashPrefab = muzzleFlashPrefab;
@@ -23,9 +23,9 @@ public class ProjectileLauncher
 
     public float GetProjectileSpeed()
     {
-        if (currentBullet != null)
+        if (currentProjectile != null)
         {
-            return currentBullet.speed;
+            return currentProjectile.speed;
         }
 
         return 0.0f; // もしくはデフォルトの速度を返す
@@ -35,33 +35,33 @@ public class ProjectileLauncher
     {
         if (isReloading) return false;
 
-        if (currentBullet == null)
+        if (currentProjectile == null)
         {
-            Debug.LogWarning("No BulletData set.");
+            Debug.LogWarning("No ProjectileData set.");
             return false;
         }
 
-        GameObject bullet = GameObject.Instantiate(
-            currentBullet.bulletPrefab,
+        GameObject projectile = GameObject.Instantiate(
+            currentProjectile.projectilePrefab,
             emitPoint.transform.position,
             emitPoint.transform.rotation
         );
-        Rigidbody rb = bullet.GetComponent<Rigidbody>();
-        rb.AddForce(emitPoint.transform.forward * currentBullet.speed, ForceMode.VelocityChange);
+        Rigidbody rb = projectile.GetComponent<Rigidbody>();
+        rb.AddForce(emitPoint.transform.forward * currentProjectile.speed, ForceMode.VelocityChange);
 
         PlayMuzzleFlash();
 
         // 装填時間リセット
         StartReload(reloadTime);
 
-        BulletController bc = bullet.GetComponent<BulletController>();
+        ProjectileController bc = projectile.GetComponent<ProjectileController>();
         if (bc != null)
         {
             bc.shooterTeamId = teamId;
             bc.triggerdByPlayer = triggeredByPlayer;
-            bc.mass = currentBullet.mass;       // 貫通計算用の質量
-            bc.caliber = currentBullet.caliber; // 貫通計算用の口径
-            bc.damage = currentBullet.damage;
+            bc.mass = currentProjectile.mass;       // 貫通計算用の質量
+            bc.caliber = currentProjectile.caliber; // 貫通計算用の口径
+            bc.damage = currentProjectile.damage;
         }
 
         ProjectileEvents.NotifyTriggered(teamId, triggeredByPlayer);

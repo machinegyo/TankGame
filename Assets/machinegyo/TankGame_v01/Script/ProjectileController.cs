@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-public class BulletController : MonoBehaviour
+public class ProjectileController : MonoBehaviour
 {
 
     public float lifeTime = 3.0f;
@@ -21,7 +21,7 @@ public class BulletController : MonoBehaviour
 
     // 物理用：貫通して、中にいるコライダー（外へ出たら、衝突を元に戻す）
     private readonly List<Collider> passedColliders = new List<Collider>();
-    private Collider[] bulletColliders;
+    private Collider[] projectileColliders;
 
     // 装甲の抵抗力の定数(N/m^2)。Tiger/Pantherの実測データから逆算した資料値の平均
     private const float ArmorResistance = 4700000000f;
@@ -38,7 +38,7 @@ public class BulletController : MonoBehaviour
     }
     void Awake()
     {
-        bulletColliders = GetComponentsInChildren<Collider>();
+        projectileColliders = GetComponentsInChildren<Collider>();
     }
 
     // Update is called once per frame
@@ -109,7 +109,7 @@ public class BulletController : MonoBehaviour
             // 通り抜けた面（コライダー）の中にいる間だけ、その面との衝突を無視する
             IgnoreCollider(collision.collider);
 
-            target.OnBulletHit(damage, triggerdByPlayer);
+            target.OnProjectileHit(damage, triggerdByPlayer);
             Instantiate(particleObject, contact.point, Quaternion.identity);
 
             // 装甲を抜くのに使ったエネルギー分を差し引く
@@ -154,7 +154,7 @@ public class BulletController : MonoBehaviour
     {
         if (passed == null || passedColliders.Contains(passed)) return;
         passedColliders.Add(passed);
-        foreach (Collider b in bulletColliders)
+        foreach (Collider b in projectileColliders)
         {
             Physics.IgnoreCollision(b, passed, true);
         }
@@ -173,7 +173,7 @@ public class BulletController : MonoBehaviour
             }
             if (!c.bounds.Contains(transform.position))
             {
-                foreach (Collider b in bulletColliders)
+                foreach (Collider b in projectileColliders)
                 {
                     Physics.IgnoreCollision(b, c, false);
                 }

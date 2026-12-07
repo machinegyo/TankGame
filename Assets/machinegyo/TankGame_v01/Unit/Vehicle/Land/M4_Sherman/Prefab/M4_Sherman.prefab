@@ -685,7 +685,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1cc235b5c6297c94db1a230d2ee97060, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TankController
-  bulletPrefab: {fileID: 6752003465226529013, guid: 8731e8ea10d2ec64fae01e4b32b94453, type: 3}
+  projectilePrefab: {fileID: 0}
   emitPoint: {fileID: 2620026648530056216}
   particleObject: {fileID: 3558900739651054054, guid: a4bd60bd62bab8341a60828cd38e8de9, type: 3}
   scopeAnchor: {fileID: 1019696561961198945}

@@ -111,8 +111,8 @@ public class TpsCamera : MonoBehaviour
         foreach (var hit in hits)
         {
             // 自分自身のヒットはスキップして次の候補を見る
-            ActorController hitTank = hit.collider.GetComponentInParent<ActorController>();
-            if (hitTank != null && hitTank.Control == ActorController.ControlMode.Player)
+            ActorController hitActor = hit.collider.GetComponentInParent<ActorController>();
+            if (hitActor != null && hitActor.Control == ActorController.ControlMode.Player)
             {
                 continue;
             }

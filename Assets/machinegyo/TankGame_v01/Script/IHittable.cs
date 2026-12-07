@@ -7,5 +7,5 @@ public interface IHittable
     float ArmorThicknessMm { get; }
 
     void OnAttacked(Vector3 impactDirection);          // 弾が触れた(1発につき1回)
-    void OnBulletHit(float damage, bool byPlayer);     // 貫通した
+    void OnProjectileHit(float damage, bool byPlayer);     // 貫通した
 }

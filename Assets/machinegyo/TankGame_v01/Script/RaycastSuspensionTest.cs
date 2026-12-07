@@ -114,11 +114,11 @@ public class RaycastSuspensionTest : MonoBehaviour
         inputZ = (kb.wKey.isPressed ? 1f : 0f) - (kb.sKey.isPressed ? 1f : 0f);
         inputX = (kb.dKey.isPressed ? 1f : 0f) - (kb.aKey.isPressed ? 1f : 0f);
         inputBrake = kb.spaceKey.isPressed;
-        if (kb.rKey.wasPressedThisFrame) ResetTank();
+        if (kb.rKey.wasPressedThisFrame) FlipActor();
     }
 
     // ひっくり返った時に、Rで立て直す
-    private void ResetTank()
+    private void FlipActor()
     {
         rb.linearVelocity = Vector3.zero;
         rb.angularVelocity = Vector3.zero;
