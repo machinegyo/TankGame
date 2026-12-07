@@ -1,14 +1,11 @@
 ﻿using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Serialization;
 
 public enum Relation { Friendly, Neutral, Hostile }
 
 public class ActorIdentity : MonoBehaviour
 {
     public int teamId = 0;        // プレイヤー側=0、別勢力=1 など
-
-    [FormerlySerializedAs("actorId")]
     public string actorId;      // 護衛対象などに付ける名前。不要なら空
 
     public static readonly List<ActorIdentity> All = new List<ActorIdentity>();

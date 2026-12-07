@@ -1,11 +1,9 @@
 ﻿using UnityEngine;
 using UnityEngine.Events;
-using UnityEngine.Serialization;
 
 // 指定した actorId の車両が撃破されたら、onTriggered を呼ぶ
 public class ActorDestroyedTrigger : MonoBehaviour
 {
-    [FormerlySerializedAs("actorId")]
     public string actorId;
 
     public bool triggerOnce = true;
