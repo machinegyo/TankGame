@@ -1,6 +1,6 @@
 ﻿using UnityEngine;
 
-//射撃を行いたいタイミングで Fire() メソッドを呼び出し、装填中でなければ射撃
+// 発射を行いたいタイミングで Fire() メソッドを呼び出し、装填中でなければ発射
 public class ProjectileLauncher
 {
     public GameObject emitPoint;

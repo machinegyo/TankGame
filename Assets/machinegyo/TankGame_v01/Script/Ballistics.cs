@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using UnityEngine;
 
 // 弾道の計算(空気抵抗なしの放物線)。特定の操作主体や車両に依存しない
@@ -8,6 +8,9 @@ public static class Ballistics
     // speed: 初速(m/s)、height: 目標の高さの差(m)、distance: 水平距離(m)
     public static float? ElevationAngle(float speed, float height, float distance)
     {
+        // 水平距離がほぼ0(真上・真下)だと0で割るので、解なしにする
+        if (distance < 0.001f) return null;
+
         double g = -(Physics.gravity.y);
         double v = speed;
         double h = height;

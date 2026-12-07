@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
+// ゲーム内の弾の当たり判定。跳弾と貫通は、運動エネルギーと装甲厚を比べる簡易モデルで、遊びの挙動を作るためのもの。現実の性能の予測や設計には使えない
 public class ProjectileController : MonoBehaviour
 {
 
@@ -68,7 +69,7 @@ public class ProjectileController : MonoBehaviour
 
         if (target == null) return;
 
-        // 撃たれた側に、被弾を知らせる（貫通でも跳弾でも、衝撃は感じる）。誤射では反応させない
+        // 撃たれた側に、被弾を知らせる（貫通でも跳弾でも、衝撃は感じる）。同じチームでは反応させない
         if (target.TeamId >= 0 && shooterTeamId >= 0
             && ActorIdentity.GetRelation(shooterTeamId, target.TeamId) == Relation.Hostile)
         {

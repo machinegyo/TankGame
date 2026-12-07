@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
-
+// ゲーム内の照準用。空気抵抗なしの放物線で、仰角を求める
 public class ActorController : MonoBehaviour, IHittable
 {
     // IHittable
@@ -325,6 +325,12 @@ public class ActorController : MonoBehaviour, IHittable
 
         // vehicleDataの最初の武装(weapons[0])
         WeaponData weapon = vehicleData.weapons[0];
+        if (weapon == null || weapon.compatibleProjectiles == null)
+        {
+            Debug.LogError($"{name}: {vehicleData.name} の weapons[0] か compatibleProjectiles が未設定です", this);
+            enabled = false;
+            return;
+        }
         ProjectileData projectile = weapon.compatibleProjectiles[weapon.defaultProjectileIndex];
         launcher = new ProjectileLauncher(projectile, emitPoint, weapon.reloadTime, weapon.muzzleFlashPrefab);
 
