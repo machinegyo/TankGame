@@ -24,6 +24,10 @@ public class ProjectileController : MonoBehaviour
     private readonly List<Collider> passedColliders = new List<Collider>();
     private Collider[] projectileColliders;
 
+    private Rigidbody rb;
+    private Vector3 lastVelocity;        // 物理計算の直前の速度。衝突後の rb.linearVelocity は、反発で向きが変わっているため
+    private bool hasCollided = false;    // 最初の衝突までは、弾を進行方向へ向ける
+
     // 装甲の抵抗力の定数(N/m^2)。Tiger/Pantherの実測データから逆算した資料値の平均
     private const float ArmorResistance = 4700000000f;
 
@@ -40,6 +44,18 @@ public class ProjectileController : MonoBehaviour
     void Awake()
     {
         projectileColliders = GetComponentsInChildren<Collider>();
+        rb = GetComponent<Rigidbody>();
+    }
+
+    // FixedUpdate は、そのステップの物理計算(と OnCollisionEnter)より前に呼ばれる
+    void FixedUpdate()
+    {
+        lastVelocity = rb.linearVelocity;
+
+        if (!hasCollided && lastVelocity.sqrMagnitude > 0.01f)
+        {
+            rb.rotation = Quaternion.LookRotation(lastVelocity);
+        }
     }
 
     // Update is called once per frame
@@ -62,6 +78,11 @@ public class ProjectileController : MonoBehaviour
 
     private void OnCollisionEnter(Collision collision)
     {
+        hasCollided = true;
+
+        // 衝突直前の飛翔方向。発射直後で、まだ速度を保存していないときは、弾の向きを使う
+        Vector3 impactDir = lastVelocity.sqrMagnitude > 0.01f ? lastVelocity.normalized : transform.forward;
+
         // 衝突したオブジェクトが、弾を受ける対象かを判定
         IHittable target = collision.gameObject.GetComponent<IHittable>();
 
@@ -76,7 +97,7 @@ public class ProjectileController : MonoBehaviour
             // 同じ対象（親）への接触は、1発につき1回だけ処理する
             if (notifiedTargets.Add(target))
             {
-                target.OnAttacked(transform.forward);
+                target.OnAttacked(impactDir);
 
                 ProjectileEvents.NotifyHit(shooterTeamId, triggerdByPlayer);
             }
@@ -84,7 +105,6 @@ public class ProjectileController : MonoBehaviour
 
         ContactPoint contact = collision.contacts[0];
         Vector3 normal = contact.normal;    // 装甲面の法線（外向き）
-        Vector3 impactDir = transform.forward;   // 弾の飛翔方向。relativeVelocityは向きが逆転するため、弾自身の進行方向(またはRigidbodyの速度)を使用
         float impactSpeed = collision.relativeVelocity.magnitude;
 
         // 弾の飛翔方向と法線の内積から入射角(法線からの角度)のcosを求める
@@ -101,8 +121,6 @@ public class ProjectileController : MonoBehaviour
         float penetrationDepthM = kineticEnergy / (area * ArmorResistance);
         //Debug.Log("1 / 2 * 質量(kg) * 速度(m/s) * 速度(m/s) = 断面積(m^2) * 抵抗力(N/m^2) * 侵徹長(m): ");
         //Debug.Log($"1 / 2 * {mass}(kg) * {impactSpeed}(m/s) * {impactSpeed}(m/s) = {area}(m^2) * {ArmorResistance}(N/m^2) * {penetrationDepthM}(m)");
-
-        Rigidbody rb = GetComponent<Rigidbody>();
 
         if (penetrationDepthM >= apparentThicknessM)
         {
@@ -122,6 +140,8 @@ public class ProjectileController : MonoBehaviour
             {
                 // 減速しつつ同じ方向へ飛び続ける
                 rb.linearVelocity = impactDir * remainingSpeed;
+                lastVelocity = rb.linearVelocity;    // 同じステップで続けて衝突した場合に備える
+                transform.rotation = Quaternion.LookRotation(impactDir);
                 transform.position = contact.point + impactDir * 0.05f; // 装甲にめり込まないよう少し押し出す
             }
             else
@@ -146,6 +166,7 @@ public class ProjectileController : MonoBehaviour
             Vector3 reflectDir = Vector3.Reflect(impactDir, normal).normalized;
             float speedAfterBounce = impactSpeed * bounceSpeedRetain;
             rb.linearVelocity = reflectDir * speedAfterBounce;
+            lastVelocity = rb.linearVelocity;
             transform.rotation = Quaternion.LookRotation(reflectDir);
             transform.position = contact.point + reflectDir * 0.05f;
         }

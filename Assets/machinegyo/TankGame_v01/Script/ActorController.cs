@@ -319,6 +319,12 @@ public class ActorController : MonoBehaviour, IHittable
     // Input System用
     private Vector2 moveInput = Vector2.zero;
     private bool isBraking = false;
+    private Vector2 lookDelta = Vector2.zero;    // スコープ中のマウス移動量。Update で貯めて、FixedUpdate で使う
+
+    [Header("プレイヤーの照準")]
+    public float aimCastRadius = 0.3f;       // 砲塔のない車両が使う、狙点の判定の半径(砲塔があれば、砲塔の設定を使う)
+    public float aimMaxDistance = 3000f;     // 同、距離
+
     void Start()
     {
         barrel = GetComponentInChildren<GunElevation>();
@@ -393,6 +399,19 @@ public class ActorController : MonoBehaviour, IHittable
         {
             HandleAIControl();
         }
+    }
+
+    // マウスの移動量はフレームごとの値なので、Update で読む
+    void Update()
+    {
+        TpsCamera cam = TpsCamera.tpsCamera;
+        var mouse = UnityEngine.InputSystem.Mouse.current;
+        if (!isPlayer || cam == null || !cam.isScoping || mouse == null || Time.timeScale == 0f)
+        {
+            lookDelta = Vector2.zero;    // 使わない間の移動量は、持ち越さない
+            return;
+        }
+        lookDelta += mouse.delta.ReadValue();
     }
 
     // 共通の移動・地形追従処理（x=旋回入力, z=前後入力）
@@ -496,29 +515,34 @@ public class ActorController : MonoBehaviour, IHittable
         Move(x, z, isBraking);
 
         // スコープ中はマウスで直接動かし、それ以外はレティクルの先を狙う
-        if (TpsCamera.tpsCamera != null && TpsCamera.tpsCamera.isScoping)
+        TpsCamera cam = TpsCamera.tpsCamera;
+        if (cam == null) return;    // カメラがなければ、照準は動かさない
+
+        if (cam.isScoping)
         {
             AimManually();
         }
         else
         {
-            AimAtReticle();
+            AimAtReticle(cam);
         }
     }
 
     private void AimManually()
     {
-        Vector2 delta = UnityEngine.InputSystem.Mouse.current.delta.ReadValue();
+        Vector2 delta = lookDelta;
+        lookDelta = Vector2.zero;    // 一度使ったら空にする(二重に適用しない)
         if (turret != null) turret.RotateManually(delta.x);
         barrel.RotateManually(delta.y);
     }
 
-    private void AimAtReticle()
+    private void AimAtReticle(TpsCamera cam)
     {
-        if (turret != null) turret.SetAimPosition(TpsCamera.tpsCamera.GetLookAtPos(turret.sphereCastRadius, turret.maxDistance));
-
-        // レティクルの先の座標を取得
-        Vector3 lookAtPos = TpsCamera.tpsCamera.GetLookAtPos(vehicleData.sphearCastRadius, 3000.0f);
+        // レティクルの先の座標を取得(砲塔と砲身で、同じ点を狙う)
+        float radius = turret != null ? turret.sphereCastRadius : aimCastRadius;
+        float distance = turret != null ? turret.maxDistance : aimMaxDistance;
+        Vector3 lookAtPos = cam.GetLookAtPos(radius, distance);
+        if (turret != null) turret.SetAimPosition(lookAtPos);
         Debug.DrawRay(lookAtPos, Vector3.right, Color.red);
         Debug.DrawRay(lookAtPos, Vector3.up, Color.green);
         Debug.DrawRay(lookAtPos, Vector3.forward, Color.blue);
@@ -545,24 +569,27 @@ public class ActorController : MonoBehaviour, IHittable
             {
                 alertTurretReacted = true;
             }
-            if (alertTurretReacted)
+            if (turret != null)
             {
-                turret.SetAimPosition(transform.position + alertDirection * 100f);
-            }
-            else
-            {
-                turret.SetAimPosition(turret.transform.position + turret.transform.forward * 100f);    // 反応するまでは、今の向きを保つ
+                if (alertTurretReacted)
+                {
+                    turret.SetAimPosition(transform.position + alertDirection * 100f);
+                }
+                else
+                {
+                    turret.SetAimPosition(turret.transform.position + turret.transform.forward * 100f);    // 反応するまでは、今の向きを保つ
+                }
             }
         }
         else if (state == AIState.Idle)
         {
             // 平時：砲塔と砲身は、車体の前方に戻しておく
-            turret.SetAimPosition(transform.position + transform.forward * 100f);
+            if (turret != null) turret.SetAimPosition(transform.position + transform.forward * 100f);
             barrel.SetAimPosition(emitPoint.transform.position + transform.forward * 1000f);
         }
         else if (state != AIState.Idle && vision != null && gunner.TryGetAimPosition(out Vector3 aimPos))
         {
-            turret.SetAimPosition(aimPos);
+            if (turret != null) turret.SetAimPosition(aimPos);
             bool aligned = AimBarrelAt(aimPos);
 
             if (state == AIState.Engage && vision.canSee && aimOutOfLimits) aimOutTimer += Time.deltaTime;
