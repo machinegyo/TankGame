@@ -84,7 +84,7 @@ public class ProjectileController : MonoBehaviour
         Vector3 impactDir = lastVelocity.sqrMagnitude > 0.01f ? lastVelocity.normalized : transform.forward;
 
         // 衝突したオブジェクトが、弾を受ける対象かを判定
-        IHittable target = collision.gameObject.GetComponent<IHittable>();
+        IHittable target = collision.collider.GetComponentInParent<IHittable>();    // 砲塔は別の Rigidbody なので、当たったコライダーから親をたどる
 
         Debug.DrawRay(collision.contacts[0].point, Vector3.up * 10f, Color.red, 5f);
 
