@@ -62,7 +62,6 @@ public class GunElevation : MonoBehaviour
 
     void Start()
     {
-        IgnoreOwnVehicle();
         SetAimPosition(transform.position + transform.forward * 1000f);    // 初期目標の設定
     }
 
@@ -159,19 +158,6 @@ public class GunElevation : MonoBehaviour
         motor.freeSpin = false;
         hinge.motor = motor;
         hinge.useMotor = true;
-    }
-
-    // 砲身は車体と直接つながっていないので、自分の車両との衝突は、ここで無効にする
-    private void IgnoreOwnVehicle()
-    {
-        ActorController vehicle = GetComponentInParent<ActorController>();
-        if (vehicle == null) return;
-        Collider[] mine = GetComponentsInChildren<Collider>();
-        foreach (Collider other in vehicle.GetComponentsInChildren<Collider>())
-        {
-            if (System.Array.IndexOf(mine, other) >= 0) continue;
-            foreach (Collider c in mine) Physics.IgnoreCollision(c, other, true);
-        }
     }
 
     // 加速に必要なトルク + 砲身の重さを支えるトルク
