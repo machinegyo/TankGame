@@ -138,15 +138,22 @@ public class TurretTraverse : MonoBehaviour
         hinge.useMotor = true;
     }
 
-    // 加速に必要なトルク + 30度の傾斜で、重心のずれを支えるトルク
+    // 加速に必要なトルク + 30度の傾斜で、重心のずれを支えるトルク(砲身など、子の Rigidbody も含める)
     private float EstimateTorque()
     {
-        Vector3 offset = Vector3.ProjectOnPlane(body.worldCenterOfMass - transform.position, transform.up);
-        Vector3 axis = Quaternion.Inverse(body.inertiaTensorRotation) * Vector3.up;
-        float inertia = Vector3.Dot(Vector3.Scale(axis, axis), body.inertiaTensor)
-                        + body.mass * offset.sqrMagnitude;
+        float inertia = 0f;
+        Vector3 moment = Vector3.zero;    // 質量 × 旋回軸からのずれ
+        foreach (Rigidbody part in GetComponentsInChildren<Rigidbody>())
+        {
+            Vector3 offset = Vector3.ProjectOnPlane(part.worldCenterOfMass - transform.position, transform.up);
+            Vector3 localUp = Quaternion.Inverse(part.rotation) * transform.up;
+            Vector3 axis = Quaternion.Inverse(part.inertiaTensorRotation) * localUp;
+            inertia += Vector3.Dot(Vector3.Scale(axis, axis), part.inertiaTensor)
+                       + part.mass * offset.sqrMagnitude;
+            moment += part.mass * offset;
+        }
         float accelTorque = inertia * acceleration * Mathf.Deg2Rad;
-        float slopeTorque = body.mass * Physics.gravity.magnitude * offset.magnitude * 0.5f;
+        float slopeTorque = moment.magnitude * Physics.gravity.magnitude * 0.5f;
         return (accelTorque + slopeTorque) * 1.5f;    // 余裕
     }
 }
