@@ -36,17 +36,18 @@ MonoBehaviour:
   gunElevationSpeed: 4
   turretDrive:
     driveTorque: 18639
-    staticFriction: 18639
-    kineticFriction: 16775
-    viscous: 40047
+    holdTorque: 133490
+    backlash: 0.2
+    slipAngle: 2
   gunDrive:
     driveTorque: 1885
-    staticFriction: 1885
-    kineticFriction: 1697
-    viscous: 1350
+    holdTorque: 20254
+    backlash: 0.2
+    slipAngle: 2
   turretRingRadius: 1.85
   gunLength: 4.93
   spinUpTime: 1.5
+  shockAngularAccel: 5
   sphearCastRadius: 0.2
   huggingRotateSpeed: 0.1
   hoverHeight: 0.1

@@ -1,16 +1,15 @@
 ﻿using UnityEngine;
 
-// 砲塔・砲の、駆動と受動的な抵抗(N・m)
+// 砲塔・砲の、駆動と拘束(N・m、度)。角度は常に駆動系で拘束され、上限を超える衝撃でだけ滑る
 [System.Serializable]
 public class MountDriveData
 {
-    public float driveTorque;        // 自力で回すときの上限(安全弁が逃げる値)
-    public float staticFriction;     // 静止中、これを超える外力で回り始める
-    public float kineticFriction;    // 回転中の一定の抵抗(静止摩擦以下)
-    public float viscous;            // 回転速度に比例する抵抗(N・m/(rad/s))。0可
+    public float driveTorque;    // 動かしているときの、駆動のトルクの上限
+    public float holdTorque;     // 保っているときのトルクの上限(安全弁)。これを超える衝撃で滑る
+    public float backlash;       // 遊び(度)。この範囲の内側では、角度を戻す力を出さない。0可
+    public float slipAngle;      // 基準角からこれ(度)以上ずれたら、滑ったとみなして、止まった位置を新しい基準にする
 
-    public bool IsValid => driveTorque > 0f && staticFriction > 0f && kineticFriction > 0f
-                           && kineticFriction <= staticFriction && viscous >= 0f;
+    public bool IsValid => driveTorque > 0f && holdTorque > 0f && backlash >= 0f && slipAngle > backlash;
 }
 
 // 車種で決まる必須の値は、初期値を持たせない(0=未設定)。設定漏れに気づけるようにするため
@@ -60,6 +59,7 @@ public class VehicleData : ScriptableObject
     public float turretRingRadius;           // 砲塔リングの半径(m)
     public float gunLength;                  // 砲身の長さ(m)
     public float spinUpTime;                 // 最高速度に達するまでの秒数
+    public float shockAngularAccel;          // 車体の揺れで、砲塔・砲に掛かる角加速度の想定(rad/s^2)。保持トルクの目安に使う
 
     [Header("地形追従")]
     public float sphearCastRadius = 0.2f;        // 地形の法線取得時に使用（Sphearにしたのは細かい凹凸でもスムーズになりそう）
@@ -124,9 +124,9 @@ public class VehicleData : ScriptableObject
             return;
         }
         if (turretRingRadius <= 0f || gunLength <= 0f || spinUpTime <= 0f
-            || turretTraverseSpeed <= 0f || gunElevationSpeed <= 0f)
+            || shockAngularAccel <= 0f || turretTraverseSpeed <= 0f || gunElevationSpeed <= 0f)
         {
-            Debug.LogWarning($"{name}: 半径、砲身の長さ、到達秒数、旋回・俯仰速度を入れてください", this);
+            Debug.LogWarning($"{name}: 半径、砲身の長さ、到達秒数、揺れの角加速度、旋回・俯仰速度を入れてください", this);
             return;
         }
 
@@ -152,25 +152,20 @@ public class VehicleData : ScriptableObject
         // 理想トルク: 平地で、spinUpTime 秒かけて最高速度まで加速するのに最低限必要な力(慣性 × 角加速度)
         float ideal = inertia * speed / spinUpTime;
 
-        // 駆動トルク(安全弁が逃げる上限): 理想の10倍、または(理想 + 傾斜分)の2倍の大きいほう
+        // 駆動トルク(動かしているときの上限): 理想の10倍、または(理想 + 傾斜分)の2倍の大きいほう
         float drive = Mathf.Max(ideal * 10f, (ideal + slope) * 2f);
 
-        // 静止摩擦(ギアの保持力): 駆動トルクと同じにする。これを超える外力で回り始める
-        float stat = drive;
 
-        // 動摩擦(回転中の一定の抵抗): 理想の2倍、または傾斜分の1.2倍の大きいほう。
-        // 実車の値から出したものではなく、遊びの挙動を作るための仮の出発点。静止摩擦以下にする
-        //float kinetic = Mathf.Min(Mathf.Max(ideal * 2f, slope * 1.2f), stat);
+        // 保持トルク(安全弁。保っているときの上限): 車体の揺れで掛かるトルク(慣性 × 揺れの角加速度)と傾斜分の和。
+        // 駆動トルクより小さくならないようにする。揺れの角加速度は想定値なので、走行して調整する
+        float hold = Mathf.Max(drive, inertia * shockAngularAccel + slope);
 
-        // 動摩擦静止摩擦の9割に
-        float kinetic = stat * 0.9f;
-
-        // 粘性係数(回転速度に比例する抵抗): 最高速度で動摩擦の4分の1の抵抗が加わる値(N・m/(rad/s))
-        float viscous = kinetic * 0.25f / speed;
+        // 遊びと、滑ったとみなす角度(度): 実車の値ではなく、遊びの挙動を作るための仮の出発点
+        const float backlash = 0.2f;
+        const float slipAngle = 2f;
 
         Debug.Log($"{name} {label}: 慣性={inertia:F0} 理想トルク={ideal:F0} 傾斜={slope:F0} → "
-                  + $"driveTorque={drive:F0} staticFriction={stat:F0} "
-                  + $"kineticFriction={kinetic:F0} viscous={viscous:F0}", this);
+                  + $"driveTorque={drive:F0} holdTorque={hold:F0} backlash={backlash} slipAngle={slipAngle}", this);
     }
 
     // Inspectorで値を変えたときなどに、設定漏れを知らせる

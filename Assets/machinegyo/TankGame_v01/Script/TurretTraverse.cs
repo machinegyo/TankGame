@@ -13,13 +13,14 @@ public class TurretTraverse : MonoBehaviour
     public float acceleration = 120f;       // 旋回の加速・減速(度/秒^2)
     public float manualSensitivity = 0.02f; // 手動操作: マウス移動量1あたりの角度(度)
     public float manualMaxLead = 30f;       // 手動操作: 目標角が今の向きより先行できる上限(度)
-    public bool invertMotor = false;        // 目標と逆に回る場合はオン
 
     [Header("確認用(読み取り専用)")]
     public string dbgMode;
     public float dbgCurrent;    // 今の角度(度)
     public float dbgGoal;       // 目標の角度(度)
-    public float dbgCommand;    // 指示している速度(度/秒)
+    public float dbgCommand;    // 基準角が動いている速度(度/秒)
+    public float dbgSetpoint;   // 基準角(度)。実際の角度との差が、拘束で支えているずれ
+    public bool dbgSlipped;     // 直前のステップで、安全弁が働いて滑ったか
     public float dbgActual;     // 実際の速度(度/秒)
 
     public bool dbgLog = false;    // ONなら、1秒ごとに状態を Console に出す
@@ -31,14 +32,14 @@ public class TurretTraverse : MonoBehaviour
     private float targetYaw;       // 車体から見た目標角(度)。Hold と Manual で使う
     private float speed;           // 最高速度(度/秒)。VehicleData から読む
     private MountDriveData drive = new MountDriveData();    // VehicleData から読む
-    private bool slipping;         // 抵抗に負けて回っている最中か
-    private float commandSpeed;    // モーターに指示している速度(度/秒)
+    private AngleServo servo;      // 角度を常に拘束する制御
 
     private Rigidbody body;
     private Rigidbody hull;
     private ConfigurableJoint joint;
 
     [System.NonSerialized] public string dbgContact = "";    // 直前の物理ステップで触れた相手
+    [System.NonSerialized] public string dbgContactLast = "";
 
     void OnCollisionStay(Collision collision)
     {
@@ -70,93 +71,65 @@ public class TurretTraverse : MonoBehaviour
         body.maxAngularVelocity = Mathf.Max(body.maxAngularVelocity, speed * Mathf.Deg2Rad * 2f);
         targetYaw = CurrentYaw();
         if (data != null) drive = data.turretDrive;
-        Brake();
+        servo = new AngleServo(joint, drive, true, 0f, 0f, targetYaw);
 
         if (speed <= 0f || !drive.IsValid)
         {
             string dataName = data != null ? data.name : "VehicleData なし";
             Debug.LogError($"{name}: {dataName} の速度か turretDrive が未設定、または不正です", this);
-            enabled = false;    // 抵抗で保つだけにする
+            servo.Release();
+            enabled = false;
             return;
         }
     }
 
     void OnDisable()
     {
-        if (joint != null) Brake();    // 駆動をやめても、受動的な抵抗は残る
+        if (servo != null) servo.Release();    // 制御をやめても、安全弁のトルクで抵抗する
     }
 
     // 取り付け先に対する、今の回転速度(度/秒)
     private float ActualSpeed()
     {
-
         return Vector3.Dot(body.angularVelocity - hull.angularVelocity, hull.rotation * Vector3.up) * Mathf.Rad2Deg;
-    }
-
-    // 駆動せず、抵抗だけで保つ
-    private void Brake()
-    {
-        commandSpeed = 0f;
-        HingeDrive.Resist(joint, drive, ActualSpeed(), ref slipping);
     }
 
     void FixedUpdate()
     {
-        if (joint == null) return;
+        if (servo == null) return;
+
+        float current = CurrentYaw();
+        float goal = current;
+        float bias = 0f;    // ワールドの点を狙うときは、車体が旋回する分を打ち消す
+        if (mode == Mode.Aim)
+        {
+            goal = YawTo(aimPosition);
+            bias = -Vector3.Dot(hull.angularVelocity, hull.rotation * Vector3.up) * Mathf.Rad2Deg;
+        }
+        else if (mode == Mode.Manual)
+        {
+            goal = targetYaw;
+        }
+
+        if (mode != Mode.Hold) body.WakeUp();
+        servo.Step(current, mode != Mode.Hold, goal, speed, acceleration, bias);
 
         dbgMode = mode.ToString();
-        dbgCurrent = CurrentYaw();
-        dbgCommand = commandSpeed;
+        dbgCurrent = current;
+        dbgGoal = goal;
+        dbgCommand = servo.SetpointSpeed;
+        dbgSetpoint = servo.Setpoint;
+        dbgSlipped = servo.Slipped;
         dbgActual = ActualSpeed();
+
+        dbgContactLast = dbgContact;
+        dbgContact = "";
 
         if (dbgLog && Time.time >= dbgNextLog)
         {
             dbgNextLog = Time.time + 1f;
             LogState();
         }
-
-        dbgContact = "";    // 次の物理ステップの接触を、改めて記録する
-
-        // 指示がないときは、押されて動いても戻さない(ギアとブレーキの抵抗だけ)
-        if (mode == Mode.Hold)
-        {
-            Brake();
-            return;
-        }
-
-        float current = CurrentYaw();
-        float goal = mode == Mode.Aim ? YawTo(aimPosition) : targetYaw;
-        float error = Mathf.DeltaAngle(current, goal);
-
-        dbgGoal = goal;
-
-        // 目標の手前で止まれる速度にする
-        float wanted = Mathf.Sign(error) * Mathf.Min(Mathf.Sqrt(2f * acceleration * Mathf.Abs(error)),
-                                                    Mathf.Abs(error) / Time.fixedDeltaTime);
-
-        // ワールドの点を狙うときは、車体が旋回する分を打ち消す
-        if (mode == Mode.Aim)
-        {
-            wanted -= Vector3.Dot(hull.angularVelocity, (hull.rotation * Vector3.up)) * Mathf.Rad2Deg;
-        }
-
-        // 目標に着いたら、駆動をやめて抵抗で保つ
-        if (Mathf.Abs(error) < 0.01f && Mathf.Abs(wanted) < 0.5f)
-        {
-            if (mode == Mode.Manual) mode = Mode.Hold;
-            Brake();
-            return;
-        }
-
-        wanted = Mathf.Clamp(wanted, -speed, speed);
-        commandSpeed = Mathf.MoveTowards(commandSpeed, wanted, acceleration * Time.fixedDeltaTime);
-
-        body.WakeUp();
-        // 外力で指示より速く回されるときは、ギアの抵抗も加わる
-        float actual = ActualSpeed();
-        bool overrun = actual * commandSpeed > 0f && Mathf.Abs(actual) > Mathf.Abs(commandSpeed) + 1f;
-        float torque = overrun ? drive.driveTorque + drive.kineticFriction : drive.driveTorque;
-        HingeDrive.Drive(joint, invertMotor ? -commandSpeed : commandSpeed, torque);
     }
 
     // この座標へ向け続ける
@@ -179,7 +152,7 @@ public class TurretTraverse : MonoBehaviour
 
         if (input == 0f)
         {
-            if (mode == Mode.Aim) mode = Mode.Hold;
+            if (mode == Mode.Aim) mode = Mode.Hold;    // 基準角は、今の位置で止まる
             return;
         }
 
@@ -227,10 +200,10 @@ public class TurretTraverse : MonoBehaviour
         Vector3 zAxis = hull.transform.InverseTransformDirection(transform.forward);
         float transformYaw = Mathf.Atan2(zAxis.x, zAxis.z) * Mathf.Rad2Deg;
 
-        Debug.Log($"[砲塔] {transform.root.name}/{name} mode={mode} invert={invertMotor} "
+        Debug.Log($"[砲塔] {transform.root.name}/{name} mode={mode} "
                   + $"目標={aim} 物理={CurrentYaw():F0} Transform={transformYaw:F0} 見た目の砲身={visible} "
-                  + $"指示速度={commandSpeed:F0} 実速度={dbgActual:F0} 接続先={hull.name} 親={transform.parent.name} "
-                  + $"駆動トルク={drive.driveTorque:F0} 砲塔の接触={dbgContact} "
+                  + $"基準速度={dbgCommand:F0} 基準角={dbgSetpoint:F0} 滑り={dbgSlipped} 実速度={dbgActual:F0} 接続先={hull.name} 親={transform.parent.name} "
+                  + $"保持トルク={drive.holdTorque:F0} 砲塔の接触={dbgContactLast} "
                   + (gun != null ? $"砲身の接触={gun.dbgContactLast} 砲身の角度={gun.dbgCurrent:F0}/{gun.dbgGoal:F0}" : "砲身なし"), this);
     }
 }

@@ -340,6 +340,18 @@ public class ActorController : MonoBehaviour, IHittable
         ProjectileData projectile = weapon.compatibleProjectiles[weapon.defaultProjectileIndex];
         launcher = new ProjectileLauncher(projectile, emitPoint, weapon.reloadTime, weapon.muzzleFlashPrefab);
 
+        // 反動: 設定が足りなければ、反動なしで続ける
+        string recoilMissing = weapon.MissingRecoilFields();
+        if (recoilMissing.Length > 0)
+        {
+            Debug.LogError($"{name}: {weapon.name} の反動の項目が未設定です(反動なしで続けます): {recoilMissing}", this);
+        }
+        else if (barrel != null)
+        {
+            barrel.SetupRecoil(weapon.recoilMass, weapon.recoilStroke);
+            recoilMomentum = projectile.mass * projectile.speed * weapon.recoilMomentumFactor;
+        }
+
         currentHitPoint = vehicleData.hitPoint;
 
         // 初期の操作モードだけは、今はタグから決める
@@ -501,6 +513,16 @@ public class ActorController : MonoBehaviour, IHittable
         transform.position = wantedPosition;
     }
 
+    private float recoilMomentum;    // 1発ぶんの反動の運動量(N・s)。0なら反動なし
+
+    // 発射して、撃てたら砲に反動を伝える
+    private bool TryFire()
+    {
+        if (!launcher.Fire(TeamId, isPlayer)) return false;
+        if (barrel != null && recoilMomentum > 0f) barrel.Recoil(recoilMomentum);
+        return true;
+    }
+
     protected virtual void HandlePlayerControl()
     {
         float x = moveInput.x;   // 旋回 (A/D)
@@ -508,7 +530,7 @@ public class ActorController : MonoBehaviour, IHittable
 
         if (isTriggerButton)
         {
-            launcher.Fire(TeamId, isPlayer);    // 発射
+            TryFire();    // 発射
         }
         launcher.Update();
 
@@ -609,7 +631,7 @@ public class ActorController : MonoBehaviour, IHittable
             if (state == AIState.Engage && aligned && inRange && gunner.IsLocked && slowEnough && !CheckLineObstruction()
                 && gunner.Order != GunnerOrder.Hold)
             {
-                if (launcher.Fire(TeamId, isPlayer)) { aimFailCount = 0; aimChaseTried = false; BeginRetreat(); }
+                if (TryFire()) { aimFailCount = 0; aimChaseTried = false; BeginRetreat(); }
             }
         }
         launcher.Update();

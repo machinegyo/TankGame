@@ -49,18 +49,23 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 96bf4de364becf0468af152b1a09e487, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MoveBarrel
-  speed: 100
   maxElevation: 25
   maxDepression: 10
   sphereCastRadius: 0.1
   maxDistance: 3000
+  recoilPart: {fileID: 753379507450336737}
   acceleration: 180
-  driveTorque: 10000000
-  holdTorque: 0
   manualSensitivity: 0.02
   manualMaxLead: 10
-  invertMotor: 0
   invertLimits: 0
+  dbgMode: 
+  dbgCurrent: 0
+  dbgGoal: 0
+  dbgCommand: 0
+  dbgSetpoint: 0
+  dbgSlipped: 0
+  dbgRecoil: 0
+  dbgActual: 0
 --- !u!1 &1652553534293477489
 GameObject:
   m_ObjectHideFlags: 0
@@ -108,19 +113,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 844fb1431f59a5c44957eace8e6f1fc9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MoveTurret
-  speed: 100
   sphereCastRadius: 0.1
   maxDistance: 3000
   acceleration: 120
-  driveTorque: 0
-  holdTorque: 0
   manualSensitivity: 0.02
   manualMaxLead: 30
-  invertMotor: 0
   dbgMode: 
   dbgCurrent: 0
   dbgGoal: 0
   dbgCommand: 0
+  dbgSetpoint: 0
+  dbgSlipped: 0
   dbgActual: 0
   dbgLog: 0
 --- !u!1 &1782765726870171698

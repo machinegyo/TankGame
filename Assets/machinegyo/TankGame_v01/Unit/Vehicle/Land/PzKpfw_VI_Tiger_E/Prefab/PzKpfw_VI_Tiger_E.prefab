@@ -353,20 +353,19 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 844fb1431f59a5c44957eace8e6f1fc9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MoveTurret
-  speed: 100
   sphereCastRadius: 0.1
   maxDistance: 3000
   acceleration: 120
-  driveTorque: 0
-  holdTorque: 0
   manualSensitivity: 0.02
   manualMaxLead: 30
-  invertMotor: 0
   dbgMode: 
   dbgCurrent: 0
   dbgGoal: 0
   dbgCommand: 0
+  dbgSetpoint: 0
+  dbgSlipped: 0
   dbgActual: 0
+  dbgLog: 0
 --- !u!1 &3426585337398233995
 GameObject:
   m_ObjectHideFlags: 0
@@ -1093,7 +1092,6 @@ Transform:
   - {fileID: 2171707797777050193}
   - {fileID: 135015795265191641}
   - {fileID: 1107182449991930984}
-  - {fileID: 4667761533810535166}
   - {fileID: 4449122221246160289}
   - {fileID: 864569523746435205}
   m_Father: {fileID: 6111368711563520460}
@@ -1110,18 +1108,23 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 96bf4de364becf0468af152b1a09e487, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MoveBarrel
-  speed: 100
   maxElevation: 25
   maxDepression: 10
   sphereCastRadius: 0.1
   maxDistance: 3000
+  recoilPart: {fileID: 1107182449991930984}
   acceleration: 180
-  driveTorque: 10000000
-  holdTorque: 0
   manualSensitivity: 0.02
   manualMaxLead: 10
-  invertMotor: 0
   invertLimits: 0
+  dbgMode: 
+  dbgCurrent: 0
+  dbgGoal: 0
+  dbgCommand: 0
+  dbgSetpoint: 0
+  dbgSlipped: 0
+  dbgRecoil: 0
+  dbgActual: 0
 --- !u!1 &7120738675529527363
 GameObject:
   m_ObjectHideFlags: 0
@@ -1153,7 +1156,8 @@ Transform:
   m_LocalPosition: {x: 0, y: -2.2, z: -1.2}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children: []
+  m_Children:
+  - {fileID: 4667761533810535166}
   m_Father: {fileID: 6224583617280116434}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!33 &1512259913842477589
@@ -1194,7 +1198,7 @@ MeshRenderer:
     firstSubMesh: 0
     subMeshCount: 0
   m_StaticBatchRoot: {fileID: 0}
-  m_ProbeAnchor: {fileID: 0}
+  m_ProbeAnchor: {fileID: 1107182449991930984}
   m_LightProbeVolumeOverride: {fileID: 0}
   m_ScaleInLightmap: 1
   m_ReceiveGI: 1
@@ -1262,12 +1266,12 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 8150582767006132099}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.000000021855694, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: -2.2, z: -1.2}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 6224583617280116434}
+  m_Father: {fileID: 1107182449991930984}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!33 &4860533941498596364
 MeshFilter:

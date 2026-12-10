@@ -3,10 +3,6 @@
 // 砲塔と砲身で共通の、1軸だけ回るジョイントの設定
 public static class HingeDrive
 {
-    // 静止と回転の切り替え(度/秒)。幅を持たせて、境目で行き来しないようにする
-    private const float BreakawaySpeed = 0.2f;
-    private const float StickSpeed = 0.05f;
-
     public static T GetOrAdd<T>(GameObject target) where T : Component
     {
         T found = target.GetComponent<T>();
@@ -20,7 +16,7 @@ public static class HingeDrive
         // 部品の Rigidbody に、動きを止める設定が残っていたら解除する
         body.isKinematic = false;
         body.constraints = RigidbodyConstraints.None;
-        body.angularDamping = 0f;    // 抵抗はジョイントだけで作る(二重にしない)
+        body.angularDamping = 0f;    // 抵抗と拘束は、ジョイントの駆動だけで作る(二重にしない)
 
         joint.connectedBody = mount;
         joint.anchor = Vector3.zero;
@@ -52,34 +48,105 @@ public static class HingeDrive
         }
         return joint;
     }
+}
 
-    // 駆動: speed(度/秒)を保とうとする。出せるトルクは torque まで。それを超える外力には、押し負ける
-    public static void Drive(ConfigurableJoint joint, float speed, float torque)
+// 角度を、常に駆動系で拘束する制御(砲塔・砲身で共通)
+//   基準角(Setpoint)を、速度と加速度の制限に沿って目標へ動かし、ジョイントの速度駆動で追従させる。
+//   停止中は基準角を動かさないので、その角度を保つ。出せるトルクには上限があり、それを超える衝撃では滑る。
+//   滑ってずれが大きくなったら、止まった位置を新しい基準角にする(元の角度へは戻らない)。
+//   戻りバネ(positionSpring)は使わない。追従の強さは、速度指令(Kp)で作る。
+public class AngleServo
+{
+    private const float Kp = 10f;            // 角度のずれ(度)を、速度(度/秒)に直す強さ(1/秒)
+    private const float SlipSpeed = 0.05f;   // 速度のずれがこれ(rad/s)に達したら、上限のトルクを出す
+    private const float MovingSpeed = 0.5f;  // 基準角がこれ(度/秒)を超えて動いているときは、駆動のトルクを上限にする
+
+    private readonly ConfigurableJoint joint;
+    private readonly MountDriveData data;
+    private readonly bool wrap;              // true: 角度が一周する(旋回) / false: 範囲がある(俯仰)
+    private readonly float min, max;         // wrap が false のときの角度の範囲(度)
+
+    public float Setpoint { get; private set; }         // 基準角(度)
+    public float SetpointSpeed { get; private set; }    // 基準角が動く速さ(度/秒)
+    public bool Slipped { get; private set; }           // 直前のステップで、滑って基準角を取り直したか
+
+    public AngleServo(ConfigurableJoint joint, MountDriveData data, bool wrap, float min, float max, float current)
     {
-        // 符号は実機のログで確認(正の値で、軸の正の向きに回る)
-        Set(joint, speed, torque, 0.02f);
+        this.joint = joint;
+        this.data = data;
+        this.wrap = wrap;
+        this.min = min;
+        this.max = max;
+        Setpoint = current;
     }
 
-    // 受動的な抵抗: 静止摩擦、または 動摩擦 + 粘性。moving は部品ごとの状態、speed は今の相対速度(度/秒)
-    public static void Resist(ConfigurableJoint joint, MountDriveData data, float speed, ref bool moving)
+    private float Delta(float from, float to)
     {
-        float abs = Mathf.Abs(speed);
-        if (moving && abs < StickSpeed) moving = false;
-        else if (!moving && abs > BreakawaySpeed) moving = true;
-
-        float torque = moving ? data.kineticFriction + data.viscous * abs * Mathf.Deg2Rad
-                              : data.staticFriction;
-        Set(joint, 0f, torque, 0.0005f);    // 上限未満の外力では、約0.03度/秒以下しか動かない
+        return wrap ? Mathf.DeltaAngle(from, to) : to - from;
     }
 
-    // slip(rad/s)だけ速度がずれたら、上限のトルクを出す。戻りバネは使わない
-    private static void Set(ConfigurableJoint joint, float speed, float torque, float slip)
+    // FixedUpdate から毎回呼ぶ。
+    // current: 今の角度 / tracking: 目標へ動かすか(false なら、基準角を止めて保つ) / goal: 目標の角度
+    // maxSpeed: 最高速度(度/秒) / acceleration: 加減速(度/秒^2) / speedBias: 目標の動きに合わせる速度の補正(度/秒)
+    public void Step(float current, bool tracking, float goal, float maxSpeed, float acceleration, float speedBias)
+    {
+        float dt = Time.fixedDeltaTime;
+
+        // 安全弁が働いて大きく滑ったら、止まった位置を新しい基準角にする
+        Slipped = Mathf.Abs(Delta(current, Setpoint)) > data.slipAngle;
+        if (Slipped)
+        {
+            Setpoint = current;
+            SetpointSpeed = 0f;
+        }
+
+        // 基準角を動かす。目標の手前で止まれる速度にする
+        float wanted = 0f;
+        if (tracking)
+        {
+            float g = Delta(Setpoint, goal);
+            wanted = Mathf.Sign(g) * Mathf.Min(Mathf.Sqrt(2f * acceleration * Mathf.Abs(g)), Mathf.Abs(g) / dt);
+            wanted = Mathf.Clamp(wanted + speedBias, -maxSpeed, maxSpeed);
+        }
+        SetpointSpeed = Mathf.MoveTowards(SetpointSpeed, wanted, acceleration * dt);
+
+        float next = Setpoint + SetpointSpeed * dt;
+        if (wrap)
+        {
+            next = Mathf.DeltaAngle(0f, next);
+        }
+        else if (next < min || next > max)
+        {
+            next = Mathf.Clamp(next, min, max);
+            SetpointSpeed = 0f;
+        }
+        Setpoint = next;
+
+        // 基準角への追従。遊び(バックラッシュ)の内側では、角度を戻す力を出さない
+        float error = Delta(current, Setpoint);
+        float effective = Mathf.Sign(error) * Mathf.Max(Mathf.Abs(error) - data.backlash, 0f);
+        float command = SetpointSpeed + Kp * effective;
+
+        // 動かしている間は駆動のトルク、保っている間は安全弁のトルクを上限にする
+        float torque = Mathf.Abs(SetpointSpeed) > MovingSpeed ? data.driveTorque : data.holdTorque;
+        Apply(command, torque);
+    }
+
+    // 制御をやめるとき。速度を0に保つだけにする(動かされると、安全弁のトルクで抵抗する)
+    public void Release()
+    {
+        Apply(0f, data.holdTorque);
+    }
+
+    // speedDeg(度/秒)を保とうとする。出せるトルクは torque まで。それを超える外力には、押し負ける
+    // 符号は実機のログで確認済み(正の値で、軸の正の向きに回る)
+    private void Apply(float speedDeg, float torque)
     {
         JointDrive drive = joint.angularXDrive;
         drive.positionSpring = 0f;
-        drive.positionDamper = torque / slip;
+        drive.positionDamper = torque / SlipSpeed;
         drive.maximumForce = torque;
         joint.angularXDrive = drive;
-        joint.targetAngularVelocity = new Vector3(speed * Mathf.Deg2Rad, 0f, 0f);
+        joint.targetAngularVelocity = new Vector3(speedDeg * Mathf.Deg2Rad, 0f, 0f);
     }
 }

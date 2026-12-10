@@ -9,4 +9,68 @@ public class WeaponData : ScriptableObject
     public ProjectileData[] compatibleProjectiles;  // 将来「1つの砲で複数弾種」に対応
     public int defaultProjectileIndex = 0;
     public GameObject muzzleFlashPrefab;
+
+    // 反動・駐退の設定。砲ごとに必須で、初期値は持たせない(0=未設定。設定漏れに気づけるようにするため)
+    [Header("反動・駐退")]
+    public float recoilMomentumFactor;    // 反動の運動量 ÷ 弾の運動量(弾の質量 × 初速)。1以上。下の「参考値の計算」で目安が出る
+    public float recoilMass;              // 後退する部分(砲身・砲尾など)の質量(kg)
+    public float recoilStroke;            // 最大後退量(m)
+
+    [Header("反動の参考値の計算にだけ使う(右上のメニュー「反動の参考値を計算」)")]
+    public float propellantMass;          // 装薬の質量(kg)
+    public float gasVelocityRatio;        // 火薬ガスの平均速度 ÷ 弾の初速。概算(下の説明を参照)
+    public float muzzleBrakeEfficiency;   // 砲口制退機(マズルブレーキ)で反動が減る割合(0〜1)。なければ0
+
+    // 未設定の反動の項目の名前を返す。すべて設定されていれば、空文字
+    public string MissingRecoilFields()
+    {
+        var missing = new System.Collections.Generic.List<string>();
+        if (recoilMomentumFactor < 1f) missing.Add(nameof(recoilMomentumFactor) + "(1以上)");
+        if (recoilMass <= 0f) missing.Add(nameof(recoilMass));
+        if (recoilStroke <= 0f) missing.Add(nameof(recoilStroke));
+        return string.Join(", ", missing);
+    }
+
+    // ---- 反動の参考値(Console に出すだけで、値は書き換えない) ----
+    // 反動の運動量 = 弾の運動量 + 火薬ガスの運動量。ガスは、装薬と同じ質量が、弾の初速の gasVelocityRatio 倍の速さで前へ出るとみなす:
+    //   J = (弾の質量 × 初速 + 装薬量 × 初速 × gasVelocityRatio) × (1 − 砲口制退機の効率)
+    //   recoilMomentumFactor = J ÷ (弾の質量 × 初速) = (1 + gasVelocityRatio × 装薬量 ÷ 弾の質量) × (1 − 効率)
+    // gasVelocityRatio の目安: Wikipedia「Free recoil」の計算例(小銃)では、弾823m/s に対して火薬ガス1585m/s で、比は約1.9。
+    //   砲での値は未確認なので、1.5〜2 の範囲の仮の値として扱う。実際の反動の大きさは、実測の資料と合わせて決める。
+    // 後退部の初速 v0 = J ÷ recoilMass。臨界減衰で、最大後退量が recoilStroke になるとき、
+    //   ω = v0 ÷ (e × recoilStroke) / バネ k = recoilMass × ω^2 / ダンパー c = 2 × recoilMass × ω / 最大の反力 = c × v0(開始直後)
+    //   元の位置に戻るまでの目安(5%以内)は 4.74 ÷ ω 秒
+    [ContextMenu("反動の参考値を計算")]
+    private void LogRecoilReference()
+    {
+        if (compatibleProjectiles == null || compatibleProjectiles.Length == 0)
+        {
+            Debug.LogWarning($"{name}: compatibleProjectiles がありません", this);
+            return;
+        }
+        if (propellantMass <= 0f || gasVelocityRatio <= 0f || muzzleBrakeEfficiency < 0f || muzzleBrakeEfficiency >= 1f)
+        {
+            Debug.LogWarning($"{name}: 装薬量、ガスの速度比(目安1.5〜2)、制退機の効率(0以上1未満)を入れてください", this);
+            return;
+        }
+
+        foreach (ProjectileData projectile in compatibleProjectiles)
+        {
+            if (projectile == null || projectile.mass <= 0f || projectile.speed <= 0f) continue;
+
+            float projectileMomentum = projectile.mass * projectile.speed;
+            float factor = (1f + gasVelocityRatio * propellantMass / projectile.mass) * (1f - muzzleBrakeEfficiency);
+            float impulse = factor * projectileMomentum;
+
+            string recoil = "";
+            if (recoilMass > 0f && recoilStroke > 0f)
+            {
+                float v0 = impulse / recoilMass;
+                float omega = v0 / (Mathf.Exp(1f) * recoilStroke);
+                recoil = $" 後退部の初速={v0:F1}m/s 最大の反力={2f * recoilMass * omega * v0:F0}N 戻るまで={4.74f / omega:F2}秒";
+            }
+            Debug.Log($"{name} / {projectile.name}: 弾の運動量={projectileMomentum:F0}N・s "
+                      + $"recoilMomentumFactor={factor:F2} 反動の運動量={impulse:F0}N・s{recoil}", this);
+        }
+    }
 }
