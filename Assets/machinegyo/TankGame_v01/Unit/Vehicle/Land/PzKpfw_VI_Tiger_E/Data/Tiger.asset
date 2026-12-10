@@ -12,16 +12,41 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3bc595ca24a8e814abde231bcf1bb303, type: 3}
   m_Name: Tiger
   m_EditorClassIdentifier: Assembly-CSharp::VehicleData
-  tankSpeed: 45
+  maxSpeedKmh: 45
   acceleration: 7
   deceleration: 14
+  brakeDeceleration: 30
   maxClimbAngle: 35
   minSpeedMultiplier: 0.05
   slopeSpeedBoost: 0.5
-  tankRotateSpeed: 30
+  maxTurnSpeed: 30
   speedTurndecelerationRate: 0.7
+  mass: 57000
   hitPoint: 100
   armorThicknessMm: 100
+  turretMass: 8500
+  gunMass: 2000
+  massReference: {fileID: 0}
+  hullInertiaSize: {x: 0, y: 0, z: 0}
+  turretInertiaSize: {x: 0, y: 0, z: 0}
+  gunInertiaSize: {x: 0, y: 0, z: 0}
+  turretCenterOfMass: {x: 0, y: 0, z: 0}
+  gunCenterOfMass: {x: 0, y: 0, z: 0}
+  turretTraverseSpeed: 6
+  gunElevationSpeed: 4
+  turretDrive:
+    driveTorque: 18639
+    staticFriction: 18639
+    kineticFriction: 16775
+    viscous: 40047
+  gunDrive:
+    driveTorque: 1885
+    staticFriction: 1885
+    kineticFriction: 1697
+    viscous: 1350
+  turretRingRadius: 1.85
+  gunLength: 4.93
+  spinUpTime: 1.5
   sphearCastRadius: 0.2
   huggingRotateSpeed: 0.1
   hoverHeight: 0.1

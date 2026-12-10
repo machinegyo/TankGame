@@ -33,6 +33,10 @@ public class TrackedLocomotion : MonoBehaviour
     public float driveResponse = 0.5f;       // 0〜1。大きいほど目標の速度へ素早く合わせる。振動するなら下げる
     public float yawControl = 4f;            // 回転を、目標の旋回速度へ近づける強さ(1/秒)
 
+    [Header("外力への備え")]
+    public float maxAngularSpeed = 3f;       // 車体が回る速さの上限(rad/s)
+    public float maxDepenetration = 2f;      // めり込みを押し戻す速さの上限(m/s)
+
     [Header("摩擦")]
     public float frictionOverride = 0f;      // 0より大きければ、前後の摩擦係数をこの値にする(0なら tan(登坂限界角))
     public float lateralFriction = 1.5f;     // 横の摩擦係数(履帯は横に滑りにくいので、前後より大きくする)
@@ -93,6 +97,14 @@ public class TrackedLocomotion : MonoBehaviour
             return;
         }
 
+        string missing = vehicleData.MissingFields();
+        if (missing.Length > 0)
+        {
+            Debug.LogError($"[{name}] TrackedLocomotion: {vehicleData.name} の未設定の項目: {missing}", this);
+            enabled = false;
+            return;
+        }
+
         // VehicleDataから決まる値
         mass = vehicleData.mass;
         maxSpeed = vehicleData.maxSpeed;
@@ -104,9 +116,24 @@ public class TrackedLocomotion : MonoBehaviour
 
         rb.isKinematic = false;
         rb.useGravity = true;
-        rb.mass = mass;
+        TurretTraverse turret = GetComponentInChildren<TurretTraverse>();
+        GunElevation gun = GetComponentInChildren<GunElevation>();
+        if (!vehicleData.TryGetMasses(turret != null, gun != null,
+                                      out float hullMass, out float turretMass, out float gunMass, out string massError))
+        {
+            Debug.LogError($"[{name}] TrackedLocomotion: {vehicleData.name}: {massError}", this);
+            enabled = false;
+            return;
+        }
+        rb.mass = hullMass;    // mass(全備重量)は、バネと駆動力の計算に使う
         rb.interpolation = RigidbodyInterpolation.Interpolate;
         rb.centerOfMass = new Vector3(0f, centerOfMassY, 0f);
+        ApplyInertia(rb, vehicleData.hullInertiaSize);
+        rb.maxAngularVelocity = maxAngularSpeed;
+        rb.maxDepenetrationVelocity = maxDepenetration;
+
+        if (turret != null) SetupPart(turret.gameObject, turretMass, vehicleData.turretCenterOfMass, vehicleData.turretInertiaSize);
+        if (gun != null) SetupPart(gun.gameObject, gunMass, vehicleData.gunCenterOfMass, vehicleData.gunInertiaSize);
 
         if (autoMountY) mountY = (restLength - compressionAtRest) - pivotHeightAtRest;
         BuildPoints();
@@ -121,6 +148,26 @@ public class TrackedLocomotion : MonoBehaviour
         massPerPoint = mass / localPoints.Length;
         springStrength = massPerPoint * g / compressionAtRest;
         springDamper = dampingRatio * 2f * Mathf.Sqrt(springStrength * massPerPoint);
+    }
+
+    private void SetupPart(GameObject part, float partMass, Vector3 centerOfMass, Vector3 size)
+    {
+        Rigidbody body = HingeDrive.GetOrAdd<Rigidbody>(part);
+        body.mass = partMass;
+        body.centerOfMass = centerOfMass;
+        ApplyInertia(body, size);
+        body.maxDepenetrationVelocity = maxDepenetration;
+    }
+
+    // 直方体とみなして、慣性モーメントを設定する。寸法が0なら、Unityの自動計算のまま
+    private static void ApplyInertia(Rigidbody body, Vector3 size)
+    {
+        if (size.x <= 0f || size.y <= 0f || size.z <= 0f) return;
+        float k = body.mass / 12f;
+        body.inertiaTensorRotation = Quaternion.identity;
+        body.inertiaTensor = new Vector3(k * (size.y * size.y + size.z * size.z),
+                                         k * (size.x * size.x + size.z * size.z),
+                                         k * (size.x * size.x + size.y * size.y));
     }
 
     private void BuildPoints()

@@ -116,11 +116,10 @@ Transform:
   m_GameObject: {fileID: 2407454573710117420}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -0.5, y: 3, z: -0.5}
+  m_LocalPosition: {x: -0.5, y: 1.16, z: -0.5}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children:
-  - {fileID: 8874803659478576911}
+  m_Children: []
   m_Father: {fileID: 6111368711563520460}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &2379191966157949082
@@ -166,11 +165,11 @@ Transform:
   m_GameObject: {fileID: 2698240017445911601}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: -0.5, y: 1.16, z: -0.5}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 3250045386663106616}
+  m_Father: {fileID: 6111368711563520460}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &7196377046770071669
 MonoBehaviour:
@@ -221,7 +220,7 @@ Transform:
   m_GameObject: {fileID: 3251740130283263414}
   serializedVersion: 2
   m_LocalRotation: {x: 0.000000021855694, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: -1.84, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -332,12 +331,13 @@ Transform:
   m_GameObject: {fileID: 3276119721994664073}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 1.84, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 3172082715603025001}
   - {fileID: 3250045386663106616}
+  - {fileID: 8874803659478576911}
   - {fileID: 6224583617280116434}
   m_Father: {fileID: 1092651212118452896}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -356,6 +356,17 @@ MonoBehaviour:
   speed: 100
   sphereCastRadius: 0.1
   maxDistance: 3000
+  acceleration: 120
+  driveTorque: 0
+  holdTorque: 0
+  manualSensitivity: 0.02
+  manualMaxLead: 30
+  invertMotor: 0
+  dbgMode: 
+  dbgCurrent: 0
+  dbgGoal: 0
+  dbgCommand: 0
+  dbgActual: 0
 --- !u!1 &3426585337398233995
 GameObject:
   m_ObjectHideFlags: 0
@@ -606,8 +617,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 4047409408365428079}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.25, y: 0, z: 0.15}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: -0.25, y: 0, z: 0.14999998}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -639,7 +650,7 @@ Transform:
   m_GameObject: {fileID: 4708066717284474164}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -0.25, y: 0, z: 0.15}
+  m_LocalPosition: {x: -0.25, y: 0, z: 0.14999998}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -870,6 +881,8 @@ MonoBehaviour:
   stuckTurnMin: 5
   stuckForgetTime: 20
   edgeProbe: 1
+  aimCastRadius: 0.3
+  aimMaxDistance: 3000
   checkRadius: 0.4
 --- !u!114 &2877541708838971012
 MonoBehaviour:
@@ -992,6 +1005,8 @@ MonoBehaviour:
   turnAcceleration: 8
   driveResponse: 0.5
   yawControl: 4
+  maxAngularSpeed: 3
+  maxDepenetration: 2
   frictionOverride: 0
   lateralFriction: 1.5
   lateralGrip: 0.8
@@ -1070,8 +1085,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 7059428538377796973}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 2.2, z: 1.2}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0, y: 0.36, z: 1.2}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -1100,6 +1115,13 @@ MonoBehaviour:
   maxDepression: 10
   sphereCastRadius: 0.1
   maxDistance: 3000
+  acceleration: 180
+  driveTorque: 10000000
+  holdTorque: 0
+  manualSensitivity: 0.02
+  manualMaxLead: 10
+  invertMotor: 0
+  invertLimits: 0
 --- !u!1 &7120738675529527363
 GameObject:
   m_ObjectHideFlags: 0
@@ -1350,8 +1372,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 8341771191815495071}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: -0.02, z: 5}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0, y: -0.01999998, z: 5}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []

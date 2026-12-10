@@ -12,16 +12,41 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3bc595ca24a8e814abde231bcf1bb303, type: 3}
   m_Name: Sherman
   m_EditorClassIdentifier: Assembly-CSharp::VehicleData
-  tankSpeed: 48
+  maxSpeedKmh: 48
   acceleration: 11
   deceleration: 11
+  brakeDeceleration: 30
   maxClimbAngle: 35
   minSpeedMultiplier: 0.05
   slopeSpeedBoost: 0.5
-  tankRotateSpeed: 40
+  maxTurnSpeed: 40
   speedTurndecelerationRate: 0.6
+  mass: 30000
   hitPoint: 100
   armorThicknessMm: 51
+  turretMass: 3500
+  gunMass: 800
+  massReference: {fileID: 0}
+  hullInertiaSize: {x: 0, y: 0, z: 0}
+  turretInertiaSize: {x: 0, y: 0, z: 0}
+  gunInertiaSize: {x: 0, y: 0, z: 0}
+  turretCenterOfMass: {x: 0, y: 0, z: 0}
+  gunCenterOfMass: {x: 0, y: 0, z: 0}
+  turretTraverseSpeed: 24
+  gunElevationSpeed: 4
+  turretDrive:
+    driveTorque: 18639
+    staticFriction: 18639
+    kineticFriction: 16775
+    viscous: 40047
+  gunDrive:
+    driveTorque: 1885
+    staticFriction: 1885
+    kineticFriction: 1697
+    viscous: 6076
+  turretRingRadius: 1.75
+  gunLength: 3
+  spinUpTime: 0.4
   sphearCastRadius: 0.2
   huggingRotateSpeed: 0.1
   hoverHeight: 0.1
