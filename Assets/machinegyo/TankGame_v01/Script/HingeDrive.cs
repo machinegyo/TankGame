@@ -59,7 +59,6 @@ public class AngleServo
 {
     private const float Kp = 10f;            // 角度のずれ(度)を、速度(度/秒)に直す強さ(1/秒)
     private const float SlipSpeed = 0.05f;   // 速度のずれがこれ(rad/s)に達したら、上限のトルクを出す
-    private const float MovingSpeed = 0.5f;  // 基準角がこれ(度/秒)を超えて動いているときは、駆動のトルクを上限にする
 
     private readonly ConfigurableJoint joint;
     private readonly MountDriveData data;
@@ -69,6 +68,7 @@ public class AngleServo
     public float Setpoint { get; private set; }         // 基準角(度)
     public float SetpointSpeed { get; private set; }    // 基準角が動く速さ(度/秒)
     public bool Slipped { get; private set; }           // 直前のステップで、滑って基準角を取り直したか
+    public float Load { get; private set; }             // 拘束に必要なトルク ÷ 出せる上限。1を超えたら上限に達していて、保てない
 
     public AngleServo(ConfigurableJoint joint, MountDriveData data, bool wrap, float min, float max, float current)
     {
@@ -88,7 +88,8 @@ public class AngleServo
     // FixedUpdate から毎回呼ぶ。
     // current: 今の角度 / tracking: 目標へ動かすか(false なら、基準角を止めて保つ) / goal: 目標の角度
     // maxSpeed: 最高速度(度/秒) / acceleration: 加減速(度/秒^2) / speedBias: 目標の動きに合わせる速度の補正(度/秒)
-    public void Step(float current, bool tracking, float goal, float maxSpeed, float acceleration, float speedBias)
+    // actualSpeed: 取り付け先に対する今の回転速度(度/秒)。負荷の計算にだけ使う
+    public void Step(float current, bool tracking, float goal, float maxSpeed, float acceleration, float speedBias, float actualSpeed)
     {
         float dt = Time.fixedDeltaTime;
 
@@ -127,25 +128,31 @@ public class AngleServo
         float effective = Mathf.Sign(error) * Mathf.Max(Mathf.Abs(error) - data.backlash, 0f);
         float command = SetpointSpeed + Kp * effective;
 
-        // 動かしている間は駆動のトルク、保っている間は安全弁のトルクを上限にする
-        float torque = Mathf.Abs(SetpointSpeed) > MovingSpeed ? data.driveTorque : data.holdTorque;
-        Apply(command, torque);
+        // 上限は、動かしている間も保っている間も、安全弁のトルク(駆動のトルクより小さければ、駆動のトルク)にする。
+        // 動かしている間だけ上限を下げると、起伏で目標が動き続けるときに、保てなくなるため。
+        // 外力で押されて速く回るほど、上限が上がる(安全弁は、流量が増えると圧力が上がる)。速く大きく動くのを抑える
+        float torque = Mathf.Max(data.driveTorque, data.holdTorque);
+        float extra = data.slipDamping * Mathf.Abs(actualSpeed * Mathf.Deg2Rad);
+        Apply(command, torque, extra);
+
+        // 駆動は「速度のずれ × 係数」のトルクを出す(係数 = 上限 ÷ SlipSpeed)ので、ずれが SlipSpeed に達すると上限になる
+        Load = Mathf.Abs(command - actualSpeed) * Mathf.Deg2Rad / SlipSpeed;
     }
 
     // 制御をやめるとき。速度を0に保つだけにする(動かされると、安全弁のトルクで抵抗する)
     public void Release()
     {
-        Apply(0f, data.holdTorque);
+        Apply(0f, data.holdTorque, 0f);
     }
 
-    // speedDeg(度/秒)を保とうとする。出せるトルクは torque まで。それを超える外力には、押し負ける
+    // speedDeg(度/秒)を保とうとする。出せるトルクは torque + extra まで。それを超える外力には、押し負ける
     // 符号は実機のログで確認済み(正の値で、軸の正の向きに回る)
-    private void Apply(float speedDeg, float torque)
+    private void Apply(float speedDeg, float torque, float extra)
     {
         JointDrive drive = joint.angularXDrive;
         drive.positionSpring = 0f;
         drive.positionDamper = torque / SlipSpeed;
-        drive.maximumForce = torque;
+        drive.maximumForce = torque + extra;
         joint.angularXDrive = drive;
         joint.targetAngularVelocity = new Vector3(speedDeg * Mathf.Deg2Rad, 0f, 0f);
     }

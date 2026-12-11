@@ -348,7 +348,7 @@ public class ActorController : MonoBehaviour, IHittable
         }
         else if (barrel != null)
         {
-            barrel.SetupRecoil(weapon.recoilMass, weapon.recoilStroke);
+            barrel.SetupRecoil(weapon.recoilMass, weapon.recoilStroke, weapon.recoilReturnTime);
             recoilMomentum = projectile.mass * projectile.speed * weapon.recoilMomentumFactor;
         }
 

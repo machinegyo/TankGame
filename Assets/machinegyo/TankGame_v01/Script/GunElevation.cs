@@ -27,6 +27,9 @@ public class GunElevation : MonoBehaviour
     public float dbgCommand;    // 基準角が動いている速度(度/秒)
     public float dbgSetpoint;   // 基準角(度)。実際の角度との差が、拘束で支えているずれ
     public bool dbgSlipped;     // 直前のステップで、安全弁が働いて滑ったか
+    public float dbgLoad;       // 拘束に必要なトルク ÷ 上限。1以上なら上限に達している(保てていない)
+    public float dbgPeakLoad;   // 直近2秒の dbgLoad の最大。この値 × 今の上限が、必要な保持トルクの目安
+    public float dbgPeakError;  // 直近2秒の、基準角と実際の角度の差の最大(度)
     public float dbgRecoil;     // 今の後退量(m)
     public float dbgActual;     // 実際の速度(度/秒)
 
@@ -37,6 +40,7 @@ public class GunElevation : MonoBehaviour
     private float speed;           // 最高速度(度/秒)。VehicleData から読む
     private MountDriveData drive = new MountDriveData();    // VehicleData から読む
     private AngleServo servo;      // 角度を常に拘束する制御
+    private float dbgPeakReset;
 
     private Rigidbody body;
     private Rigidbody mount;       // 砲塔(砲塔がない車両は車体)
@@ -128,7 +132,7 @@ public class GunElevation : MonoBehaviour
         }
 
         if (mode != Mode.Hold) body.WakeUp();
-        servo.Step(current, mode != Mode.Hold, goal, speed, acceleration, bias);
+        servo.Step(current, mode != Mode.Hold, goal, speed, acceleration, bias, ActualSpeed());
         StepRecoil();
 
         dbgMode = mode.ToString();
@@ -137,6 +141,15 @@ public class GunElevation : MonoBehaviour
         dbgCommand = servo.SetpointSpeed;
         dbgSetpoint = servo.Setpoint;
         dbgSlipped = servo.Slipped;
+        dbgLoad = servo.Load;
+        if (Time.time >= dbgPeakReset)
+        {
+            dbgPeakReset = Time.time + 2f;
+            dbgPeakLoad = 0f;
+            dbgPeakError = 0f;
+        }
+        dbgPeakLoad = Mathf.Max(dbgPeakLoad, dbgLoad);
+        dbgPeakError = Mathf.Max(dbgPeakError, Mathf.Abs(Mathf.DeltaAngle(current, servo.Setpoint)));
         dbgActual = ActualSpeed();
 
         dbgContactLast = dbgContact;
@@ -174,62 +187,79 @@ public class GunElevation : MonoBehaviour
     }
 
     // ---- 反動・駐退 ----
-    // 後退する部分を、質量・バネ・ダンパーの1次元の動きとして計算する(物理のジョイントは増やさない)。
-    // 反力は、俯仰軸の位置に、砲の軸の向きで加える。軸が俯仰軸を通るので、砲を上下に回すトルクは出ない。
-    // 臨界減衰にして、後退量の最大がちょうど recoilStroke になるように、バネとダンパーを撃つたびに決める:
-    //   x(t) = v0・t・e^(-ωt) の最大値は v0 / (ω・e) なので、ω = v0 / (e・stroke)。バネ k = m・ω^2、ダンパー c = 2・m・ω
+    // 後退部の動きを、時間の式で決める(物理のジョイントは増やさない)。
+    //   後退: 駐退機が一定の力で止める(等減速)。初速 v0 から、ちょうど recoilStroke で止まる。 減速度 = v0^2 / (2・stroke)
+    //   復座: recoilReturnTime 秒かけて、元の位置へ戻りきる(始めと終わりの速度・加速度が0になる5次式)。
+    //         指数的に近づく方式は、最後の数%がなかなか戻らず遅く見えるので、戻りきる時間を決められる式にしている
+    // 反力は、後退部を動かすのに必要な力(質量 × 加速度)の反作用として、俯仰軸の位置に、砲の軸の向きで加える。
+    // 軸が俯仰軸を通るので、砲を上下に回すトルクは出ない。
 
-    private float recoilMass, recoilStroke;      // WeaponData から設定される
-    private float recoilK, recoilC;              // 今の反動のバネ(N/m)とダンパー(N・s/m)
-    private float recoilX, recoilV;              // 後退量(m、後ろが正)と、その速度(m/s)
+    private float recoilMass, recoilStroke, recoilReturnTime;    // WeaponData から設定される
+    private float recoilV0, recoilDecel, recoilBackTime;        // 今の反動の、初速(m/s)・減速度(m/s^2)・後退にかかる時間(秒)
+    private float recoilT;                                      // 発射からの経過時間(秒)
     private bool recoilActive;
-    private Vector3 recoilHome;                  // 後退部の、元のローカル位置
+    private Vector3 recoilHome;                                 // 後退部の、元のローカル位置
 
-    public void SetupRecoil(float mass, float stroke)
+    public void SetupRecoil(float mass, float stroke, float returnTime)
     {
         recoilMass = mass;
         recoilStroke = stroke;
+        recoilReturnTime = returnTime;
         if (recoilPart != null) recoilHome = recoilPart.localPosition;
     }
 
-    // 発射のとき、反動の運動量(N・s)を与える
+    // 発射のとき、反動の運動量(N・s)を与える。反動が終わる前に撃った場合は、最初からやり直す
     public void Recoil(float momentum)
     {
-        if (recoilMass <= 0f || recoilStroke <= 0f || momentum <= 0f) return;
+        if (recoilMass <= 0f || recoilStroke <= 0f || recoilReturnTime <= 0f || momentum <= 0f) return;
 
-        float v0 = recoilV + momentum / recoilMass;    // 後退が残っているときは、足す
-        float omega = v0 / (Mathf.Exp(1f) * recoilStroke);
-        recoilK = recoilMass * omega * omega;
-        recoilC = 2f * recoilMass * omega;
-        recoilV = v0;
+        recoilV0 = momentum / recoilMass;
+        recoilDecel = recoilV0 * recoilV0 / (2f * recoilStroke);
+        recoilBackTime = recoilV0 / recoilDecel;
+        recoilT = 0f;
         recoilActive = true;
+    }
+
+    // 発射から t 秒後の後退量(m、後ろが正)と、その加速度(後ろ向きを正)。終わっていたら finished が true
+    private float EvaluateRecoil(float t, out float acceleration, out bool finished)
+    {
+        finished = false;
+        if (t < recoilBackTime)
+        {
+            acceleration = -recoilDecel;
+            return recoilV0 * t - 0.5f * recoilDecel * t * t;
+        }
+
+        float u = (t - recoilBackTime) / recoilReturnTime;
+        if (u >= 1f)
+        {
+            finished = true;
+            acceleration = 0f;
+            return 0f;
+        }
+        float s = u * u * u * (10f - 15f * u + 6f * u * u);          // 0から1へ、なめらかに進む
+        float sAccel = 60f * u - 180f * u * u + 120f * u * u * u;    // s を u で2回微分した値
+        acceleration = -recoilStroke * sAccel / (recoilReturnTime * recoilReturnTime);
+        return recoilStroke * (1f - s);
     }
 
     private void StepRecoil()
     {
         if (!recoilActive) return;
 
-        float dt = Time.fixedDeltaTime;
-        recoilV += (-recoilK * recoilX - recoilC * recoilV) / recoilMass * dt;
-        recoilX += recoilV * dt;
-        if (recoilX < 0f)
-        {
-            recoilX = 0f;
-            recoilV = Mathf.Max(recoilV, 0f);
-        }
-
-        // バネとダンパーが後退部を前へ押す力の反作用が、砲の本体(砲塔側)を後ろへ押す
-        float force = recoilK * recoilX + recoilC * recoilV;
-        body.AddForceAtPosition(-transform.forward * force, body.position);
-        dbgRecoil = recoilX;
-
-        if (recoilX < 0.0005f && Mathf.Abs(recoilV) < 0.01f)
+        recoilT += Time.fixedDeltaTime;
+        float x = EvaluateRecoil(recoilT, out float acceleration, out bool finished);
+        if (finished)
         {
             recoilActive = false;
-            recoilX = 0f;
-            recoilV = 0f;
             dbgRecoil = 0f;
+            return;
         }
+
+        // 後退部を動かす力の反作用が、砲の本体(砲塔側)に掛かる。後ろ向きを正とする
+        float reaction = -recoilMass * acceleration;
+        body.AddForceAtPosition(-transform.forward * reaction, body.position);
+        dbgRecoil = x;
     }
 
     // 見た目は、物理の1ステップ先まで見越して、なめらかに動かす
@@ -237,7 +267,12 @@ public class GunElevation : MonoBehaviour
     {
         if (recoilPart == null || recoilMass <= 0f) return;
 
-        float x = recoilActive ? Mathf.Max(0f, recoilX + recoilV * (Time.time - Time.fixedTime)) : 0f;
+        float x = 0f;
+        if (recoilActive)
+        {
+            x = EvaluateRecoil(recoilT + (Time.time - Time.fixedTime), out _, out bool finished);
+            if (finished) x = 0f;
+        }
         Vector3 axis = recoilPart.parent != null ? recoilPart.parent.InverseTransformDirection(transform.forward) : transform.forward;
         recoilPart.localPosition = recoilHome - axis * x;
     }

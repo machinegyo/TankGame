@@ -21,6 +21,9 @@ public class TurretTraverse : MonoBehaviour
     public float dbgCommand;    // 基準角が動いている速度(度/秒)
     public float dbgSetpoint;   // 基準角(度)。実際の角度との差が、拘束で支えているずれ
     public bool dbgSlipped;     // 直前のステップで、安全弁が働いて滑ったか
+    public float dbgLoad;       // 拘束に必要なトルク ÷ 上限。1以上なら上限に達している(保てていない)
+    public float dbgPeakLoad;   // 直近2秒の dbgLoad の最大。この値 × 今の上限が、必要な保持トルクの目安
+    public float dbgPeakError;  // 直近2秒の、基準角と実際の角度の差の最大(度)
     public float dbgActual;     // 実際の速度(度/秒)
 
     public bool dbgLog = false;    // ONなら、1秒ごとに状態を Console に出す
@@ -33,6 +36,7 @@ public class TurretTraverse : MonoBehaviour
     private float speed;           // 最高速度(度/秒)。VehicleData から読む
     private MountDriveData drive = new MountDriveData();    // VehicleData から読む
     private AngleServo servo;      // 角度を常に拘束する制御
+    private float dbgPeakReset;
 
     private Rigidbody body;
     private Rigidbody hull;
@@ -112,7 +116,7 @@ public class TurretTraverse : MonoBehaviour
         }
 
         if (mode != Mode.Hold) body.WakeUp();
-        servo.Step(current, mode != Mode.Hold, goal, speed, acceleration, bias);
+        servo.Step(current, mode != Mode.Hold, goal, speed, acceleration, bias, ActualSpeed());
 
         dbgMode = mode.ToString();
         dbgCurrent = current;
@@ -120,6 +124,15 @@ public class TurretTraverse : MonoBehaviour
         dbgCommand = servo.SetpointSpeed;
         dbgSetpoint = servo.Setpoint;
         dbgSlipped = servo.Slipped;
+        dbgLoad = servo.Load;
+        if (Time.time >= dbgPeakReset)
+        {
+            dbgPeakReset = Time.time + 2f;
+            dbgPeakLoad = 0f;
+            dbgPeakError = 0f;
+        }
+        dbgPeakLoad = Mathf.Max(dbgPeakLoad, dbgLoad);
+        dbgPeakError = Mathf.Max(dbgPeakError, Mathf.Abs(Mathf.DeltaAngle(current, servo.Setpoint)));
         dbgActual = ActualSpeed();
 
         dbgContactLast = dbgContact;
@@ -202,7 +215,7 @@ public class TurretTraverse : MonoBehaviour
 
         Debug.Log($"[砲塔] {transform.root.name}/{name} mode={mode} "
                   + $"目標={aim} 物理={CurrentYaw():F0} Transform={transformYaw:F0} 見た目の砲身={visible} "
-                  + $"基準速度={dbgCommand:F0} 基準角={dbgSetpoint:F0} 滑り={dbgSlipped} 実速度={dbgActual:F0} 接続先={hull.name} 親={transform.parent.name} "
+                  + $"基準速度={dbgCommand:F0} 基準角={dbgSetpoint:F0} 滑り={dbgSlipped} 負荷={dbgLoad:F2}/最大{dbgPeakLoad:F2} ずれ最大={dbgPeakError:F2}度 実速度={dbgActual:F0} 接続先={hull.name} 親={transform.parent.name} "
                   + $"保持トルク={drive.holdTorque:F0} 砲塔の接触={dbgContactLast} "
                   + (gun != null ? $"砲身の接触={gun.dbgContactLast} 砲身の角度={gun.dbgCurrent:F0}/{gun.dbgGoal:F0}" : "砲身なし"), this);
     }

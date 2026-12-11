@@ -39,15 +39,18 @@ MonoBehaviour:
     holdTorque: 133490
     backlash: 0.2
     slipAngle: 2
+    slipDamping: 0
   gunDrive:
     driveTorque: 1885
     holdTorque: 20254
     backlash: 0.2
     slipAngle: 2
+    slipDamping: 0
   turretRingRadius: 1.85
   gunLength: 4.93
   spinUpTime: 1.5
   shockAngularAccel: 5
+  shockG: 0
   sphearCastRadius: 0.2
   huggingRotateSpeed: 0.1
   hoverHeight: 0.1

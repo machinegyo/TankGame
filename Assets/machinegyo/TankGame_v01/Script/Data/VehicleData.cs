@@ -8,8 +8,9 @@ public class MountDriveData
     public float holdTorque;     // 保っているときのトルクの上限(安全弁)。これを超える衝撃で滑る
     public float backlash;       // 遊び(度)。この範囲の内側では、角度を戻す力を出さない。0可
     public float slipAngle;      // 基準角からこれ(度)以上ずれたら、滑ったとみなして、止まった位置を新しい基準にする
+    public float slipDamping;    // 外力で押されて回るときの、速さに比例して増える抵抗(N・m/(rad/s))。大きいほど、速く動かない。0可
 
-    public bool IsValid => driveTorque > 0f && holdTorque > 0f && backlash >= 0f && slipAngle > backlash;
+    public bool IsValid => driveTorque > 0f && holdTorque > 0f && backlash >= 0f && slipAngle > backlash && slipDamping >= 0f;
 }
 
 // 車種で決まる必須の値は、初期値を持たせない(0=未設定)。設定漏れに気づけるようにするため
@@ -60,6 +61,7 @@ public class VehicleData : ScriptableObject
     public float gunLength;                  // 砲身の長さ(m)
     public float spinUpTime;                 // 最高速度に達するまでの秒数
     public float shockAngularAccel;          // 車体の揺れで、砲塔・砲に掛かる角加速度の想定(rad/s^2)。保持トルクの目安に使う
+    public float shockG;                     // 起伏で車体が受ける上下の加速度の想定(G)。砲の重心のずれによるトルクの目安に使う
 
     [Header("地形追従")]
     public float sphearCastRadius = 0.2f;        // 地形の法線取得時に使用（Sphearにしたのは細かい凹凸でもスムーズになりそう）
@@ -124,9 +126,9 @@ public class VehicleData : ScriptableObject
             return;
         }
         if (turretRingRadius <= 0f || gunLength <= 0f || spinUpTime <= 0f
-            || shockAngularAccel <= 0f || turretTraverseSpeed <= 0f || gunElevationSpeed <= 0f)
+            || shockAngularAccel <= 0f || shockG <= 0f || turretTraverseSpeed <= 0f || gunElevationSpeed <= 0f)
         {
-            Debug.LogWarning($"{name}: 半径、砲身の長さ、到達秒数、揺れの角加速度、旋回・俯仰速度を入れてください", this);
+            Debug.LogWarning($"{name}: 半径、砲身の長さ、到達秒数、揺れの角加速度、揺れのG、旋回・俯仰速度を入れてください", this);
             return;
         }
 
@@ -138,13 +140,16 @@ public class VehicleData : ScriptableObject
         float slope = (turret + gun) * Physics.gravity.magnitude * offset.magnitude * Mathf.Sin(20f * Mathf.Deg2Rad);
         LogOne("砲塔", turretInertia, turretTraverseSpeed, slope);
 
-        // 俯仰: 重心が俯仰軸にある棒
-        LogOne("砲", gun * gunLength * gunLength / 12f, gunElevationSpeed, 0f);
+        // 俯仰: 重心が俯仰軸にある棒。重心が軸からずれている分は、上下に揺れたときに回そうとするトルクになる
+        // (質量 × 軸から重心までの距離 × 揺れのG × 重力加速度)
+        float gunOffset = new Vector2(gunCenterOfMass.y, gunCenterOfMass.z).magnitude;
+        float imbalance = gun * gunOffset * shockG * Physics.gravity.magnitude;
+        LogOne("砲", gun * gunLength * gunLength / 12f, gunElevationSpeed, imbalance);
     }
 
     // 参考値を1部品ぶん計算して、Console に出す。値は書き換えない
     // label: 表示名(砲塔、砲) / inertia: 回転軸まわりの慣性モーメント(kg・m^2)
-    // speedDeg: 最高速度(度/秒) / slope: 傾斜地で重心のずれを支えるトルク(N・m。砲塔のみ)
+    // speedDeg: 最高速度(度/秒) / slope: 重心のずれを支えるトルク(N・m。砲塔は傾斜地、砲は上下の揺れで求めた値)
     private void LogOne(string label, float inertia, float speedDeg, float slope)
     {
         float speed = speedDeg * Mathf.Deg2Rad;    // 最高速度(rad/s)
@@ -155,17 +160,20 @@ public class VehicleData : ScriptableObject
         // 駆動トルク(動かしているときの上限): 理想の10倍、または(理想 + 傾斜分)の2倍の大きいほう
         float drive = Mathf.Max(ideal * 10f, (ideal + slope) * 2f);
 
-
         // 保持トルク(安全弁。保っているときの上限): 車体の揺れで掛かるトルク(慣性 × 揺れの角加速度)と傾斜分の和。
         // 駆動トルクより小さくならないようにする。揺れの角加速度は想定値なので、走行して調整する
         float hold = Mathf.Max(drive, inertia * shockAngularAccel + slope);
+
+        // 滑ったときの抵抗(slipDamping): 外力で回されて、30度/秒(0.52 rad/s)の速さになったとき、
+        // 保持トルクの3倍の抵抗が加わる大きさ。仮の出発点で、実車の値ではない。大きいほど、衝撃で速く大きく動かない
+        float slipDamping = hold * 3f / (30f * Mathf.Deg2Rad);
 
         // 遊びと、滑ったとみなす角度(度): 実車の値ではなく、遊びの挙動を作るための仮の出発点
         const float backlash = 0.2f;
         const float slipAngle = 2f;
 
         Debug.Log($"{name} {label}: 慣性={inertia:F0} 理想トルク={ideal:F0} 傾斜={slope:F0} → "
-                  + $"driveTorque={drive:F0} holdTorque={hold:F0} backlash={backlash} slipAngle={slipAngle}", this);
+                  + $"driveTorque={drive:F0} holdTorque={hold:F0} backlash={backlash} slipAngle={slipAngle} slipDamping={slipDamping:F0}", this);
     }
 
     // Inspectorで値を変えたときなどに、設定漏れを知らせる

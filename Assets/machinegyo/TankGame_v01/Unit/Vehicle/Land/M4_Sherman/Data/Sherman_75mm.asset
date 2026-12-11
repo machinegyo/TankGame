@@ -19,8 +19,9 @@ MonoBehaviour:
   defaultProjectileIndex: 0
   muzzleFlashPrefab: {fileID: 3558900739651054054, guid: a4bd60bd62bab8341a60828cd38e8de9, type: 3}
   recoilMomentumFactor: 1.38
-  recoilMass: 4203
+  recoilMass: 420
   recoilStroke: 0.305
+  recoilReturnTime: 0.4
   propellantMass: 1.7
   gasVelocityRatio: 1.5
   muzzleBrakeEfficiency: 0
