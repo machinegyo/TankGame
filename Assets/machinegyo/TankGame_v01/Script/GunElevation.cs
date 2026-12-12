@@ -88,13 +88,14 @@ public class GunElevation : MonoBehaviour
         speed = data != null ? data.gunElevationSpeed : 0f;
         body.maxAngularVelocity = Mathf.Max(body.maxAngularVelocity, speed * Mathf.Deg2Rad * 2f);
         targetPitch = CurrentPitch();
-        if (data != null) drive = data.gunDrive;
+        string driveError = "VehicleData がありません";
+        if (data != null && data.TryResolveDrive(false, out MountDriveData resolved, out driveError)) drive = resolved;
         servo = new AngleServo(joint, drive, false, -maxElevation, maxDepression, targetPitch);
 
         if (speed <= 0f || !drive.IsValid)
         {
             string dataName = data != null ? data.name : "VehicleData なし";
-            Debug.LogError($"{name}: {dataName} の速度か gunDrive が未設定、または不正です", this);
+            Debug.LogError($"{name}: {dataName} の速度、または gunDrive を決められません: {driveError}", this);
             servo.Release();
             enabled = false;
             return;

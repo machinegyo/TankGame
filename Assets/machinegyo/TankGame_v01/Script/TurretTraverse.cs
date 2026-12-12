@@ -74,13 +74,14 @@ public class TurretTraverse : MonoBehaviour
         speed = data != null ? data.turretTraverseSpeed : 0f;
         body.maxAngularVelocity = Mathf.Max(body.maxAngularVelocity, speed * Mathf.Deg2Rad * 2f);
         targetYaw = CurrentYaw();
-        if (data != null) drive = data.turretDrive;
+        string driveError = "VehicleData がありません";
+        if (data != null && data.TryResolveDrive(true, out MountDriveData resolved, out driveError)) drive = resolved;
         servo = new AngleServo(joint, drive, true, 0f, 0f, targetYaw);
 
         if (speed <= 0f || !drive.IsValid)
         {
             string dataName = data != null ? data.name : "VehicleData なし";
-            Debug.LogError($"{name}: {dataName} の速度か turretDrive が未設定、または不正です", this);
+            Debug.LogError($"{name}: {dataName} の速度、または turretDrive を決められません: {driveError}", this);
             servo.Release();
             enabled = false;
             return;

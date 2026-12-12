@@ -50,7 +50,7 @@ MonoBehaviour:
   gunLength: 4.93
   spinUpTime: 1.5
   shockAngularAccel: 5
-  shockG: 0
+  shockG: 0.27
   sphearCastRadius: 0.2
   huggingRotateSpeed: 0.1
   hoverHeight: 0.1
