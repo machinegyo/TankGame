@@ -31,7 +31,7 @@ public class ProjectileLauncher
         return 0.0f; // もしくはデフォルトの速度を返す
     }
 
-    public bool Fire(int teamId, bool triggeredByPlayer)
+    public bool Fire(int teamId, bool triggeredByPlayer, GameObject shooter = null)
     {
         if (isReloading) return false;
 
@@ -46,6 +46,9 @@ public class ProjectileLauncher
             emitPoint.transform.position,
             emitPoint.transform.rotation
         );
+        // 撃った本人には、発射の直後だけ当たらないようにする(他のものには、最初から当たる)
+        if (shooter != null) ShooterCollisionIgnore.Apply(projectile, shooter);
+
         Rigidbody rb = projectile.GetComponent<Rigidbody>();
         rb.AddForce(emitPoint.transform.forward * currentProjectile.speed, ForceMode.VelocityChange);
 

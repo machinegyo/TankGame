@@ -518,7 +518,7 @@ public class ActorController : MonoBehaviour, IHittable
     // 発射して、撃てたら砲に反動を伝える
     private bool TryFire()
     {
-        if (!launcher.Fire(TeamId, isPlayer)) return false;
+        if (!launcher.Fire(TeamId, isPlayer, gameObject)) return false;
         if (barrel != null && recoilMomentum > 0f) barrel.Recoil(recoilMomentum);
         return true;
     }
