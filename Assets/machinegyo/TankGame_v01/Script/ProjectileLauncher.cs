@@ -76,15 +76,25 @@ public class ProjectileLauncher
 
         GameObject flash = GameObject.Instantiate(
             muzzleFlashPrefab,
-            emitPoint.transform.position,
-            emitPoint.transform.rotation
+            emitPoint.transform // transformの子として生成させ発生点追従
         );
-        ParticleSystem ps = flash.GetComponent<ParticleSystem>();
-        if (ps != null)
+
+        // Start Lifetime のモードに関係なく、かつ子も含めた一番長い「発生時間(duration)」＋「粒子の最大寿命(startLifetime)」分だけ待つ
+        var allPs = flash.GetComponentsInChildren<ParticleSystem>();
+        if (allPs.Length > 0)
         {
-            // 「発生時間(duration)」＋「粒子の最大寿命(startLifetime)」分だけ待つ
-            float totalDuration = ps.main.duration + ps.main.startLifetime.constantMax;
-            GameObject.Destroy(flash, totalDuration);
+            float maxDuration = 0f;
+            foreach (var p in allPs)
+            {
+                var lt = p.main.startLifetime;
+                float lifetime = (lt.mode == ParticleSystemCurveMode.Curve || lt.mode == ParticleSystemCurveMode.TwoCurves)
+                    ? lt.curveMultiplier
+                    : lt.constantMax;
+
+                float d = p.main.duration + lifetime;
+                if (d > maxDuration) maxDuration = d;
+            }
+            GameObject.Destroy(flash, maxDuration);
         }
         else
         {
