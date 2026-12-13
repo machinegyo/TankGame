@@ -56,9 +56,7 @@ public class WeaponData : ScriptableObject
     // gasVelocityRatio の目安: Wikipedia「Free recoil」の計算例(小銃)では、弾823m/s に対して火薬ガス1585m/s で、比は約1.9。
     //   砲での値は未確認なので、1.5〜2 の範囲の仮の値として扱う。実際の反動の大きさは、実測の資料と合わせて決める。
     // 後退部の初速 v0 = J ÷ recoilMass。駐退機は一定の力で止めるとして(等減速)、ちょうど recoilStroke で止まるとき、
-    //   減速度 = v0^2 ÷ (2 × recoilStroke) / 後退の時間 = 2 × recoilStroke ÷ v0 / 後退中の反力 = recoilMass × 減速度
-    //   復座は recoilReturnTime 秒の5次式(始めと終わりの速度・加速度が0)。反力の最大は recoilMass × recoilStroke × 5.77 ÷ recoilReturnTime^2
-    //   (5.77 は、5次式の加速度の最大値 10/√3)
+    //   後退の時間 T = 2 × recoilStroke ÷ v0 / 後退中の反力 = J ÷ T(一定)。復座中の反力は、小さいので扱わない
     [ContextMenu("反動の計算結果を確認")]
     private void LogRecoilReference()
     {
@@ -86,10 +84,8 @@ public class WeaponData : ScriptableObject
             if (recoilMass > 0f && recoilStroke > 0f && recoilReturnTime > 0f)
             {
                 float v0 = impulse / recoilMass;
-                float decel = v0 * v0 / (2f * recoilStroke);
-                float returnForce = recoilMass * recoilStroke * 5.77f / (recoilReturnTime * recoilReturnTime);
-                recoil = $" 後退部の初速={v0:F1}m/s 後退の時間={2f * recoilStroke / v0:F2}秒 "
-                         + $"後退中の反力={recoilMass * decel:F0}N 復座中の反力の最大={returnForce:F0}N";
+                float backTime = 2f * recoilStroke / v0;
+                recoil = $" 後退部の初速={v0:F1}m/s 後退の時間={backTime:F2}秒 後退中の反力={impulse / backTime:F0}N";
             }
             Debug.Log($"{name} / {projectile.name}: 弾の運動量={projectileMomentum:F0}N・s "
                       + $"recoilMomentumFactor={factor:F2} 反動の運動量={impulse:F0}N・s{recoil}", this);

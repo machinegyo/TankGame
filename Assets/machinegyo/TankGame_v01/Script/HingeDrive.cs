@@ -52,13 +52,16 @@ public static class HingeDrive
 
 // 角度を、常に駆動系で拘束する制御(砲塔・砲身で共通)
 //   基準角(Setpoint)を、速度と加速度の制限に沿って目標へ動かし、ジョイントの速度駆動で追従させる。
-//   停止中は基準角を動かさないので、その角度を保つ。出せるトルクには上限があり、それを超える衝撃では滑る。
+//   停止中は基準角を動かさないので、その角度を保つ。動かしているときも止めているときも、出せるトルクの上限は同じ(holdTorque)。
+//   それを超える衝撃では滑る。
 //   滑ってずれが大きくなったら、止まった位置を新しい基準角にする(元の角度へは戻らない)。
 //   戻りバネ(positionSpring)は使わない。追従の強さは、速度指令(Kp)で作る。
 public class AngleServo
 {
     private const float Kp = 10f;            // 角度のずれ(度)を、速度(度/秒)に直す強さ(1/秒)
     private const float SlipSpeed = 0.05f;   // 速度のずれがこれ(rad/s)に達したら、上限のトルクを出す
+    private const float SlipResistance = 3f; // 外力で最高速度まで回されたとき、上限に足される分(上限の何倍か)
+    private const float FlipGuardAngle = 170f;    // 旋回で、目標がほぼ真後ろ(これ以上)のとき、回っている向きを変えない
 
     private readonly ConfigurableJoint joint;
     private readonly MountDriveData data;
@@ -106,6 +109,11 @@ public class AngleServo
         if (tracking)
         {
             float g = Delta(Setpoint, goal);
+            if (wrap && Mathf.Abs(g) > FlipGuardAngle && SetpointSpeed * g < 0f)
+            {
+                // 目標が真後ろ付近で、左右が揺れて入れ替わっても、回っている向きのまま回りきる(行ったり来たりしない)
+                g = Mathf.Sign(SetpointSpeed) * (360f - Mathf.Abs(g));
+            }
             wanted = Mathf.Sign(g) * Mathf.Min(Mathf.Sqrt(2f * acceleration * Mathf.Abs(g)), Mathf.Abs(g) / dt);
             wanted = Mathf.Clamp(wanted + speedBias, -maxSpeed, maxSpeed);
         }
@@ -128,11 +136,10 @@ public class AngleServo
         float effective = Mathf.Sign(error) * Mathf.Max(Mathf.Abs(error) - data.backlash, 0f);
         float command = SetpointSpeed + Kp * effective;
 
-        // 上限は、動かしている間も保っている間も、安全弁のトルク(駆動のトルクより小さければ、駆動のトルク)にする。
-        // 動かしている間だけ上限を下げると、起伏で目標が動き続けるときに、保てなくなるため。
+        // 上限は、動かしている間も保っている間も同じ(holdTorque)。常に拘束していて、これを超える衝撃でだけ滑る。
         // 外力で押されて速く回るほど、上限が上がる(安全弁は、流量が増えると圧力が上がる)。速く大きく動くのを抑える
-        float torque = Mathf.Max(data.driveTorque, data.holdTorque);
-        float extra = data.slipDamping * Mathf.Abs(actualSpeed * Mathf.Deg2Rad);
+        float torque = data.holdTorque;
+        float extra = torque * SlipResistance * Mathf.Abs(actualSpeed) / maxSpeed;
         Apply(command, torque, extra);
 
         // 駆動は「速度のずれ × 係数」のトルクを出す(係数 = 上限 ÷ SlipSpeed)ので、ずれが SlipSpeed に達すると上限になる

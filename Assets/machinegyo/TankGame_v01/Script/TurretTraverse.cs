@@ -37,6 +37,8 @@ public class TurretTraverse : MonoBehaviour
     private MountDriveData drive = new MountDriveData();    // VehicleData から読む
     private AngleServo servo;      // 角度を常に拘束する制御
     private float dbgPeakReset;
+    private const float MinAimDistance = 2f;    // 照準点が、旋回軸からこれ(m)より近い間は、向きを決められないので、今の向きを保つ
+    private float spinTotal, spinWindowEnd, spinPrevYaw;    // 回りすぎの検出用
 
     private Rigidbody body;
     private Rigidbody hull;
@@ -75,7 +77,7 @@ public class TurretTraverse : MonoBehaviour
         body.maxAngularVelocity = Mathf.Max(body.maxAngularVelocity, speed * Mathf.Deg2Rad * 2f);
         targetYaw = CurrentYaw();
         string driveError = "VehicleData がありません";
-        if (data != null && data.TryResolveDrive(true, out MountDriveData resolved, out driveError)) drive = resolved;
+        if (data != null && data.TryResolveDrive(true, acceleration, out MountDriveData resolved, out driveError)) drive = resolved;
         servo = new AngleServo(joint, drive, true, 0f, 0f, targetYaw);
 
         if (speed <= 0f || !drive.IsValid)
@@ -106,7 +108,7 @@ public class TurretTraverse : MonoBehaviour
         float current = CurrentYaw();
         float goal = current;
         float bias = 0f;    // ワールドの点を狙うときは、車体が旋回する分を打ち消す
-        if (mode == Mode.Aim)
+        if (mode == Mode.Aim && HorizontalDistanceTo(aimPosition) >= MinAimDistance)
         {
             goal = YawTo(aimPosition);
             bias = -Vector3.Dot(hull.angularVelocity, hull.rotation * Vector3.up) * Mathf.Rad2Deg;
@@ -139,11 +141,30 @@ public class TurretTraverse : MonoBehaviour
         dbgContactLast = dbgContact;
         dbgContact = "";
 
+        CheckOverSpin(current);
+
         if (dbgLog && Time.time >= dbgNextLog)
         {
             dbgNextLog = Time.time + 1f;
             LogState();
         }
+    }
+
+    // 5秒間に、2回転(720度)以上回ったら、原因調べ用に状態を出す(目標がほとんど動いていないのに回っているときの手がかり)
+    private void CheckOverSpin(float current)
+    {
+        spinTotal += Mathf.Abs(Mathf.DeltaAngle(spinPrevYaw, current));
+        spinPrevYaw = current;
+        if (Time.time < spinWindowEnd) return;
+
+        if (spinWindowEnd > 0f && spinTotal >= 720f)
+        {
+            string aim = mode == Mode.Aim ? $"目標={YawTo(aimPosition):F0}度 距離={HorizontalDistanceTo(aimPosition):F1}m" : "目標なし";
+            Debug.LogWarning($"[砲塔が回りすぎ] {transform.root.name}/{name} 5秒で{spinTotal:F0}度 mode={mode} {aim} "
+                             + $"基準速度={dbgCommand:F0} 車体の旋回={hull.angularVelocity.y * Mathf.Rad2Deg:F0}度/秒 滑り={dbgSlipped}", this);
+        }
+        spinTotal = 0f;
+        spinWindowEnd = Time.time + 5f;
     }
 
     // この座標へ向け続ける
@@ -186,6 +207,14 @@ public class TurretTraverse : MonoBehaviour
     {
         Vector3 forward = Quaternion.Inverse(hull.rotation) * (body.rotation * Vector3.forward);
         return Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg;
+    }
+
+    // 旋回軸から座標までの、水平の距離(m)
+    private float HorizontalDistanceTo(Vector3 position)
+    {
+        Vector3 d = position - body.position;
+        d.y = 0f;
+        return d.magnitude;
     }
 
     // 車体から見た、座標の方向(左右角度)

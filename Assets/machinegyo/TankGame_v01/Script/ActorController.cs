@@ -599,7 +599,7 @@ public class ActorController : MonoBehaviour, IHittable
                 }
                 else
                 {
-                    turret.SetAimPosition(turret.transform.position + turret.transform.forward * 100f);    // 反応するまでは、今の向きを保つ
+                    turret.ClearAim();    // 反応するまでは、車体に対する今の向きを保つ(ワールドの向きを保つと、車体が回るたびに砲塔が逆に回り続ける)
                 }
             }
         }
@@ -917,7 +917,6 @@ public class ActorController : MonoBehaviour, IHittable
         phaseTimer = 0f;
         aimFailCount = 0;
         aimOutTimer = 0f;
-        aimFailCount = 0;
         aimChaseTried = false;
         chaseUntil = 0f;
         routineArrived = false;
