@@ -80,8 +80,16 @@ public class ProjectileLauncher
             emitPoint.transform.rotation
         );
         ParticleSystem ps = flash.GetComponent<ParticleSystem>();
-        float duration = ps != null ? ps.main.duration : 1.0f;
-        GameObject.Destroy(flash, duration);
+        if (ps != null)
+        {
+            // 「発生時間(duration)」＋「粒子の最大寿命(startLifetime)」分だけ待つ
+            float totalDuration = ps.main.duration + ps.main.startLifetime.constantMax;
+            GameObject.Destroy(flash, totalDuration);
+        }
+        else
+        {
+            GameObject.Destroy(flash, 2.0f);
+        }
     }
 
     // 装填時間カウント

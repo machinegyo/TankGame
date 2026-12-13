@@ -17,7 +17,7 @@ MonoBehaviour:
   compatibleProjectiles:
   - {fileID: 11400000, guid: cb765fe9983ce934b8a6f06daf5995df, type: 2}
   defaultProjectileIndex: 0
-  muzzleFlashPrefab: {fileID: 3558900739651054054, guid: a4bd60bd62bab8341a60828cd38e8de9, type: 3}
+  muzzleFlashPrefab: {fileID: 6758346170295956713, guid: 9601acdeb6094fe4a941c83eba607282, type: 3}
   recoilMomentumFactor: 1.38
   recoilMass: 420
   recoilStroke: 0.305

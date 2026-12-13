@@ -364,6 +364,9 @@ MonoBehaviour:
   dbgCommand: 0
   dbgSetpoint: 0
   dbgSlipped: 0
+  dbgLoad: 0
+  dbgPeakLoad: 0
+  dbgPeakError: 0
   dbgActual: 0
   dbgLog: 0
 --- !u!1 &3426585337398233995
@@ -1123,6 +1126,9 @@ MonoBehaviour:
   dbgCommand: 0
   dbgSetpoint: 0
   dbgSlipped: 0
+  dbgLoad: 0
+  dbgPeakLoad: 0
+  dbgPeakError: 0
   dbgRecoil: 0
   dbgActual: 0
 --- !u!1 &7120738675529527363
