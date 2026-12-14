@@ -85,17 +85,19 @@ public class VehicleVfxEmitter : MonoBehaviour
     {
         if (deactivated || primary == null) return;
         float s = info.scale > 0f ? info.scale : 1f;
+        // 既定は、砲口の子として再生して、砲身が動いても、発生点に追従させる
+        Transform follow = info.detached ? null : primary;
 
         if (info.effectPrefab != null)
         {
-            // 武器ごとのデータで指定された演出(砲口の位置に、その場で再生する)
-            VfxHub.Play(info.effectPrefab, primary.position, primary.rotation, null, s);
+            // 武器ごとのデータで指定された演出
+            VfxHub.Play(info.effectPrefab, primary.position, primary.rotation, follow, s);
         }
         else
         {
             // 指定がなければ、VfxHubに登録した標準の演出(未登録の種類は、何も出ない)
-            VfxHub.Play(VfxKind.PrimaryFlash, primary.position, primary.rotation, primary, s);
-            VfxHub.Play(VfxKind.PrimarySmoke, primary.position, primary.rotation, null, s);
+            VfxHub.Play(VfxKind.PrimaryFlash, primary.position, primary.rotation, follow, s);
+            VfxHub.Play(VfxKind.PrimarySmoke, primary.position, primary.rotation, follow, s);
         }
     }
 

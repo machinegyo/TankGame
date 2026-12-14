@@ -1,136 +1,149 @@
-# エフェクト基盤のまとめ
+# エフェクト基盤
 
 ゲームのロジックは「何が起きたか」を通知するだけにして、見た目(演出)は購読側が決める構成です。
-Unity C# の前提で書いています。まだUnity上でコンパイル・動作確認はしていません。取り込んだら、最初にエラーの有無を確認してください。
-
-## 1. ファイル一覧
-
-| ファイル | 役割 | 置き場所 |
-|---|---|---|
-| `VfxKind.cs` | 演出の種類(enum)。値の並び順を変えない | プロジェクト内(どこでも) |
-| `VfxHub.cs` | パーティクルのプール。再生の入口 | シーンに1つだけ |
-| `VehicleEvents.cs` | 車両で起きた事実(発砲・被弾・撃破)の通知窓口と `HitInfo` | 各車両のプレハブ |
-| `VehicleVfxEmitter.cs` | 車両ごとの演出係。通知を購読して演出し、排煙と砂煙は自動で出す | 各車両のプレハブ |
-| `ParticleAutoDestroy.cs` | 子を含めて再生が終わったら、自動で `Destroy` する | プレハブに付ける、または生成後に `AddComponent` |
-
-※ `TankVfxEmitter.cs`(最初の版)は、名称変更前の古い版です。使いません。取り込まずに捨ててください。
-※ `VfxHub` は MonoBehaviour なので、ファイル名は必ず `VfxHub.cs` にします。
-
-## 2. 全体の流れ
+ロジックは演出のクラスを知らないので、演出・音・UIを足しても、ロジック側を変えずに済みます。
 
 ```
-ActorController(ロジック)
-   │ events.RaiseFired() / RaiseHit(info) / RaiseDied()
+ロジック(ActorController / ProjectileController など)
+   │ events.RaiseFired(info) / RaiseHit(info) / RaiseDied()
    ▼
 VehicleEvents(通知の窓口)
    │ 購読
-   ├─ VehicleVfxEmitter ──▶ VfxHub.Play(...)  → パーティクル
-   ├─ (将来)音
-   ├─ (将来)カメラ揺れ・ヒットストップ
-   └─ (将来)被弾方向のUI
+   ├─ VehicleVfxEmitter ──▶ VfxHub.Play(...) ──▶ パーティクル(プール)
+   └─ 音・カメラ揺れ・UIなど、必要なものを同じ形で足せる
 ```
 
-ロジック側は、演出のクラスを知らなくて済みます。音やUIを足すときは、同じイベントを購読する別クラスを書くだけです。
+## ファイル
 
-## 3. セットアップ手順
-
-### 3-1. シーンに `VfxHub` を置く(1回だけ)
-1. 空のGameObjectを作り、`VfxHub` を付ける。
-2. `Entries` に、種類ごとのパーティクルのプレハブを登録する。
-
-| 種類 | 用途 | 目安 |
+| ファイル | 役割 | 置き場所 |
 |---|---|---|
-| `PrimaryFlash` | 砲口炎 | prewarm 8 / maxCount 32 |
-| `PrimarySmoke` | 砲口の煙 | prewarm 8 / maxCount 32 |
-| `ExhaustSmoke` | 排煙 | 車両数に応じて多め(maxCountは実機で調整) |
-| `DustTrail` | 砂煙 | 同上 |
-| `ContactSpark` | 弾かれた火花 | prewarm 8 / maxCount 24 |
-| `ContactDebris` | 貫通時の破片・煙 | prewarm 8 / maxCount 24 |
-| `BurstEffect` | 撃破の爆発 | prewarm 4 / maxCount 16 |
+| `VfxKind.cs` | 標準の演出の種類(enum) | プロジェクト内 |
+| `VfxHub.cs` | パーティクルのプールと、再生の入口 | 車両が出るシーンに1つ |
+| `VehicleEvents.cs` | 車両の通知窓口。`FireInfo`・`HitInfo` もここ | 各車両のルート |
+| `VehicleVfxEmitter.cs` | 車両ごとの演出係。通知を購読して再生する | 各車両のルート |
+| `ParticleAutoDestroy.cs` | 子を含めて再生が終わったら、自動で `Destroy` する | プレハブに付ける、または生成後に `AddComponent` |
 
-- `maxCount` を超えたら、一番古いものを再利用する。重いときは、ここを下げる。
-- `maxLifetime` は、ループ設定などで終わらないプレハブへの安全弁(既定10秒)。超えたら、新しい発生を止める。
+`VfxHub` は MonoBehaviour なので、ファイル名は必ず `VfxHub.cs` にします。
 
-### 3-2. パーティクルのプレハブの条件
-- ルートに `ParticleSystem` がある(子の系統があってもよい。子の寿命も含めて待つ)。
-- **Stop Action は `None` にする。** `Destroy` にすると、プールの要素が消えてしまう。
-- `Looping` は、基本はオフ。
-- 大きさは、`VfxHub.Play` の `scale` 引数で変わる(ルートの `localScale` を上書きする)。
+## VfxHub
 
-### 3-3. 車両のプレハブに付ける
-1. `VehicleEvents` を、ルート(`ActorController` と同じオブジェクト)に付ける。
-2. `VehicleVfxEmitter` を付けて、次を設定する。
-   - `Primary`: 砲口の位置(フラッシュの出る位置)
-   - `Exhausts`: 排気口(複数可)
-   - `Track Dust Points`: 砂煙の出る位置(履帯の後ろ側など)
-   - `Max Speed`: 全速の目安(m/s)
-   - **`Ground Mask`: 地面のレイヤーだけにする。** 既定の全レイヤーのままだと、砂煙の判定が、自分の車体のコライダーに当たってしまう。`Vehicle` レイヤーは外す。
+### 置き方
+- 空のGameObjectに付ける。プレハブ化して、車両が出るシーンごとに置くのがおすすめ。
+- シーンを読み込み直すと消える。置いていないシーンでは、演出は何も出ない(エラーにもならない)。全シーンで残すなら、`Awake` で `DontDestroyOnLoad(gameObject)` を呼ぶ(ルートのオブジェクトのみ)。
 
-## 4. ActorController への差し込み
+### 登録(Entries)
+種類ごとに、プレハブを登録する。
+
+| 項目 | 意味 |
+|---|---|
+| `prefab` | パーティクルのプレハブ。ルートが空のオブジェクトで、子に `ParticleSystem` がある形でもよい |
+| `prewarm` | 最初に作っておく数 |
+| `maxCount` | 最大同時数。超えたら、一番古いものを再利用する。重いときは、ここを下げる |
+| `maxLifetime` | 終わらないもの(ループ設定など)への安全弁(秒)。超えたら、新しい発生を止める |
+
+**未登録の種類は、何も起きず、エラーにもならない。**
+
+### 再生のしかた(2通り)
+```csharp
+// 1) 種類で指定する(Inspectorに登録した標準の演出)
+VfxHub.Play(VfxKind.ContactSpark, position, rotation, follow: null, scale: 1f);
+
+// 2) プレハブを直接指定する(武器の.assetなど、データ側が持つプレハブ)。登録は要らない
+VfxHub.Play(prefab, position, rotation, follow: null, scale: 1f);
+```
+- `follow` を渡すと、そのTransformの子になって追従する。追従先が破壊されると、再生中でも一緒に消える(プールは壊れない)。
+- `scale` は、プレハブのルートの `localScale` を上書きする倍率。
+- 2) のプレハブには、専用のプールが自動で作られる。上限は、`VfxHub` の `prefabPoolMaxCount` / `prefabPoolMaxLifetime`。
+
+### プレハブの条件
+- 子を含めて、`ParticleSystem` が1つ以上ある(ないと、警告を出して、再生しない)。
+- **Stop Action は `None`。** `Destroy` にすると、プールの要素が消える。
+- `Looping` は、基本はオフ。オンでも、`maxLifetime` で新しい発生が止まる(時間の決まった演出なら使える)。
+
+## 通知(VehicleEvents)
+
+ロジックは、事実を通知するだけ。
 
 ```csharp
-// フィールド
-private VehicleEvents events;
-
-// Start() 内
-events = GetComponent<VehicleEvents>();
-
-// 発砲(プレイヤー側 HandlePlayerControl)
-if (isTriggerButton)
-{
-    if (launcher.Fire(TeamId, isPlayer)) events?.RaiseFired();
-}
-
-// 発砲(AI側 HandleAIControl)
-if (launcher.Fire(TeamId, isPlayer))
-{
-    aimFailCount = 0; aimChaseTried = false;
-    events?.RaiseFired();
-    BeginRetreat();
-}
-
-// 撃破(OnBulletHit)
-isDead = true;
-events?.RaiseDied();    // Destroy の前に呼ぶ
+events.RaiseFired(new FireInfo { effectPrefab = weapon.muzzleFlashPrefab, scale = weapon.muzzleEffectScale });
+events.RaiseHit(new HitInfo { point = p, normal = n, penetrated = penetrated, damage = d, attackerTeam = team, scale = s });
+events.RaiseDied();    // 破壊(Destroy)の前に呼ぶ
 ```
 
-### 被弾(`RaiseHit`)は、弾の衝突処理から
-`OnBulletHit(float damage, bool byPlayer)` には、位置と法線が渡されません。弾の衝突処理で、次のように通知します。
+| イベント | 渡すもの | 意味 |
+|---|---|---|
+| `Fired` | `FireInfo`(`effectPrefab`, `scale`, `detached`) | 発砲した。`effectPrefab` が空なら、標準の演出(`PrimaryFlash` / `PrimarySmoke`)を使う。演出は、既定で砲口(`Primary`)の子として再生され、砲身が動いても発生点に追従する。`detached` が true なら、追従せず、その場に残す |
+| `Hit` | `HitInfo`(位置、法線、貫通したか、ダメージ、撃ったチーム、`scale`) | 被弾した。法線は、当たった面の外向き |
+| `Died` | なし | 撃破された |
 
+- `scale` が 0 以下のときは、1 として扱う。
+- 被弾の通知は、撃破の処理(車両が消える処理)より**前**に呼ぶ。消えた後だと、演出が出ない。
+- `RaiseHit` は、当たった車両の `VehicleEvents` に対して呼ぶ(`GetComponentInParent<VehicleEvents>()` で、子のコライダーからでも取れる)。
+
+## 車両側(VehicleVfxEmitter)
+
+| 項目 | 意味 |
+|---|---|
+| `Primary` | 砲口の位置(発砲の演出が出る位置と向き) |
+| `Exhausts` | 排気口(排煙が出る位置)。空なら、出ない |
+| `Track Dust Points` | 砂煙の出る位置。空なら、出ない |
+| `Max Speed` | 全速の目安。排煙・砂煙の量の基準 |
+| `Ground Mask` | 砂煙の地面判定のレイヤー。**地面だけにする**(全レイヤーのままだと、自分の車体に当たる。車両のレイヤーは外す) |
+| `Burst Effect Scale` | 撃破の演出の大きさ |
+
+- 通知を、`OnEnable` で購読し、`OnDisable` で解除する。
+- 排煙・砂煙は、車両の速度から自動で出る(`Exhausts` / `Track Dust Points` を設定した場合のみ)。
+- 撃破(`Died`)の後は、排煙・砂煙は止まる。再配置するときは、`ResetState()` を呼ぶ。
+
+## 武器・弾ごとの演出
+
+- **種類(見た目)**: 武器のデータ(`.asset`)に、プレハブを設定し、`FireInfo.effectPrefab` で渡す。武器ごとに、別のプレハブを割り当てられる。
+- **大きさ**: データ側に倍率の項目を持たせ、`scale` で渡す。弾の口径などから、自動で決めてもよい。
+- **指定がないとき**: `effectPrefab` が空なら、標準の演出に切り替わる。それも未登録なら、何も出ない。
+
+## 既存の演出と重ならないようにする
+
+同じ事象に、2つの仕組みで演出を出すと、二重に見える。移行するときは、片方に統一する。
+- 発砲: ロジック側(発射処理)で直接生成している演出がないか。
+- 被弾・撃破: 弾や車両のスクリプトが、直接 `Instantiate` している演出がないか。
+
+直接生成したパーティクルを残す場合は、`ParticleAutoDestroy` を付ける。
 ```csharp
-var ev = target.GetComponentInParent<VehicleEvents>();
-ev?.RaiseHit(new HitInfo {
-    point = contact.point,
-    normal = contact.normal,
-    penetrated = /* 貫通したか(通れば true、弾けば false) */,
-    damage = damage,
-    attackerTeam = teamId
-});
+var fx = Instantiate(prefab, parent);
+fx.AddComponent<ParticleAutoDestroy>();    // 子を含めて、再生が終わったら消える
 ```
-※ 弾の衝突処理のファイルはまだ見ていません。取り込む前に、共有してもらえれば、実際の分岐に合わせて書きます。
+時間の見積もりではなく、実際の再生状況で判断するので、子のLifetime、`startDelay`、再生速度を考えなくてよい。
 
-## 5. 既存のエフェクトとの関係(二重にならないように)
+## ループする演出(燃える煙など)
 
-- **砲口炎**: `ProjectileLauncher` が `muzzleFlashPrefab` を出しているなら、`VfxKind.PrimaryFlash` と二重になる。どちらか一方に統一する。
-  - `ProjectileLauncher` 側を残す場合は、生成したエフェクトに `ParticleAutoDestroy` を付ける。
-    ```csharp
-    GameObject flash = GameObject.Instantiate(muzzleFlashPrefab, emitPoint.transform);
-    flash.AddComponent<ParticleAutoDestroy>();
-    ```
-- **撃破の爆発**: `ActorController.OnBulletHit` の `Instantiate(particleObject, ...)` と、`VfxKind.BurstEffect` が二重になる。`BurstEffect` に移したら、`particleObject` の生成を外す。プールに移さず、直接生成するなら、`ParticleAutoDestroy` を付ける。
+- `VfxHub` は、**一定時間で終わる演出**(単発の煙・火花・爆発)用。
+- 状態が続く間、出し続ける煙(燃える残骸など)は、**ループ設定のプレハブを、対象に子として付ける**のが単純。対象が消えれば、一緒に消える。`VfxHub` を通す必要はない。
+- 外から止められる再生(`PlayLoop` とハンドル)が要るなら、`VfxHub` に足す。
 
-## 6. 守ってほしいルール
+## 拡張のしかた
 
-- `VfxKind` に種類を足すときは、**必ず末尾に追加**する(Inspectorの登録がずれるため)。
-- イベントを購読するクラスは、`OnEnable` で登録し、`OnDisable` で必ず解除する(`VehicleVfxEmitter` はその書き方)。
-- Unity 6以降では `rb.velocity` が `linearVelocity` になるが、`VehicleVfxEmitter` はバージョンで自動的に切り替わる。
-- 通知の種類を増やしすぎない。足りないときだけ増やす。
+**演出の種類を足す**
+1. `VfxKind` の**末尾**に追加する(途中に入れると、Inspectorの登録がずれる)。
+2. `VfxHub` に、プレハブを登録する。
+3. 通知を受ける側(`VehicleVfxEmitter` など)から、`VfxHub.Play` を呼ぶ。
 
-## 7. 動作確認の順番
+**通知を購読する処理(音、UIなど)を足す**
+1. `VehicleEvents` を取得して、`OnEnable` で購読し、`OnDisable` で必ず解除する(`VehicleVfxEmitter` と同じ形)。
+2. ロジック側は、変えなくてよい。
 
-1. 5つのファイルを入れて、コンパイルエラーがないか確認する。
-2. `VfxHub` を置き、`PrimaryFlash` だけ登録して、発砲で出るか確認する(`events?.RaiseFired()` を入れる)。
-3. 排煙・砂煙を登録して、走ったときに出るか確認する。
-4. 撃破の爆発を `BurstEffect` に移して、既存の `particleObject` を外す。
-5. 弾の衝突処理から `RaiseHit` を呼んで、火花と破片を確認する。
-6. 車両を増やして、重さを見て `maxCount` を調整する。
+**通知の種類を足す**
+- `VehicleEvents` にイベントと `Raise` メソッドを足す。増やしすぎると流れが追いにくくなるので、足りないときだけ増やす。
+
+## 困ったとき
+
+| 症状 | 確認すること |
+|---|---|
+| 何も出ない | シーンに `VfxHub` があるか / その種類(またはプレハブ)が登録されているか / `VehicleEvents` が車両のルートにあるか / `Primary` などの位置が設定されているか |
+| 警告「ParticleSystem がありません」 | プレハブの子を含めて、`ParticleSystem` があるか |
+| 同じ演出が二重に出る | 「既存の演出と重ならないようにする」を確認 |
+| 砂煙が出ない・おかしい | `Ground Mask` が地面のレイヤーだけか / `Track Dust Points` が空でないか |
+| 再生が終わらない・残る | プレハブが `Looping` でないか / `maxLifetime` を確認 |
+| 車両が壊れたあとにエラーが出る | 購読を `OnDisable` で解除しているか |
+
+## 動作環境
+- Unity 6 以降と、それ以前の両方で動く(`Rigidbody` の速度は、バージョンで自動的に切り替わる)。

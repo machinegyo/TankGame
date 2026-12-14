@@ -6,6 +6,7 @@ public struct FireInfo
 {
     public GameObject effectPrefab;   // この武器の砲口の演出。nullなら、VfxHubに登録した標準の演出を使う
     public float scale;               // 演出の大きさの倍率。0以下は 1 として扱う
+    public bool detached;             // true なら、砲口に追従させず、その場に残す。既定(false)は、砲口に追従する
 }
 
 /// <summary>当たった事実。見た目や音は、これを受け取った側が決める。</summary>
