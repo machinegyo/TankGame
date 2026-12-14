@@ -32,6 +32,9 @@ public class VehicleVfxEmitter : MonoBehaviour
     [Header("壊れた")]
     [SerializeField] private float burstEffectScale = 1.0f;
 
+    [Header("被弾の火花(この車両の装甲の素材)")]
+    [SerializeField] private MaterialSparkProfile armorSpark = MaterialSparkProfile.Steel;
+
     private Rigidbody rb;
     private Vector3 lastPos;
     private float speed;
@@ -67,7 +70,7 @@ public class VehicleVfxEmitter : MonoBehaviour
         events = null;
     }
 
-    private void HandleHit(HitInfo h) => OnContact(h.point, h.normal, h.penetrated, h.scale);
+    private void HandleHit(HitInfo h) => OnContact(h);
 
     private void Update()
     {
@@ -101,7 +104,42 @@ public class VehicleVfxEmitter : MonoBehaviour
         }
     }
 
-    /// <summary>当たったときに呼ぶ。通ったか跳ね返ったかで見た目を変える。</summary>
+    /// <summary>
+    /// 当たったときに呼ぶ。消費エネルギーなどが渡されていれば、火花の物理モデルで、本数・速度・大きさ・向き・色を決める。
+    /// 渡されていない、またはプレハブに SparkEffect がなければ、scale だけで再生する。
+    /// </summary>
+    public void OnContact(HitInfo h)
+    {
+        if (deactivated) return;
+
+        VfxKind kind = h.penetrated ? VfxKind.ContactDebris : VfxKind.ContactSpark;
+        float scale = h.scale > 0f ? h.scale : 1f;
+        bool useModel = h.consumedEnergy > 0f;
+
+        SparkParams p = default;
+        Vector3 axis = h.normal.sqrMagnitude > 1e-6f ? h.normal : Vector3.up;
+        if (useModel)
+        {
+            p = SparkModel.Compute(new SparkInput
+            {
+                consumedEnergy = h.consumedEnergy,
+                impactSpeed = h.impactSpeed,
+                alignment = h.alignment,
+                normal = h.normal,
+                outDirection = h.outDirection,
+                penetrated = h.penetrated
+            }, armorSpark);
+            axis = p.axis;
+        }
+
+        GameObject go = VfxHub.Play(kind, h.point, Quaternion.LookRotation(axis), null, scale);
+        if (go == null || !useModel) return;
+
+        var spark = go.GetComponent<SparkEffect>();
+        if (spark != null) spark.Apply(p);    // 大きさは、モデルが決める(Apply が、ルートの大きさを 1 に戻す)
+    }
+
+    /// <summary>当たったときに呼ぶ(物理モデルを使わない、簡易版)。通ったか跳ね返ったかで見た目を変える。</summary>
     public void OnContact(Vector3 point, Vector3 normal, bool penetrated, float scale = 1f)
     {
         if (deactivated) return;

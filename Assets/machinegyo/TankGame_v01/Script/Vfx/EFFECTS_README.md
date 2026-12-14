@@ -22,6 +22,8 @@ VehicleEvents(通知の窓口)
 | `VehicleEvents.cs` | 車両の通知窓口。`FireInfo`・`HitInfo` もここ | 各車両のルート |
 | `VehicleVfxEmitter.cs` | 車両ごとの演出係。通知を購読して再生する | 各車両のルート |
 | `ParticleAutoDestroy.cs` | 子を含めて再生が終わったら、自動で `Destroy` する | プレハブに付ける、または生成後に `AddComponent` |
+| `SparkModel.cs` | 消費エネルギーから、火花の本数・速度・大きさ・広がり・向き・色を決める純粋な関数と、素材の設定(`MaterialSparkProfile`) | プロジェクト内 |
+| `SparkEffect.cs` | 火花のプレハブのルートに付け、`SparkModel` の結果で、粒を発生させる | 火花のプレハブのルート |
 
 `VfxHub` は MonoBehaviour なので、ファイル名は必ず `VfxHub.cs` にします。
 
@@ -73,7 +75,7 @@ events.RaiseDied();    // 破壊(Destroy)の前に呼ぶ
 | イベント | 渡すもの | 意味 |
 |---|---|---|
 | `Fired` | `FireInfo`(`effectPrefab`, `scale`, `detached`) | 発砲した。`effectPrefab` が空なら、標準の演出(`PrimaryFlash` / `PrimarySmoke`)を使う。演出は、既定で砲口(`Primary`)の子として再生され、砲身が動いても発生点に追従する。`detached` が true なら、追従せず、その場に残す |
-| `Hit` | `HitInfo`(位置、法線、貫通したか、ダメージ、撃ったチーム、`scale`) | 被弾した。法線は、当たった面の外向き |
+| `Hit` | `HitInfo`(位置、法線、貫通したか、ダメージ、撃ったチーム、`scale`、`consumedEnergy`、`impactSpeed`、`alignment`、`outDirection`) | 被弾した。法線は、当たった面の外向き。`consumedEnergy` 以降は、火花の物理モデルの入力(「被弾の火花」を参照) |
 | `Died` | なし | 撃破された |
 
 - `scale` が 0 以下のときは、1 として扱う。
@@ -90,10 +92,69 @@ events.RaiseDied();    // 破壊(Destroy)の前に呼ぶ
 | `Max Speed` | 全速の目安。排煙・砂煙の量の基準 |
 | `Ground Mask` | 砂煙の地面判定のレイヤー。**地面だけにする**(全レイヤーのままだと、自分の車体に当たる。車両のレイヤーは外す) |
 | `Burst Effect Scale` | 撃破の演出の大きさ |
+| `Armor Spark` | この車両の装甲の素材の、火花の設定(`MaterialSparkProfile`)。既定は鉄(`Steel`) |
 
 - 通知を、`OnEnable` で購読し、`OnDisable` で解除する。
 - 排煙・砂煙は、車両の速度から自動で出る(`Exhausts` / `Track Dust Points` を設定した場合のみ)。
 - 撃破(`Died`)の後は、排煙・砂煙は止まる。再配置するときは、`ResetState()` を呼ぶ。
+
+## 被弾の火花
+
+装甲に奪われたエネルギーを基本に、火花の本数・速度・大きさ・広がり・向き・色を決める。
+計算は純粋な関数 `SparkModel.Compute`、発生は `SparkEffect`。`VehicleVfxEmitter` が、`Hit` の通知を受けて、両方を呼ぶ。
+
+### 入力(`HitInfo`)
+| 項目 | 意味 |
+|---|---|
+| `consumedEnergy` | 装甲に奪われたエネルギー(J)。**0以下のときは、物理モデルを使わず、`scale` だけで再生する** |
+| `impactSpeed` | 衝突速度(m/s)。破片の初速の上限に使う |
+| `alignment` | 正面度。0=かすめた、1=垂直 |
+| `normal` | 当たった面の外向きの法線 |
+| `outDirection` | 跳ね返った(または抜けた)後の進行方向 |
+| `penetrated` | 貫通したか |
+
+### 決め方
+`r` は、消費エネルギーを、素材の `referenceEnergy` で割った値(0.02〜50に制限)。
+
+| 結果 | 式 |
+|---|---|
+| 本数 | `baseCount × r^countExponent`(1〜`maxCount`) |
+| 初速 | `baseSpeed × √r`(上限: `maxSpeed`、`impactSpeed × maxSpeedRatio`) |
+| 大きさ | `grainSize × r^sizeExponent`(素材で決まり、エネルギーにはほぼ依存しない) |
+| 広がり角 | `Lerp(minAngle, maxAngle, alignment × brittleness)` |
+| 向き | 跳弾: `Slerp(outDirection, normal, alignment)`(かすめるほど、反射方向へ流れる)。貫通: `normal` |
+| 熱さ | `r / (r + whiteHalfPoint)`。色が、`coolColor` から `hotColor` へ変わる |
+| 光源の強さ | `√r` の倍率(0.5〜`maxLightMul`) |
+
+これらは、**見た目を作るための関係式**で、物理的に厳密なものではない。物理定数に見せた値(粒の密度や変換率)は使わず、見た目の予算(本数の上限、基準の見た目になるエネルギー)で調整する。
+本数が、エネルギーの平方根ではなく、指数(`countExponent`)で増えるのも、そのため。
+
+### 素材の設定(`MaterialSparkProfile`)
+素材ごとに持つ。車両では `VehicleVfxEmitter` の `Armor Spark`。`MaterialSparkProfile.Steel` が既定値(仮の値)。
+
+| 見た目を変えたいとき | 動かす項目 |
+|---|---|
+| どのくらいの衝撃で、標準の見た目になるか | `referenceEnergy` |
+| 全体に、火花が多い・少ない | `baseCount` / `maxCount` |
+| 衝撃の大小で、本数が増える勢い | `countExponent` |
+| 飛び散る速さ | `baseSpeed` / `maxSpeed` |
+| 粒の大きさ | `grainSize` |
+| 正面から当たったとき、どれだけ広く散るか | `brittleness` / `maxAngle` |
+| 色、白さ、光の強さ | `coolColor` / `hotColor` / `whiteHalfPoint` / `maxLightMul` |
+
+### 火花のプレハブの条件
+- `SparkEffect` を、**プレハブのルート**に付ける(大きさの倍率を、ルートで戻すため)。
+- `Sparks` に、火花の粒の `ParticleSystem` を設定する。空なら、子から最初のものを使う。
+- その `ParticleSystem` の、**Emission の Rate Over Time は 0、Burst も無し**にする(粒は、スクリプトが発生させる)。`Looping` はオフ、`Duration` は短く。
+- 粒の速度・大きさ・色は、**スクリプトが粒ごとに指定する**ので、`Start Speed` / `Start Size` / `Start Color` と、`Shape` モジュールは使われない。向きと広がりは、スクリプトが決める。
+- 寿命、重力、`Color over Lifetime`、`Size over Lifetime`、`Renderer` の設定は、そのまま効く。
+- 発光の強さ(HDR)は、**マテリアル側**で設定する。粒の色(0〜1)は、頂点色として掛かるので、HDRの値は渡せない。
+- 光源(`Flash Light`)は、任意。強さが `lightMul` 倍になり、短時間で消える。
+- `SparkEffect` が付いていないプレハブは、物理モデルを使わず、`scale` だけで拡大して再生する。
+
+### 拡張
+- **別の素材**(地形、壁など): 別の `MaterialSparkProfile` を用意して、その素材に当たったときの通知で使う。
+- **車両同士の衝突**: `HitInfo` を作って `RaiseHit` を呼ぶ。`consumedEnergy` は衝突で失われたエネルギー、`alignment` は法線方向の割合、`outDirection` は反発の向き。衝突点で、反対向きの2方向に、半分ずつ出す形にもできる。こすれ(接線方向のすべり)で出す場合は、軸を、すべりの向きにする。
 
 ## 武器・弾ごとの演出
 

@@ -17,7 +17,13 @@ public struct HitInfo
     public bool penetrated;     // 通ったか(falseなら弾いた)
     public float damage;
     public int attackerTeam;
-    public float scale;         // 演出の大きさの倍率(口径などから決める)。0以下は 1 として扱う
+    public float scale;         // 演出の大きさの倍率(口径などから決める)。0以下は 1 として扱う。火花の物理モデルを使わない演出に効く
+
+    // 火花の物理モデルの入力。consumedEnergy が 0 以下のときは、モデルを使わず、scale だけで再生する
+    public float consumedEnergy;    // 装甲に奪われたエネルギー(J)
+    public float impactSpeed;       // 衝突速度(m/s)
+    public float alignment;         // 正面度(0=かすめた 〜 1=垂直)
+    public Vector3 outDirection;    // 跳ね返った(または抜けた)後の進行方向
 }
 
 /// <summary>

@@ -36,6 +36,11 @@ public class ProjectileController : MonoBehaviour
     public bool triggerdByPlayer = false;    // 発射の瞬間に、プレイヤー操作の車両から撃たれたか（カウント用）
 
     public GameObject particleObject;
+    [Header("着弾エフェクトの大きさ")]
+    public float effectReferenceCaliber = 0.075f;      // この口径で、大きさが 1 になる(m)
+    public float effectReferenceEnergy = 1000000f;     // 奪われたエネルギーが、この値で、係数が 1 になる(J)
+    public float effectScaleMin = 0.5f;                // エネルギーによる係数の下限
+    public float effectScaleMax = 2.0f;                // エネルギーによる係数の上限
 
     // Start is called before the first frame update
     void Start()
@@ -122,54 +127,51 @@ public class ProjectileController : MonoBehaviour
         //Debug.Log("1 / 2 * 質量(kg) * 速度(m/s) * 速度(m/s) = 断面積(m^2) * 抵抗力(N/m^2) * 侵徹長(m): ");
         //Debug.Log($"1 / 2 * {mass}(kg) * {impactSpeed}(m/s) * {impactSpeed}(m/s) = {area}(m^2) * {ArmorResistance}(N/m^2) * {penetrationDepthM}(m)");
 
-        if (penetrationDepthM >= apparentThicknessM)
+        bool penetrated = penetrationDepthM >= apparentThicknessM;
+        Vector3 outDir;            // 抜けた後、または跳ね返った後の進行方向
+        float consumedEnergy;      // 装甲に奪われたエネルギー(J)
+
+        if (penetrated)
         {
-            // 貫通：命中数は、上の「同じ対象（親）への接触」で数え済み
-            // 通り抜けた面（コライダー）の中にいる間だけ、その面との衝突を無視する
+            // 貫通: 装甲を抜くのに使った分だけ差し引く。同じ向きに飛び続ける
+            outDir = impactDir;
+            consumedEnergy = area * ArmorResistance * apparentThicknessM;
+            // 通り抜けた面(コライダー)の中にいる間だけ、その面との衝突を無視する
             IgnoreCollider(collision.collider);
-            NotifyContactEffect(collision, contact, true);      // OnProjectileHit より前に呼ぶ
-            target.OnProjectileHit(damage, triggerdByPlayer);
-            Instantiate(particleObject, contact.point, Quaternion.identity);    // ContactDebris に移したら、この行を外す
-
-            // 装甲を抜くのに使ったエネルギー分を差し引く
-            float energyConsumed = area * ArmorResistance * apparentThicknessM;
-            float remainingEnergy = Mathf.Max(0f, kineticEnergy - energyConsumed);
-            float remainingSpeed = Mathf.Sqrt(2f * remainingEnergy / mass);
-
-            if (remainingSpeed > minExitSpeed)
-            {
-                // 減速しつつ同じ方向へ飛び続ける
-                rb.linearVelocity = impactDir * remainingSpeed;
-                lastVelocity = rb.linearVelocity;    // 同じステップで続けて衝突した場合に備える
-                transform.rotation = Quaternion.LookRotation(impactDir);
-                transform.position = contact.point + impactDir * 0.05f; // 装甲にめり込まないよう少し押し出す
-            }
-            else
-            {
-                // エネルギー切れ：装甲内で停止(めり込み)扱い
-                Destroy(gameObject);
-            }
         }
         else
         {
-            // 非貫通：跳弾
+            // 非貫通: 跳弾。反射した向きに、bounceSpeedRetain の割合の速度で飛び続ける
             bounceCount++;
-            //Debug.Log("跳弾 " + bounceCount + "回目: " + collision.gameObject.name);
-            NotifyContactEffect(collision, contact, false);     // 跳弾のたびに、火花を出す
-
-            if (bounceCount > maxBounces)
-            {
-                Destroy(gameObject);
-                return;
-            }
-
-            Vector3 reflectDir = Vector3.Reflect(impactDir, normal).normalized;
-            float speedAfterBounce = impactSpeed * bounceSpeedRetain;
-            rb.linearVelocity = reflectDir * speedAfterBounce;
-            lastVelocity = rb.linearVelocity;
-            transform.rotation = Quaternion.LookRotation(reflectDir);
-            transform.position = contact.point + reflectDir * 0.05f;
+            outDir = Vector3.Reflect(impactDir, normal).normalized;
+            consumedEnergy = kineticEnergy * (1f - bounceSpeedRetain * bounceSpeedRetain);
         }
+
+        // 撃破で車両が消える前に演出を出すため、OnProjectileHit より前に通知する
+        NotifyContactEffect(collision, contact, penetrated, consumedEnergy, impactSpeed, cosTheta, outDir);
+
+        if (penetrated)
+        {
+            target.OnProjectileHit(damage, triggerdByPlayer);
+            Instantiate(particleObject, contact.point, Quaternion.identity);    // 新しい演出に移行済みなら、この行は外す
+        }
+
+        // 貫通・跳弾に共通: 残りのエネルギーで飛び続ける。尽きたら止まる
+        float remainingEnergy = Mathf.Max(0f, kineticEnergy - consumedEnergy);
+        float remainingSpeed = Mathf.Sqrt(2f * remainingEnergy / mass);
+        bool bounceLimitExceeded = !penetrated && bounceCount > maxBounces;
+
+        if (bounceLimitExceeded || remainingSpeed <= minExitSpeed)
+        {
+            if (bounceLimitExceeded) Instantiate(particleObject, contact.point, Quaternion.identity);    // 従来どおり。火花と二重なら外す
+            Destroy(gameObject);
+            return;
+        }
+
+        rb.linearVelocity = outDir * remainingSpeed;
+        lastVelocity = rb.linearVelocity;    // 同じステップで続けて衝突した場合に備える
+        transform.rotation = Quaternion.LookRotation(outDir);
+        transform.position = contact.point + outDir * 0.05f;    // 装甲にめり込まないよう、少し押し出す
     }
 
     private void IgnoreCollider(Collider passed)
@@ -205,10 +207,17 @@ public class ProjectileController : MonoBehaviour
     }
 
     // 当たった車両に、被弾の事実を通知する(演出や音は、受け取った側が決める)
-    private void NotifyContactEffect(Collision collision, ContactPoint contact, bool penetrated)
+    private void NotifyContactEffect(Collision collision, ContactPoint contact, bool penetrated,
+                                 float consumedEnergy, float impactSpeed, float alignment, Vector3 outDir)
     {
         var ev = collision.collider.GetComponentInParent<VehicleEvents>();
         if (ev == null) return;
+
+        // 火花の物理モデルを使わない演出のための、大きさの倍率(従来どおり)
+        float energyFactor = Mathf.Clamp(Mathf.Pow(consumedEnergy / effectReferenceEnergy, 1f / 3f),
+                                         effectScaleMin, effectScaleMax);
+        float scale = (caliber / effectReferenceCaliber) * energyFactor;
+
         ev.RaiseHit(new HitInfo
         {
             point = contact.point,
@@ -216,7 +225,11 @@ public class ProjectileController : MonoBehaviour
             penetrated = penetrated,
             damage = damage,
             attackerTeam = shooterTeamId,
-            scale = caliber / 0.075f    // 口径で、火花の大きさを変える(75mm砲を、基準の 1 とする)
+            scale = scale,
+            consumedEnergy = consumedEnergy,
+            impactSpeed = impactSpeed,
+            alignment = alignment,
+            outDirection = outDir
         });
     }
 }
