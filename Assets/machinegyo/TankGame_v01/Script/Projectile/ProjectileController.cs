@@ -127,9 +127,9 @@ public class ProjectileController : MonoBehaviour
             // 貫通：命中数は、上の「同じ対象（親）への接触」で数え済み
             // 通り抜けた面（コライダー）の中にいる間だけ、その面との衝突を無視する
             IgnoreCollider(collision.collider);
-
+            NotifyContactEffect(collision, contact, true);      // OnProjectileHit より前に呼ぶ
             target.OnProjectileHit(damage, triggerdByPlayer);
-            Instantiate(particleObject, contact.point, Quaternion.identity);
+            Instantiate(particleObject, contact.point, Quaternion.identity);    // ContactDebris に移したら、この行を外す
 
             // 装甲を抜くのに使ったエネルギー分を差し引く
             float energyConsumed = area * ArmorResistance * apparentThicknessM;
@@ -155,10 +155,10 @@ public class ProjectileController : MonoBehaviour
             // 非貫通：跳弾
             bounceCount++;
             //Debug.Log("跳弾 " + bounceCount + "回目: " + collision.gameObject.name);
+            NotifyContactEffect(collision, contact, false);     // 跳弾のたびに、火花を出す
 
             if (bounceCount > maxBounces)
             {
-                Instantiate(particleObject, contact.point, Quaternion.identity);
                 Destroy(gameObject);
                 return;
             }
@@ -202,5 +202,21 @@ public class ProjectileController : MonoBehaviour
                 passedColliders.RemoveAt(i);
             }
         }
+    }
+
+    // 当たった車両に、被弾の事実を通知する(演出や音は、受け取った側が決める)
+    private void NotifyContactEffect(Collision collision, ContactPoint contact, bool penetrated)
+    {
+        var ev = collision.collider.GetComponentInParent<VehicleEvents>();
+        if (ev == null) return;
+        ev.RaiseHit(new HitInfo
+        {
+            point = contact.point,
+            normal = contact.normal,
+            penetrated = penetrated,
+            damage = damage,
+            attackerTeam = shooterTeamId,
+            scale = caliber / 0.075f    // 口径で、火花の大きさを変える(75mm砲を、基準の 1 とする)
+        });
     }
 }

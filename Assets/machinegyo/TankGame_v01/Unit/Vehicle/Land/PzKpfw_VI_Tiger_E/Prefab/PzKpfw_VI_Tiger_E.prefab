@@ -695,6 +695,8 @@ GameObject:
   - component: {fileID: 7241828420676812195}
   - component: {fileID: 6191775964300195457}
   - component: {fileID: 2297233740825724138}
+  - component: {fileID: 6579288094735197825}
+  - component: {fileID: 3323508838572880481}
   m_Layer: 6
   m_Name: PzKpfw_VI_Tiger_E
   m_TagString: Player
@@ -1028,6 +1030,45 @@ MonoBehaviour:
   loadedCount: 0
   speedKmh: 0
   yawRate: 0
+--- !u!114 &6579288094735197825
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5270155261142075851}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 10cba42f4aa860947a6a8c59cbca53cd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::VehicleEvents
+--- !u!114 &3323508838572880481
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5270155261142075851}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13880e861d3c06a48a50677971bb2d61, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::VehicleVfxEmitter
+  primary: {fileID: 4449122221246160289}
+  exhausts: []
+  trackDustPoints: []
+  exhaustIntervalIdle: 0.35
+  exhaustIntervalMax: 0.08
+  exhaustBurstOnStart: 1
+  dustMinSpeed: 1.5
+  dustIntervalAtMinSpeed: 0.25
+  dustIntervalAtMaxSpeed: 0.06
+  groundMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  groundCheckDistance: 1.5
+  maxSpeed: 12
+  burstEffectScale: 1
 --- !u!1 &5475441457491587669
 GameObject:
   m_ObjectHideFlags: 0

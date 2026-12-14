@@ -9,6 +9,7 @@ public class WeaponData : ScriptableObject
     public ProjectileData[] compatibleProjectiles;  // 将来「1つの砲で複数弾種」に対応
     public int defaultProjectileIndex = 0;
     public GameObject muzzleFlashPrefab;
+    public float muzzleEffectScale = 1.0f;
 
     // 反動・駐退の設定。砲ごとに必須で、初期値は持たせない(0=未設定。設定漏れに気づけるようにするため)
     [Header("反動・駐退")]

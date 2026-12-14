@@ -1,5 +1,12 @@
-using System;
+﻿using System;
 using UnityEngine;
+
+/// <summary>発砲の事実。武器ごとの見た目は、データ(.asset)側のプレハブと大きさを渡して決める。</summary>
+public struct FireInfo
+{
+    public GameObject effectPrefab;   // この武器の砲口の演出。nullなら、VfxHubに登録した標準の演出を使う
+    public float scale;               // 演出の大きさの倍率。0以下は 1 として扱う
+}
 
 /// <summary>当たった事実。見た目や音は、これを受け取った側が決める。</summary>
 public struct HitInfo
@@ -9,6 +16,7 @@ public struct HitInfo
     public bool penetrated;     // 通ったか(falseなら弾いた)
     public float damage;
     public int attackerTeam;
+    public float scale;         // 演出の大きさの倍率(口径などから決める)。0以下は 1 として扱う
 }
 
 /// <summary>
@@ -18,11 +26,11 @@ public struct HitInfo
 [DisallowMultipleComponent]
 public class VehicleEvents : MonoBehaviour
 {
-    public event Action Fired;          // 発砲した
-    public event Action<HitInfo> Hit;   // 被弾した
-    public event Action Died;           // 撃破された
+    public event Action<FireInfo> Fired;    // 発砲した
+    public event Action<HitInfo> Hit;       // 被弾した
+    public event Action Died;               // 撃破された
 
-    public void RaiseFired() => Fired?.Invoke();
+    public void RaiseFired(FireInfo info = default) => Fired?.Invoke(info);
     public void RaiseHit(HitInfo info) => Hit?.Invoke(info);
     public void RaiseDied() => Died?.Invoke();
 }

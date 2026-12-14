@@ -9,11 +9,14 @@ public class ActorController : MonoBehaviour, IHittable
     public int TeamId => TryGetComponent(out ActorIdentity id) ? id.teamId : -1;
     public float ArmorThicknessMm => vehicleData.armorThicknessMm;
 
+    // エフェクト
+    private VehicleEvents events;
+    private FireInfo fireInfo;
+
     // 共通
     private ProjectileLauncher launcher;
     public GameObject projectilePrefab;
     public GameObject emitPoint;
-    public GameObject particleObject;
 
     private GunElevation barrel;
 
@@ -338,7 +341,7 @@ public class ActorController : MonoBehaviour, IHittable
             return;
         }
         ProjectileData projectile = weapon.compatibleProjectiles[weapon.defaultProjectileIndex];
-        launcher = new ProjectileLauncher(projectile, emitPoint, weapon.reloadTime, weapon.muzzleFlashPrefab);
+        launcher = new ProjectileLauncher(projectile, emitPoint, weapon.reloadTime, null);  // ProjectileLauncher には、エフェクトのプレハブを渡さない(VfxHub経由で出すため、二重になる)
 
         // 反動: 設定が足りなければ、反動なしで続ける
         string recoilMissing = weapon.MissingRecoilFields();
@@ -351,6 +354,14 @@ public class ActorController : MonoBehaviour, IHittable
             barrel.SetupRecoil(weapon.recoilMass, weapon.recoilStroke, weapon.recoilReturnTime);
             recoilMomentum = weapon.RecoilMomentum(projectile);
         }
+
+        // エフェクト(WeaponData を取得したあとに)
+        events = GetComponent<VehicleEvents>();
+        fireInfo = new FireInfo
+        {
+            effectPrefab = weapon.muzzleFlashPrefab,
+            scale = weapon.muzzleEffectScale
+        };
 
         currentHitPoint = vehicleData.hitPoint;
 
@@ -520,6 +531,7 @@ public class ActorController : MonoBehaviour, IHittable
     {
         if (!launcher.Fire(TeamId, isPlayer, gameObject)) return false;
         if (barrel != null && recoilMomentum > 0f) barrel.Recoil(recoilMomentum);
+        events?.RaiseFired(fireInfo);
         return true;
     }
 
@@ -631,7 +643,12 @@ public class ActorController : MonoBehaviour, IHittable
             if (state == AIState.Engage && aligned && inRange && gunner.IsLocked && slowEnough && !CheckLineObstruction()
                 && gunner.Order != GunnerOrder.Hold)
             {
-                if (TryFire()) { aimFailCount = 0; aimChaseTried = false; BeginRetreat(); }
+                if (TryFire())
+                {
+                    aimFailCount = 0;
+                    aimChaseTried = false;
+                    BeginRetreat();
+                }
             }
         }
         launcher.Update();
@@ -766,11 +783,11 @@ public class ActorController : MonoBehaviour, IHittable
         {
             // 破壊
             isDead = true;
+            events?.RaiseDied();    // Destroy の前に呼ぶ
 
             ActorIdentity id = GetComponent<ActorIdentity>();
             if (id != null) ActorIdentity.NotifyDestroyed(id);
             Destroy(gameObject);
-            Instantiate(particleObject, this.transform.position, Quaternion.identity);
 
             if (MissionObjective.Current != null)
             {

@@ -651,6 +651,8 @@ GameObject:
   - component: {fileID: 3413239749640403933}
   - component: {fileID: 300668302873548718}
   - component: {fileID: 3851577037309430006}
+  - component: {fileID: 7469347691385167619}
+  - component: {fileID: 6644724372613257695}
   m_Layer: 6
   m_Name: M4_Sherman
   m_TagString: Enemy
@@ -987,6 +989,45 @@ MonoBehaviour:
   loadedCount: 0
   speedKmh: 0
   yawRate: 0
+--- !u!114 &7469347691385167619
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6270032785049276220}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 10cba42f4aa860947a6a8c59cbca53cd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::VehicleEvents
+--- !u!114 &6644724372613257695
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6270032785049276220}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13880e861d3c06a48a50677971bb2d61, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::VehicleVfxEmitter
+  primary: {fileID: 688909460406785568}
+  exhausts: []
+  trackDustPoints: []
+  exhaustIntervalIdle: 0.35
+  exhaustIntervalMax: 0.08
+  exhaustBurstOnStart: 1
+  dustMinSpeed: 1.5
+  dustIntervalAtMinSpeed: 0.25
+  dustIntervalAtMaxSpeed: 0.06
+  groundMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  groundCheckDistance: 1.5
+  maxSpeed: 12
+  burstEffectScale: 1
 --- !u!1 &6591051897151269578
 GameObject:
   m_ObjectHideFlags: 0

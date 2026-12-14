@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 /// <summary>
 /// 車両1両ぶんの演出係。VfxHub を使って、発砲・排煙・砂煙・被弾・撃破を出す。
@@ -67,7 +67,7 @@ public class VehicleVfxEmitter : MonoBehaviour
         events = null;
     }
 
-    private void HandleHit(HitInfo h) => OnContact(h.point, h.normal, h.penetrated);
+    private void HandleHit(HitInfo h) => OnContact(h.point, h.normal, h.penetrated, h.scale);
 
     private void Update()
     {
@@ -80,20 +80,31 @@ public class VehicleVfxEmitter : MonoBehaviour
 
     // ---------- 外部から呼ぶ ----------
 
-    /// <summary>主動作(発砲など)の瞬間に呼ぶ。</summary>
-    public void OnPrimaryAction()
+    /// <summary>主動作(発砲など)の瞬間に呼ぶ。武器のプレハブと大きさが渡されれば、それを使う。</summary>
+    public void OnPrimaryAction(FireInfo info = default)
     {
         if (deactivated || primary == null) return;
-        VfxHub.Play(VfxKind.PrimaryFlash, primary.position, primary.rotation, primary);
-        VfxHub.Play(VfxKind.PrimarySmoke, primary.position, primary.rotation);
+        float s = info.scale > 0f ? info.scale : 1f;
+
+        if (info.effectPrefab != null)
+        {
+            // 武器ごとのデータで指定された演出(砲口の位置に、その場で再生する)
+            VfxHub.Play(info.effectPrefab, primary.position, primary.rotation, null, s);
+        }
+        else
+        {
+            // 指定がなければ、VfxHubに登録した標準の演出(未登録の種類は、何も出ない)
+            VfxHub.Play(VfxKind.PrimaryFlash, primary.position, primary.rotation, primary, s);
+            VfxHub.Play(VfxKind.PrimarySmoke, primary.position, primary.rotation, null, s);
+        }
     }
 
     /// <summary>当たったときに呼ぶ。通ったか跳ね返ったかで見た目を変える。</summary>
-    public void OnContact(Vector3 point, Vector3 normal, bool penetrated)
+    public void OnContact(Vector3 point, Vector3 normal, bool penetrated, float scale = 1f)
     {
         if (deactivated) return;
         var rot = Quaternion.LookRotation(normal);
-        VfxHub.Play(penetrated ? VfxKind.ContactDebris : VfxKind.ContactSpark, point, rot);
+        VfxHub.Play(penetrated ? VfxKind.ContactDebris : VfxKind.ContactSpark, point, rot, null, scale > 0f ? scale : 1f);
     }
 
     /// <summary>壊れたときに呼ぶ。排煙・砂煙は止まる。</summary>
