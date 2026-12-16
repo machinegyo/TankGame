@@ -166,6 +166,10 @@ MonoBehaviour:
   shooterTeamId: -1
   triggerdByPlayer: 0
   particleObject: {fileID: 6155846578493528241, guid: 3a4f4b0feb01fab43a7a5fff65275b30, type: 3}
+  effectReferenceCaliber: 0.075
+  effectReferenceEnergy: 1000000
+  effectScaleMin: 0.5
+  effectScaleMax: 2
 --- !u!96 &3695250952532650211
 TrailRenderer:
   serializedVersion: 4

@@ -22,7 +22,7 @@ VehicleEvents(通知の窓口)
 | `VehicleEvents.cs` | 車両の通知窓口。`FireInfo`・`HitInfo` もここ | 各車両のルート |
 | `VehicleVfxEmitter.cs` | 車両ごとの演出係。通知を購読して再生する | 各車両のルート |
 | `ParticleAutoDestroy.cs` | 子を含めて再生が終わったら、自動で `Destroy` する | プレハブに付ける、または生成後に `AddComponent` |
-| `SparkModel.cs` | 消費エネルギーから、火花の本数・速度・大きさ・広がり・向き・色を決める純粋な関数と、素材の設定(`MaterialSparkProfile`) | プロジェクト内 |
+| `SparkModel.cs` | 消費エネルギーから、火花の本数・速度・大きさ・広がり・向き・温度(色と輝度)を決める純粋な関数と、素材の設定(`MaterialSparkProfile`) | プロジェクト内 |
 | `SparkEffect.cs` | 火花のプレハブのルートに付け、`SparkModel` の結果で、粒を発生させる | 火花のプレハブのルート |
 
 `VfxHub` は MonoBehaviour なので、ファイル名は必ず `VfxHub.cs` にします。
@@ -100,7 +100,7 @@ events.RaiseDied();    // 破壊(Destroy)の前に呼ぶ
 
 ## 被弾の火花
 
-装甲に奪われたエネルギーを基本に、火花の本数・速度・大きさ・広がり・向き・色を決める。
+装甲に奪われたエネルギーを基本に、火花の本数・速度・大きさ・広がり・向き・温度(色と輝度)を決める。
 計算は純粋な関数 `SparkModel.Compute`、発生は `SparkEffect`。`VehicleVfxEmitter` が、`Hit` の通知を受けて、両方を呼ぶ。
 
 ### 入力(`HitInfo`)
@@ -123,11 +123,17 @@ events.RaiseDied();    // 破壊(Destroy)の前に呼ぶ
 | 大きさ | `grainSize × r^sizeExponent`(素材で決まり、エネルギーにはほぼ依存しない) |
 | 広がり角 | `Lerp(minAngle, maxAngle, alignment × brittleness)` |
 | 向き | 跳弾: `Slerp(outDirection, normal, alignment)`(かすめるほど、反射方向へ流れる)。貫通: `normal` |
-| 熱さ | `r / (r + whiteHalfPoint)`。色が、`coolColor` から `hotColor` へ変わる |
-| 光源の強さ | `√r` の倍率(0.5〜`maxLightMul`) |
+| 温度(K) | `baseTemperature + (maxTemperature − baseTemperature) × r / (r + tempHalfEnergyRatio)`(飽和する曲線) |
+| 色 | 温度を、`Mathf.CorrelatedColorTemperatureToRGB` で黒体放射の色にして、最大の成分が1になるよう正規化する(明るさは含まない) |
+| 輝度(HDR倍率) | 温度の位置(0〜1)を `intensityExponent` 乗して、`minIntensity`〜`maxIntensity` へ補間する |
+| 光源の強さ | 光源の元の強さ × 輝度 |
 
 これらは、**見た目を作るための関係式**で、物理的に厳密なものではない。物理定数に見せた値(粒の密度や変換率)は使わず、見た目の予算(本数の上限、基準の見た目になるエネルギー)で調整する。
 本数が、エネルギーの平方根ではなく、指数(`countExponent`)で増えるのも、そのため。
+
+温度は「**見た目の温度**」。鉄の火花の現実の範囲は、およそ1800〜3100Kだが、色味を作るために、それより高い値も使える。
+黒体放射で白に見えるのは、およそ6500K。4000K前後は、淡い橙〜黄色になる。**色味は温度で、白さは輝度(HDR)とブルームで出す**、と役割を分ける。
+輝度は、温度の4乗(物理の式)にすると、画面で使えない幅になるので、`minIntensity`〜`maxIntensity` に圧縮している。
 
 ### 素材の設定(`MaterialSparkProfile`)
 素材ごとに持つ。車両では `VehicleVfxEmitter` の `Armor Spark`。`MaterialSparkProfile.Steel` が既定値(仮の値)。
@@ -140,7 +146,9 @@ events.RaiseDied();    // 破壊(Destroy)の前に呼ぶ
 | 飛び散る速さ | `baseSpeed` / `maxSpeed` |
 | 粒の大きさ | `grainSize` |
 | 正面から当たったとき、どれだけ広く散るか | `brittleness` / `maxAngle` |
-| 色、白さ、光の強さ | `coolColor` / `hotColor` / `whiteHalfPoint` / `maxLightMul` |
+| 色味(橙〜黄) | `baseTemperature` / `maxTemperature` |
+| 温度が上がる速さ | `tempHalfEnergyRatio`(小さいほど、弱い衝撃でも高温になる) |
+| 明るさ・白さ | `minIntensity` / `maxIntensity` / `intensityExponent` |
 
 ### 火花のプレハブの条件
 - `SparkEffect` を、**プレハブのルート**に付ける(大きさの倍率を、ルートで戻すため)。
@@ -148,8 +156,17 @@ events.RaiseDied();    // 破壊(Destroy)の前に呼ぶ
 - その `ParticleSystem` の、**Emission の Rate Over Time は 0、Burst も無し**にする(粒は、スクリプトが発生させる)。`Looping` はオフ、`Duration` は短く。
 - 粒の速度・大きさ・色は、**スクリプトが粒ごとに指定する**ので、`Start Speed` / `Start Size` / `Start Color` と、`Shape` モジュールは使われない。向きと広がりは、スクリプトが決める。
 - 寿命、重力、`Color over Lifetime`、`Size over Lifetime`、`Renderer` の設定は、そのまま効く。
-- 発光の強さ(HDR)は、**マテリアル側**で設定する。粒の色(0〜1)は、頂点色として掛かるので、HDRの値は渡せない。
-- 光源(`Flash Light`)は、任意。強さが `lightMul` 倍になり、短時間で消える。
+- 粒の色(`Color32`、0〜1)は、HDRの値を持てない。**色味は粒の色、発光の強さ(HDR)はマテリアルの項目**として、別々に渡す(`SparkEffect` が、`MaterialPropertyBlock` で、レンダラーに設定する)。
+- 光源(`Flash Light`)は、任意。強さが輝度の倍率になり、短時間で消える。
+
+### 火花のマテリアルの条件
+- 発光の倍率を受ける **Float の項目**がある。項目名は、`SparkEffect` の `Intensity Property`(既定は `_Intensity`)と一致させる。空にすると、輝度は粒に反映されない。
+- 粒の色(頂点色)を、色に掛ける。頂点色のアルファを、透明度に掛ける(`Color over Lifetime` の消え方を効かせるため)。
+- 加算(Additive)の合成。テクスチャは、アルファだけで形を作る白のソフトな点でよい(色味は、粒の色が決める)。
+- 輝度が1を超えて光るには、**HDRの描画**と、**ブルーム**が有効なこと。無効でも動くが、白く飛ぶ見た目にはならない。
+- `Color over Lifetime` は、粒の初期色に**掛け算**される。冷える表現は、色味を変えるより、明るさと透明度の減衰で作る。
+- 速度の向きに伸びる細い粒にするなら、`Renderer` の `Render Mode` を `Stretched Billboard` にする。
+- 調整のとき: `SparkEffect` の `Log Params` をオンにすると、出すたびに、実際の本数・初速・大きさ・温度・輝度が Console に出る。再生中にプレハブをシーンへ置き、コンポーネントのメニュー(︙)の `Test` から、弱い・中・強い衝撃を、弾を撃たずに再生できる。
 - `SparkEffect` が付いていないプレハブは、物理モデルを使わず、`scale` だけで拡大して再生する。
 
 ### 拡張
@@ -204,6 +221,7 @@ fx.AddComponent<ParticleAutoDestroy>();    // 子を含めて、再生が終わ�
 | 同じ演出が二重に出る | 「既存の演出と重ならないようにする」を確認 |
 | 砂煙が出ない・おかしい | `Ground Mask` が地面のレイヤーだけか / `Track Dust Points` が空でないか |
 | 再生が終わらない・残る | プレハブが `Looping` でないか / `maxLifetime` を確認 |
+| 火花が暗い・白く光らない・色が濁る | マテリアルに `_Intensity`(Float)があり、`Intensity Property` と名前が一致しているか / URPアセットの HDR と、カメラの Post Processing・Bloom が有効か / 色が赤く濁るなら、色空間(Linear/Gamma)の扱いを確認 |
 | 車両が壊れたあとにエラーが出る | 購読を `OnDisable` で解除しているか |
 
 ## 動作環境

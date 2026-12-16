@@ -42,13 +42,21 @@ public struct MaterialSparkProfile
     [Tooltip("広がり角の最大(度)。垂直に当たって、完全に砕けるとき")]
     public float maxAngle;
 
-    [Header("色と明るさ")]
-    [Tooltip("エネルギー比が、この値のとき、色が冷たい色と熱い色の中間になる")]
-    public float whiteHalfPoint;
-    [Tooltip("光源の強さの倍率の上限")]
-    public float maxLightMul;
-    public Color coolColor;    // 小さな衝撃の色(橙)
-    public Color hotColor;     // 大きな衝撃の色(白に近い黄)
+    [Header("温度(見た目用)")]
+    [Tooltip("最も弱い衝撃のときの、見た目の温度(K)。色の変換の範囲は1000〜40000K")]
+    public float baseTemperature;
+    [Tooltip("最も強い衝撃のときの、見た目の温度(K)。物理の値ではなく、色味を決めるための値")]
+    public float maxTemperature;
+    [Tooltip("エネルギー比が、この値のとき、温度が基準と最大の中間になる(飽和の速さ)")]
+    public float tempHalfEnergyRatio;
+
+    [Header("輝度(HDR)")]
+    [Tooltip("最も低い温度のときの、発光の倍率")]
+    public float minIntensity;
+    [Tooltip("最も高い温度のときの、発光の倍率")]
+    public float maxIntensity;
+    [Tooltip("温度の位置(0〜1)に対する、輝度の増え方。1=直線、1より大きいと、高温で急に明るくなる")]
+    public float intensityExponent;
 
     /// <summary>鉄の装甲用の、仮の既定値。見た目を見ながら調整する。</summary>
     public static MaterialSparkProfile Steel => new MaterialSparkProfile
@@ -65,10 +73,12 @@ public struct MaterialSparkProfile
         brittleness = 0.6f,
         minAngle = 2f,
         maxAngle = 85f,
-        whiteHalfPoint = 2f,
-        maxLightMul = 3f,
-        coolColor = new Color(1f, 0.45f, 0.1f, 1f),
-        hotColor = new Color(1f, 0.95f, 0.8f, 1f)
+        baseTemperature = 1200f,
+        maxTemperature = 4200f,
+        tempHalfEnergyRatio = 2f,
+        minIntensity = 0.8f,
+        maxIntensity = 4f,
+        intensityExponent = 1f
     };
 }
 
@@ -86,24 +96,27 @@ public struct SparkInput
 /// <summary>火花の計算の結果。</summary>
 public struct SparkParams
 {
+    public float energyRatio;   // エネルギー比 r(消費エネルギー ÷ referenceEnergy。制限後)。確認用
     public int count;       // 本数
     public float speed;     // 初速(m/s)
     public float size;      // 粒の大きさ(m)
     public float angle;     // 広がりの半角(度)
     public Vector3 axis;    // 広がりの中心の向き
-    public float heat;      // 熱さ(0〜1)。色の補間に使う
-    public float lightMul;  // 光源の強さの倍率
-    public Color color;     // 粒の色
+    public float temperature;   // 見た目の温度(K)
+    public Color color;         // 粒の色(0〜1に正規化。最大の成分が1)。明るさは含まない
+    public float intensity;     // 発光の倍率(HDR)。マテリアルと光源へ、別の経路で渡す
 }
 
 /// <summary>
-/// 消費エネルギーを基本に、火花の本数・速度・大きさ・広がり・向き・色を決める、純粋な関数。
+/// 消費エネルギーを基本に、火花の本数・速度・大きさ・広がり・向き・温度(色と輝度)を決める、純粋な関数。
 /// Unityのオブジェクトに依存しないので、数値だけを変えて、結果を確かめられる。
 /// </summary>
 public static class SparkModel
 {
     private const float MinRatio = 0.02f;
     private const float MaxRatio = 50f;
+    private const float MinKelvin = 1000f;     // CorrelatedColorTemperatureToRGB の範囲
+    private const float MaxKelvin = 40000f;
 
     public static SparkParams Compute(in SparkInput input, in MaterialSparkProfile m)
     {
@@ -129,23 +142,34 @@ public static class SparkModel
             axis = Vector3.Slerp(input.outDirection.normalized, n, a);
         }
 
-        // 色と明るさ
-        float heat = r / (r + Mathf.Max(0.01f, m.whiteHalfPoint));
-        float lightMul = Mathf.Clamp(Mathf.Sqrt(r), 0.5f, Mathf.Max(0.5f, m.maxLightMul));
-        Color c = Color.Lerp(m.coolColor, m.hotColor, heat);
-        float v = Mathf.Lerp(0.6f, 1f, heat);    // 小さな衝撃は、少し暗く
-        c = new Color(c.r * v, c.g * v, c.b * v, 1f);
+        // 温度: エネルギー比が大きいほど高温。飽和する曲線で、上限(maxTemperature)に近づく
+        float tMin = Mathf.Clamp(m.baseTemperature, MinKelvin, MaxKelvin);
+        float tMax = Mathf.Clamp(Mathf.Max(m.maxTemperature, tMin), MinKelvin, MaxKelvin);
+        float heat01 = r / (r + Mathf.Max(0.01f, m.tempHalfEnergyRatio));
+        float temperature = Mathf.Lerp(tMin, tMax, heat01);
+
+        // 色味: 温度から黒体放射の色へ。最大の成分を1にそろえ、明るさ(輝度)とは分ける
+        Color c = Mathf.CorrelatedColorTemperatureToRGB(temperature);
+        float peak = Mathf.Max(c.r, Mathf.Max(c.g, c.b));
+        if (peak > 1e-4f) c = new Color(c.r / peak, c.g / peak, c.b / peak, 1f);
+        else c = Color.white;
+        c.a = 1f;
+
+        // 輝度: 温度の位置(0〜1)から、圧縮した範囲(minIntensity〜maxIntensity)へ
+        float pos = tMax > tMin ? Mathf.Clamp01((temperature - tMin) / (tMax - tMin)) : 0f;
+        float intensity = Mathf.Lerp(m.minIntensity, m.maxIntensity, Mathf.Pow(pos, Mathf.Max(0.01f, m.intensityExponent)));
 
         return new SparkParams
         {
+            energyRatio = r,
             count = count,
             speed = speed,
             size = size,
             angle = angle,
             axis = axis,
-            heat = heat,
-            lightMul = lightMul,
-            color = c
+            temperature = temperature,
+            color = c,
+            intensity = intensity
         };
     }
 }
