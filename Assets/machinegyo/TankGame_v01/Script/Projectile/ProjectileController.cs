@@ -42,9 +42,14 @@ public class ProjectileController : MonoBehaviour
     public float effectScaleMin = 0.5f;                // エネルギーによる係数の下限
     public float effectScaleMax = 2.0f;                // エネルギーによる係数の上限
 
+    private Vector3 startPos;               // 発射位置(射距離用)
+    private bool shotShown = false;         // この弾の結果を、すでに表示したか
+    private bool shotWasPenetration = false;
+
     // Start is called before the first frame update
     void Start()
     {
+        startPos = transform.position;
     }
     void Awake()
     {
@@ -145,6 +150,20 @@ public class ProjectileController : MonoBehaviour
             bounceCount++;
             outDir = Vector3.Reflect(impactDir, normal).normalized;
             consumedEnergy = kineticEnergy * (1f - bounceSpeedRetain * bounceSpeedRetain);
+        }
+
+        // 射撃結果の簡易表示: 最初の貫通を優先。貫通がなければ、最初の跳弾
+        if (triggerdByPlayer && (!shotShown || (!shotWasPenetration && penetrated)))
+        {
+            shotShown = true;
+            shotWasPenetration = penetrated;
+            CrewReportManager.ReportShot(
+                penetrated,
+                penetrationDepthM * 1000f,
+                target.ArmorThicknessMm,
+                apparentThicknessM * 1000f,
+                Mathf.Acos(cosTheta) * Mathf.Rad2Deg,
+                Vector3.Distance(startPos, contact.point));
         }
 
         // 撃破で車両が消える前に演出を出すため、OnProjectileHit より前に通知する

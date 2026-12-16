@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 // 簡易フィードバック表示(車両名: 台詞)。
 // シーンに何も置かなくても、再生時に自動で生成され、ActorIdentity を持つ全車両に CrewReporter を付ける。
@@ -17,7 +18,7 @@ public class CrewReportManager : MonoBehaviour
 
     [Header("画面表示")]
     public int maxLines = 10;
-    public float lineLifetime = 8f;
+    public float lineLifetime = 9999f;
     public int fontSize = 16;
 
     private struct Line { public string vehicle; public bool ally; public string text; public float time; }
@@ -26,6 +27,19 @@ public class CrewReportManager : MonoBehaviour
     private int playerTeamId = -1;
     private float nextScan = 0f;
     private GUIStyle style;
+
+    private void OnEnable() { SceneManager.sceneLoaded += OnSceneLoaded; }
+    private void OnDisable() { SceneManager.sceneLoaded -= OnSceneLoaded; }
+
+    private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        if (mode != LoadSceneMode.Single) return;    // 追加ロードでは消さない
+        lines.Clear();
+        hasShot = false;
+        player = null;
+        playerTeamId = -1;
+        nextScan = 0f;                               // 新しいシーンの車両を、すぐ拾い直す
+    }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Bootstrap()
@@ -71,9 +85,70 @@ public class CrewReportManager : MonoBehaviour
 
     void OnGUI()
     {
-        if (!showOnScreen || lines.Count == 0) return;
+        if (!showOnScreen) return;
         if (style == null) style = new GUIStyle(GUI.skin.label) { richText = true, wordWrap = false };
         style.fontSize = fontSize;
+        DrawCrewLines();
+        DrawShot();
+    }
+
+    // ---- 射撃結果(貫通・跳弾)の簡易表示。乗員報告の、さらに下(画面左下の最下部)に出す ----
+    [Header("射撃結果")]
+    public float shotLifetime = 9999f;    // 次の射撃までの間、この秒数だけ表示する
+
+    private struct Shot { public bool penetrated; public float penetrationMm, armorMm, effectiveMm, angleDeg, distance, time; }
+    private Shot shot;
+    private bool hasShot = false;
+
+    public static void ReportShot(bool penetrated, float penetrationMm, float armorMm, float effectiveMm, float angleDeg, float distance)
+    {
+        if (Instance == null) return;
+        Instance.shot = new Shot
+        {
+            penetrated = penetrated,
+            penetrationMm = penetrationMm,
+            armorMm = armorMm,
+            effectiveMm = effectiveMm,
+            angleDeg = angleDeg,
+            distance = distance,
+            time = Time.unscaledTime
+        };
+        Instance.hasShot = true;
+    }
+
+    private void DrawShot()
+    {
+        if (!hasShot || Time.unscaledTime - shot.time > shotLifetime) return;
+
+        string col = shot.penetrated ? "#40e060" : "#ff5050";
+        string[] rows =
+        {
+            $"<color={col}><b>{(shot.penetrated ? "貫通" : "跳弾")}</b></color>",
+            $"    <color=white>貫徹力: {shot.penetrationMm:F1} mm</color>",
+            $"    <color=white>装甲厚: {shot.armorMm:F1} mm (実効 {shot.effectiveMm:F1} mm)</color>",
+            $"    <color=white>入射角: {shot.angleDeg:F1}°</color>",
+            $"    <color=white>射距離: {shot.distance:F1} m</color>",
+        };
+
+        float lineH = fontSize + 6f;
+        float width = 0f;
+        foreach (string r in rows) width = Mathf.Max(width, style.CalcSize(new GUIContent(r)).x);
+
+        float x = 16f;
+        float y = Screen.height - 10f - rows.Length * lineH;    // 乗員報告(下端が Screen.height - 140)より下
+        Color old = GUI.color;
+        GUI.color = new Color(0f, 0f, 0f, 0.45f);
+        GUI.DrawTexture(new Rect(x - 4f, y, width + 8f, rows.Length * lineH), Texture2D.whiteTexture);
+        GUI.color = old;
+        for (int i = 0; i < rows.Length; i++)
+        {
+            GUI.Label(new Rect(x, y + i * lineH, width + 8f, lineH), rows[i], style);
+        }
+    }
+
+    private void DrawCrewLines()
+    {
+        if (lines.Count == 0) return;
 
         float now = Time.unscaledTime;
         float lineH = fontSize + 6f;
