@@ -589,6 +589,9 @@ public class ActorController : MonoBehaviour, IHittable
         }
     }
 
+    public EngagePhase Phase => phase;
+    public bool IsHolding => holding;
+    public bool IsGunnerLocked => gunner != null && gunner.IsLocked;
     protected virtual void HandleAIControl()
     {
         UpdateAIState();
