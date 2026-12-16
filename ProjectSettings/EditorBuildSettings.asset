@@ -18,6 +18,9 @@ EditorBuildSettings:
     path: Assets/machinegyo/TankGame_v01/Scene/Briefing.unity
     guid: cceacee9b12165842b4bf5b9ba3b8293
   - enabled: 1
+    path: Assets/machinegyo/TankGame_v01/Scene/Briefing_002.unity
+    guid: 29036e2ec5f4b404ea2891d1aebf77c7
+  - enabled: 1
     path: Assets/machinegyo/TankGame_v01/Scene/Game.unity
     guid: 233c50fd9841ff345802b92902cbe57d
   - enabled: 1
@@ -26,6 +29,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/machinegyo/TankGame_v01/Scene/Mission_001.unity
     guid: fd1b896163e79114fbdd10ff988b4ce6
+  - enabled: 1
+    path: Assets/machinegyo/TankGame_v01/Scene/Mission_002.unity
+    guid: 8f65702c08a40de4babbff8a10a1c915
   - enabled: 1
     path: Assets/machinegyo/TankGame_v01/Scene/Result.unity
     guid: 1d3a0db02aaa5254b8f6ba54d941e5b4
