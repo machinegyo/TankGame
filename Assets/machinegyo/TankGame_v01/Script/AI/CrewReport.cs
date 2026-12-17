@@ -88,6 +88,7 @@ public class CrewReportManager : MonoBehaviour
         if (!showOnScreen) return;
         if (style == null) style = new GUIStyle(GUI.skin.label) { richText = true, wordWrap = false };
         style.fontSize = fontSize;
+        style.alignment = TextAnchor.MiddleLeft;    // 行の中で、上下中央に描く
         DrawCrewLines();
         DrawShot();
     }
@@ -130,12 +131,12 @@ public class CrewReportManager : MonoBehaviour
             $"    <color=white>射距離: {shot.distance:F1} m</color>",
         };
 
-        float lineH = fontSize + 6f;
+        float lineH = LineHeight();    // 元: fontSize + 6f
         float width = 0f;
         foreach (string r in rows) width = Mathf.Max(width, style.CalcSize(new GUIContent(r)).x);
 
         float x = 16f;
-        float y = Screen.height - 10f - rows.Length * lineH;    // 乗員報告(下端が Screen.height - 140)より下
+        float y = Mathf.Round(Screen.height - 10f - rows.Length * lineH);    // 乗員報告(下端が Screen.height - 140)より下
         Color old = GUI.color;
         GUI.color = new Color(0f, 0f, 0f, 0.45f);
         GUI.DrawTexture(new Rect(x - 4f, y, width + 8f, rows.Length * lineH), Texture2D.whiteTexture);
@@ -151,7 +152,7 @@ public class CrewReportManager : MonoBehaviour
         if (lines.Count == 0) return;
 
         float now = Time.unscaledTime;
-        float lineH = fontSize + 6f;
+        float lineH = LineHeight();
         int shown = 0;
         for (int i = lines.Count - 1; i >= 0 && shown < maxLines; i--)
         {
@@ -160,8 +161,8 @@ public class CrewReportManager : MonoBehaviour
         }
         if (shown == 0) return;
 
-        float y = Screen.height - 140f - shown * lineH;    // 画面左下寄り
         float x = 16f;
+        float y = Mathf.Round(Screen.height - 10f - ShotPanelHeight() - 10f - shown * lineH);
         int start = lines.Count - shown;
         for (int i = start; i < lines.Count; i++)
         {
@@ -176,6 +177,15 @@ public class CrewReportManager : MonoBehaviour
             y += lineH;
         }
     }
+
+    // 日本語のフォールバックフォントは、行の高さがエディタと違うことがある。実測して使う
+    private float LineHeight()
+    {
+        return Mathf.Ceil(Mathf.Max(fontSize + 6f, style.CalcSize(new GUIContent("貫通Ag|")).y + 2f));
+    }
+
+    // 画面の最下部に、射撃結果パネル(5行)の分を空けておく
+    private float ShotPanelHeight() { return 5f * LineHeight(); }
 }
 
 public class CrewReporter : MonoBehaviour
