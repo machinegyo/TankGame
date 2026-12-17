@@ -46,7 +46,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::VfxHub
   entries:
   - kind: 4
-    prefab: {fileID: 6155846578493528241, guid: 3a4f4b0feb01fab43a7a5fff65275b30, type: 3}
+    prefab: {fileID: 6155846578493528241, guid: 98a1c2c07f5d5394aa91cf7981ed827d, type: 3}
+    prewarm: 16
+    maxCount: 32
+    maxLifetime: 5
+  - kind: 6
+    prefab: {fileID: 3834522124829252459, guid: 73b9fde563e93184780ca6e822252ab5, type: 3}
     prewarm: 16
     maxCount: 32
     maxLifetime: 5

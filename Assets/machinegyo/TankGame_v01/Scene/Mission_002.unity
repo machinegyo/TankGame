@@ -2585,9 +2585,33 @@ PrefabInstance:
       value: Effecter
       objectReference: {fileID: 0}
     - target: {fileID: 6547503297762442205, guid: 0b4b7ece2da3ade489f4b3055fcd2505, type: 3}
+      propertyPath: entries.Array.size
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 6547503297762442205, guid: 0b4b7ece2da3ade489f4b3055fcd2505, type: 3}
+      propertyPath: entries.Array.data[1].kind
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: 6547503297762442205, guid: 0b4b7ece2da3ade489f4b3055fcd2505, type: 3}
       propertyPath: entries.Array.data[0].prefab
       value: 
       objectReference: {fileID: 6155846578493528241, guid: 98a1c2c07f5d5394aa91cf7981ed827d, type: 3}
+    - target: {fileID: 6547503297762442205, guid: 0b4b7ece2da3ade489f4b3055fcd2505, type: 3}
+      propertyPath: entries.Array.data[1].prefab
+      value: 
+      objectReference: {fileID: 3834522124829252459, guid: 73b9fde563e93184780ca6e822252ab5, type: 3}
+    - target: {fileID: 6547503297762442205, guid: 0b4b7ece2da3ade489f4b3055fcd2505, type: 3}
+      propertyPath: entries.Array.data[1].prewarm
+      value: 16
+      objectReference: {fileID: 0}
+    - target: {fileID: 6547503297762442205, guid: 0b4b7ece2da3ade489f4b3055fcd2505, type: 3}
+      propertyPath: entries.Array.data[1].maxCount
+      value: 32
+      objectReference: {fileID: 0}
+    - target: {fileID: 6547503297762442205, guid: 0b4b7ece2da3ade489f4b3055fcd2505, type: 3}
+      propertyPath: entries.Array.data[1].maxLifetime
+      value: 5
+      objectReference: {fileID: 0}
     - target: {fileID: 7266316067214571649, guid: 0b4b7ece2da3ade489f4b3055fcd2505, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
