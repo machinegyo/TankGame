@@ -190,10 +190,19 @@ public class ActorIdentity : MonoBehaviour
         }
     }
 
+    // 撃破を、全システムに知らせる(標的の破棄・勝敗判定など)。物理障害物として残すかどうかとは別の話
     public static void NotifyDestroyed(ActorIdentity victim)
     {
         victim.IsDestroyed = true;
         Destroyed?.Invoke(victim);
+    }
+
+    // 撃破を取り消す(Debugの復元用)。All への登録は OnEnable/OnDisable で保たれている
+    public void ClearDestroyed()
+    {
+        IsDestroyed = false;
+        hasLast = false;
+        Velocity = Vector3.zero;
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

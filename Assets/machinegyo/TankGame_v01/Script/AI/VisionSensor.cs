@@ -92,6 +92,7 @@ public class VisionSensor : MonoBehaviour
         foreach (ActorIdentity v in ActorIdentity.All)
         {
             if (v == null || v == myIdentity) continue;
+            if (v.IsDestroyed) continue;    // 残骸は標的にしない
             if (ActorIdentity.GetRelation(myIdentity.teamId, v.teamId) != Relation.Hostile) continue;
 
             float d = (v.transform.position - transform.position).sqrMagnitude;

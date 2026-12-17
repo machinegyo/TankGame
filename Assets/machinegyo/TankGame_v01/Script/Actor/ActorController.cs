@@ -318,6 +318,8 @@ public class ActorController : MonoBehaviour, IHittable
     // プレイヤー用
     private bool isTriggerButton = false;  // Input用フラグ
     private bool isDead = false;    // 勝敗判定用
+    // 撃破で止めた部品と、止める前の enabled(Revive で元に戻す)
+    private readonly List<(Behaviour comp, bool wasEnabled)> deathSuspended = new List<(Behaviour, bool)>();
 
     // Input System用
     private Vector2 moveInput = Vector2.zero;
@@ -784,18 +786,90 @@ public class ActorController : MonoBehaviour, IHittable
 
         if (currentHitPoint <= 0)
         {
-            // 破壊
-            isDead = true;
-            events?.RaiseDied();    // Destroy の前に呼ぶ
-
+            // 破壊: 残骸にする(物理は残す)ことと、撃破を全システムに知らせることは別の処理
+            Die();                                                  // 残骸化(AI・操作を止める。GameObject は壊さない)
+            events?.RaiseDied();                                    // 通知: 演出など
             ActorIdentity id = GetComponent<ActorIdentity>();
-            if (id != null) ActorIdentity.NotifyDestroyed(id);
-            Destroy(gameObject);
+            if (id != null) ActorIdentity.NotifyDestroyed(id);      // 通知: 標的・記憶・勝敗
 
             if (MissionObjective.Current != null)
             {
                 MissionObjective.Current.ReportDestroyed(this, byPlayer);
             }
+        }
+    }
+
+    // 撃破後の残骸化。GameObject・Rigidbody・Joint・Collider は壊さない(TrackedLocomotion のサスペンションも残る)。
+    // 止めるのは、AI・視界・経路追従・操作・新しい行動だけ。Control は変えない(ReportDestroyed が参照し、復元時の元の値にもなる)
+    private void Die()
+    {
+        isDead = true;
+        deathSuspended.Clear();
+
+        // 操作の入力と、押しっぱなしを捨てる
+        moveInput = Vector2.zero;
+        isTriggerButton = false;
+        isBraking = false;
+        lookDelta = Vector2.zero;
+
+        // 駆動をやめる(惰性で止まる。押されれば動く)。砲塔・砲身は、今の角度で保持する
+        if (loco != null)
+        {
+            loco.SetInput(0f, 0f, false);
+            loco.SetWreck(true);
+        }
+        if (turret != null) turret.ClearAim();
+        if (barrel != null) barrel.RotateManually(0f);
+
+        // 視界・標的の記憶・経路追従を止める(止める前の enabled を覚える)
+        foreach (VisionSensor s in GetComponentsInChildren<VisionSensor>())
+        {
+            s.SetTarget(null);
+            Suspend(s);
+        }
+        foreach (SensorHead h in GetComponentsInChildren<SensorHead>()) Suspend(h);
+        Suspend(memory);
+        Suspend(driver);
+        Suspend(navAgent);
+        Suspend(this);    // 最後。以降、Update / FixedUpdate は呼ばれない(Gunner の更新もここから呼ばれているので止まる)
+    }
+
+    private void Suspend(Behaviour b)
+    {
+        if (b == null) return;
+        deathSuspended.Add((b, b.enabled));
+        b.enabled = false;
+    }
+
+    // Debug用: 撃破から復元する。止めた部品を元の enabled に戻し、HP・撃破フラグ・残骸モードを戻す
+    // (MissionObjective の勝敗と、ほかの車両が忘れた標的の記憶は戻らない)
+    [ContextMenu("Debug: Revive")]
+    public void Revive()
+    {
+        if (!isDead) return;
+        isDead = false;
+        currentHitPoint = vehicleData.hitPoint;
+
+        if (loco != null) loco.SetWreck(false);
+        ActorIdentity id = GetComponent<ActorIdentity>();
+        if (id != null) id.ClearDestroyed();
+
+        for (int i = deathSuspended.Count - 1; i >= 0; i--)
+        {
+            if (deathSuspended[i].comp != null) deathSuspended[i].comp.enabled = deathSuspended[i].wasEnabled;
+        }
+        deathSuspended.Clear();
+
+        // 撃破された元の操作車両は、別の車両に操作が移っていれば AI として復帰する
+        PlayerController pc = PlayerController.Current;
+        if (Control == ControlMode.Player && pc != null && pc.possessed != this)
+        {
+            SetControl(ControlMode.AI);
+        }
+        else
+        {
+            ChangeState(AIState.Idle);
+            if (driver != null) driver.ResetPath();
         }
     }
 
@@ -826,6 +900,7 @@ public class ActorController : MonoBehaviour, IHittable
             if (h.collider == null || h.distance <= 0f) continue;    // 距離0は、始点が最初から重なっているもの(自身)
             ActorIdentity id = h.collider.GetComponentInParent<ActorIdentity>();
             if (id == selfId) continue;                              // 自分自身は無視
+            if (id != null && id.IsDestroyed) id = null;             // 残骸は、待っても動かないので、地形と同じ扱い
             if (h.distance < nearest)
             {
                 nearest = h.distance;
@@ -1719,6 +1794,7 @@ public class ActorController : MonoBehaviour, IHittable
     // PlayerController から、毎フレーム呼ばれる
     public void SetPlayerInput(Vector2 move, bool trigger, bool brake)
     {
+        if (isDead) return;    // 残骸は操作を受け付けない(入力は Die で捨てている)
         moveInput = move;
         isTriggerButton = trigger;
         isBraking = brake;
@@ -1844,7 +1920,7 @@ public class ActorController : MonoBehaviour, IHittable
             if (allowed < bestAllowed)
             {
                 ActorController ot = other.GetComponent<ActorController>();
-                bool oncoming = ot != null && ot.Control == ControlMode.AI && Vector3.Dot(other.Velocity, dir) < -1.5f;
+                bool oncoming = ot != null && !ot.isDead && ot.Control == ControlMode.AI && Vector3.Dot(other.Velocity, dir) < -1.5f;
                 bestAllowed = allowed;
                 best = new TrafficHit { side = side, dist = dist, allowed = allowed, oncoming = oncoming, who = other };
                 found = true;
@@ -1915,7 +1991,7 @@ public class ActorController : MonoBehaviour, IHittable
 
             // 向かってくるAI車両が、実際に横へずれている分だけ、こちらの必要幅を減らす(ずれていなければ、全幅を確保する)
             ActorController ot = other.GetComponent<ActorController>();
-            if (ot != null && ot.Control == ControlMode.AI && leadAlong < -1.5f)
+            if (ot != null && !ot.isDead && ot.Control == ControlMode.AI && leadAlong < -1.5f)
             {
                 Vector3 oRightT = Vector3.Cross(Vector3.up, ot.TravelDirection());
                 float shift = Vector3.Dot(oRightT * ot.trafficOffset, right);    // 相手の横ずれを、こちらの右方向に直した値
@@ -2190,6 +2266,7 @@ public class ActorController : MonoBehaviour, IHittable
     private int TrafficPriority(ActorController t)
     {
         if (t == null) return 0;
+        if (t.isDead) return -1;    // 残骸
         if (t.Control == ControlMode.Player) return 100;
         if (t.state == AIState.Engage || t.state == AIState.Alert) return 30;
         if (t.state == AIState.Search) return 20;
@@ -2203,6 +2280,7 @@ public class ActorController : MonoBehaviour, IHittable
     // 譲る側か。優先順位が低い方。同順位は、固定の順序(インスタンスID)
     private bool IsYielder(ActorController other)
     {
+        if (other != null && other.isDead) return true;    // 相手が残骸なら、頼まず自分が避ける
         int mine = TrafficPriority(this);
         int theirs = TrafficPriority(other);
         if (mine != theirs) return mine < theirs;

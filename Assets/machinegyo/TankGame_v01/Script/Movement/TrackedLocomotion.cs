@@ -78,8 +78,27 @@ public class TrackedLocomotion : MonoBehaviour
     private float springDamper;
     private int mask;
 
+    [Header("残骸(駆動を止めて、惰性で止まる。押されれば動く)")]
+    public float wreckLongDecel = 2f;        // 前後の減速の上限(m/s^2)。小さいほど長く滑り、押しやすい
+    public float wreckTurnDecel = 1f;        // 旋回成分の上限(m/s^2)
+    public float wreckSideDecel = 2f;        // 横滑りを打ち消す加速度の上限(m/s^2)
+    [Range(0f, 1f)] public float wreckYawRatio = 0.3f;    // 旋回を止めるトルクに掛ける倍率
+    public bool IsWreck { get; private set; }
+
     private float inputX, inputZ;
     private bool inputBrake;
+
+    // 残骸にする(true)/元に戻す(false)。サスペンションはそのまま。駆動と摩擦の上限だけを弱める
+    public void SetWreck(bool wreck)
+    {
+        IsWreck = wreck;
+        if (wreck)
+        {
+            inputX = 0f;
+            inputZ = 0f;
+            inputBrake = false;
+        }
+    }
 
     void Awake()
     {
@@ -189,6 +208,7 @@ public class TrackedLocomotion : MonoBehaviour
     // 入力を設定する。x: 旋回(右が+)、z: 前後(前が+)、brake: ブレーキ
     public void SetInput(float x, float z, bool brake)
     {
+        if (IsWreck) return;    // 残骸は、入力を受け付けない
         inputX = Mathf.Clamp(x, -1f, 1f);
         inputZ = Mathf.Clamp(z, -1f, 1f);
         inputBrake = brake;
@@ -284,7 +304,8 @@ public class TrackedLocomotion : MonoBehaviour
         // 回転の制御: 入力の有無によらず、目標の旋回速度へ近づける(衝突後の回転も、これで収まる)
         float yawNow = Vector3.Dot(rb.angularVelocity, up);
         float contactRatio = (float)loadedCount / localPoints.Length;
-        rb.AddTorque(up * ((yawTarget - yawNow) * yawControl * contactRatio), ForceMode.Acceleration);
+        float yawGain = IsWreck ? yawControl * wreckYawRatio : yawControl;
+        rb.AddTorque(up * ((yawTarget - yawNow) * yawGain * contactRatio), ForceMode.Acceleration);
 
         // 2周目: 駆動力と横方向の力。荷重に応じて、車体の質量を各点へ配分する
         for (int i = 0; i < localPoints.Length; i++)
@@ -305,17 +326,20 @@ public class TrackedLocomotion : MonoBehaviour
             bool speedingUp = Mathf.Abs(fwdTarget) > Mathf.Abs(vCenterFwd)
                               && (Mathf.Approximately(vCenterFwd, 0f) || Mathf.Sign(fwdTarget) == Mathf.Sign(vCenterFwd));
             float limit = inputBrake ? brakeDeceleration : (speedingUp ? acceleration : deceleration);
+            if (IsWreck) limit = wreckLongDecel;
             float aCommon = Mathf.Clamp((fwdTarget - vCenterFwd) * driveResponse / dt, -limit, limit);
 
             // (b) 旋回成分: 左右の速度差。前後の加減速が上限に張り付いていても、動く
             float rotTarget = -yawTarget * localPoints[i].x;    // 右旋回なら、左(x<0)が前、右が後ろ
-            float aTurn = Mathf.Clamp((rotTarget - vRotFwd) * driveResponse / dt, -turnAcceleration, turnAcceleration);
+            float turnLimit = IsWreck ? wreckTurnDecel : turnAcceleration;
+            float aTurn = Mathf.Clamp((rotTarget - vRotFwd) * driveResponse / dt, -turnLimit, turnLimit);
 
             float aLong = aCommon + aTurn;
 
             // 横の力: 重心の横滑りだけを打ち消す(旋回そのものは、邪魔しない)
             float vSide = Vector3.Dot(vCenter, right);
             float aSide = -vSide * lateralGrip / dt;
+            if (IsWreck) aSide = Mathf.Clamp(aSide, -wreckSideDecel, wreckSideDecel);
 
             // この点が担当する質量(荷重の比率)
             float share = mass * loads[i] / totalLoad;
