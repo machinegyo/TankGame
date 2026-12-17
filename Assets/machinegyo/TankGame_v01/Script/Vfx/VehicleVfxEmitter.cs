@@ -31,6 +31,8 @@ public class VehicleVfxEmitter : MonoBehaviour
 
     [Header("壊れた")]
     [SerializeField] private float burstEffectScale = 1.0f;
+    [Tooltip("撃破の演出を、車両の子として出し、残骸が動いても追従させる。ループする演出を入れるなら、オンのまま")]
+    [SerializeField] private bool burstFollowsVehicle = true;
 
     [Header("被弾の火花(この車両の装甲の素材)")]
     [SerializeField] private MaterialSparkProfile armorSpark = MaterialSparkProfile.Steel;
@@ -42,6 +44,7 @@ public class VehicleVfxEmitter : MonoBehaviour
     private float dustTimer;
     private float lastSpeed;
     private bool deactivated;
+    private GameObject burstInstance;    // 撃破の演出(ループなら、ResetState で止める)
 
     private void Awake()
     {
@@ -152,13 +155,18 @@ public class VehicleVfxEmitter : MonoBehaviour
     {
         if (deactivated) return;
         deactivated = true;
-        VfxHub.Play(VfxKind.BurstEffect, transform.position, Quaternion.identity, null, burstEffectScale);
+        burstInstance = VfxHub.Play(VfxKind.BurstEffect, transform.position, Quaternion.identity,
+            burstFollowsVehicle ? transform : null, burstEffectScale);
     }
 
     /// <summary>復活・再配置時に状態を戻す。</summary>
     public void ResetState()
     {
         deactivated = false;
+        // ループする撃破の演出を止める(まだこの車両の子のときだけ。再利用されていたら触らない)
+        if (burstInstance != null && burstFollowsVehicle && burstInstance.transform.IsChildOf(transform))
+            VfxHub.Stop(burstInstance);
+        burstInstance = null;
         exhaustTimer = 0f;
         dustTimer = 0f;
         lastPos = transform.position;

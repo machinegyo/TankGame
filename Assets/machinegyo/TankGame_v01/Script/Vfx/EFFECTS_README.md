@@ -41,7 +41,8 @@ VehicleEvents(通知の窓口)
 | `prefab` | パーティクルのプレハブ。ルートが空のオブジェクトで、子に `ParticleSystem` がある形でもよい |
 | `prewarm` | 最初に作っておく数 |
 | `maxCount` | 最大同時数。超えたら、一番古いものを再利用する。重いときは、ここを下げる |
-| `maxLifetime` | 終わらないもの(ループ設定など)への安全弁(秒)。超えたら、新しい発生を止める |
+| `maxLifetime` | 終わらないもの(ループ設定など)への安全弁(秒)。超えたら、新しい発生を止める。`loop` がオンのときは使われない |
+| `loop` | ループする演出として扱う。時間では止めず、`VfxHub.Stop` で止めるまで続く(「ループする演出」を参照) |
 
 **未登録の種類は、何も起きず、エラーにもならない。**
 
@@ -53,6 +54,7 @@ VfxHub.Play(VfxKind.ContactSpark, position, rotation, follow: null, scale: 1f);
 // 2) プレハブを直接指定する(武器の.assetなど、データ側が持つプレハブ)。登録は要らない
 VfxHub.Play(prefab, position, rotation, follow: null, scale: 1f);
 ```
+- 返り値は、再生した `GameObject`(再生できなかったときは `null`)。ループする演出を止めるときに使う。
 - `follow` を渡すと、そのTransformの子になって追従する。追従先が破壊されると、再生中でも一緒に消える(プールは壊れない)。
 - `scale` は、プレハブのルートの `localScale` を上書きする倍率。
 - 2) のプレハブには、専用のプールが自動で作られる。上限は、`VfxHub` の `prefabPoolMaxCount` / `prefabPoolMaxLifetime`。
@@ -60,7 +62,7 @@ VfxHub.Play(prefab, position, rotation, follow: null, scale: 1f);
 ### プレハブの条件
 - 子を含めて、`ParticleSystem` が1つ以上ある(ないと、警告を出して、再生しない)。
 - **Stop Action は `None`。** `Destroy` にすると、プールの要素が消える。
-- `Looping` は、基本はオフ。オンでも、`maxLifetime` で新しい発生が止まる(時間の決まった演出なら使える)。
+- `Looping` がオンのものは、登録で `loop` をオンにする(オフのままだと、`maxLifetime` で新しい発生が止まる。時間の決まった演出なら、これを使える)。
 
 ## 通知(VehicleEvents)
 
@@ -92,11 +94,12 @@ events.RaiseDied();    // 破壊(Destroy)の前に呼ぶ
 | `Max Speed` | 全速の目安。排煙・砂煙の量の基準 |
 | `Ground Mask` | 砂煙の地面判定のレイヤー。**地面だけにする**(全レイヤーのままだと、自分の車体に当たる。車両のレイヤーは外す) |
 | `Burst Effect Scale` | 撃破の演出の大きさ |
+| `Burst Follows Vehicle` | 撃破の演出を、車両の子として出し、残骸が動いても追従させる。ループする演出を入れるなら、オンのまま |
 | `Armor Spark` | この車両の装甲の素材の、火花の設定(`MaterialSparkProfile`)。既定は鉄(`Steel`) |
 
 - 通知を、`OnEnable` で購読し、`OnDisable` で解除する。
 - 排煙・砂煙は、車両の速度から自動で出る(`Exhausts` / `Track Dust Points` を設定した場合のみ)。
-- 撃破(`Died`)の後は、排煙・砂煙は止まる。再配置するときは、`ResetState()` を呼ぶ。
+- 撃破(`Died`)の後は、排煙・砂煙は止まる。再配置するときは、`ResetState()` を呼ぶ(ループする撃破の演出も、ここで止まる)。
 
 ## 被弾の火花
 
@@ -194,9 +197,21 @@ fx.AddComponent<ParticleAutoDestroy>();    // 子を含めて、再生が終わ�
 
 ## ループする演出(燃える煙など)
 
-- `VfxHub` は、**一定時間で終わる演出**(単発の煙・火花・爆発)用。
-- 状態が続く間、出し続ける煙(燃える残骸など)は、**ループ設定のプレハブを、対象に子として付ける**のが単純。対象が消えれば、一緒に消える。`VfxHub` を通す必要はない。
-- 外から止められる再生(`PlayLoop` とハンドル)が要るなら、`VfxHub` に足す。
+状態が続く間、出し続ける演出は、`VfxHub` の登録で `loop` をオンにして扱う。
+
+```csharp
+// 再生(追従先を渡すと、その子になって動きについていく)
+GameObject fx = VfxHub.Play(VfxKind.BurstEffect, pos, rot, follow: target, scale: 1f);
+
+// 止める(新しい発生だけ止まり、残った粒子が消えたら、自動でプールへ戻る)
+VfxHub.Stop(fx);
+```
+
+- `loop` がオンの登録は、`maxLifetime` で止まらない。`Stop` するか、追従先が消えるまで続く。
+- 最大同時数(`maxCount`)を超えたら、一番古いものが止まって再利用される。これは**最終の安全装置**で、数や距離に応じた管理ではない。上限は、普段は届かない大きさにしておく。
+- `Stop` は、再生を頼んだ本人が、まだその演出を持っているときだけ呼ぶ(再利用されて、別の持ち主になっていると、それを止めてしまう)。追従させておけば、`transform.IsChildOf(...)` で確かめられる。
+- プレハブの `Stop Action` は `None`、`Looping` はオン。煙の尾を、動きから取り残したいなら `Simulation Space` は `World`、張り付けたいなら `Local`。
+- 数や距離による管理(描画距離での間引き、車両数に対する上限)や、見た目の切り替えを含む残骸の管理は、この仕組みには含まれない。必要になったら、`VfxHub` の外に、残骸の管理を足す。
 
 ## 拡張のしかた
 
@@ -220,7 +235,8 @@ fx.AddComponent<ParticleAutoDestroy>();    // 子を含めて、再生が終わ�
 | 警告「ParticleSystem がありません」 | プレハブの子を含めて、`ParticleSystem` があるか |
 | 同じ演出が二重に出る | 「既存の演出と重ならないようにする」を確認 |
 | 砂煙が出ない・おかしい | `Ground Mask` が地面のレイヤーだけか / `Track Dust Points` が空でないか |
-| 再生が終わらない・残る | プレハブが `Looping` でないか / `maxLifetime` を確認 |
+| 再生が終わらない・残る | ループなら、`loop` がオンか、`Stop` を呼んでいるか。ループでないなら、プレハブが `Looping` でないか / `maxLifetime` を確認 |
+| ループの演出が、数秒で止まる | `VfxHub` の登録で、`loop` がオンか |
 | 火花が暗い・白く光らない・色が濁る | マテリアルに `_Intensity`(Float)があり、`Intensity Property` と名前が一致しているか / URPアセットの HDR と、カメラの Post Processing・Bloom が有効か / 色が赤く濁るなら、色空間(Linear/Gamma)の扱いを確認 |
 | 車両が壊れたあとにエラーが出る | 購読を `OnDisable` で解除しているか |
 

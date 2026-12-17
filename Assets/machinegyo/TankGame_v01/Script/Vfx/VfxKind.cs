@@ -1,4 +1,4 @@
-/// <summary>
+﻿/// <summary>
 /// 演出の種類。値(並び順)を変えると、InspectorのVfxHubに登録済みの設定がずれるので、
 /// 追加は末尾に足す。
 /// </summary>

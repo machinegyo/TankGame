@@ -50,10 +50,12 @@ MonoBehaviour:
     prewarm: 16
     maxCount: 32
     maxLifetime: 5
+    loop: 0
   - kind: 6
     prefab: {fileID: 3834522124829252459, guid: 73b9fde563e93184780ca6e822252ab5, type: 3}
     prewarm: 16
     maxCount: 32
     maxLifetime: 5
+    loop: 1
   prefabPoolMaxCount: 16
   prefabPoolMaxLifetime: 10

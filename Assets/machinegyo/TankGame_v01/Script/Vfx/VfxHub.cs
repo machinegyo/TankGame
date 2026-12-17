@@ -28,6 +28,8 @@ public class VfxHub : MonoBehaviour
         [Min(1)] public int maxCount = 32;
         [Tooltip("ループ設定などで終わらない場合の安全弁(秒)。超えたら発生を止める")]
         [Min(0.5f)] public float maxLifetime = 10f;
+        [Tooltip("オンにすると、ループする演出として扱う。maxLifetime では止めず、VfxHub.Stop で止めるまで続く。最大同時数を超えたら、一番古いものを止めて再利用する(最終の安全装置)")]
+        public bool loop = false;
     }
 
     [SerializeField] private List<Entry> entries = new List<Entry>();
@@ -47,6 +49,7 @@ public class VfxHub : MonoBehaviour
     {
         public GameObject go;
         public ParticleSystem[] systems;    // ルートと子の、すべてのParticleSystem
+        public int gen;                     // 再生のたびに増やす。再利用されたら、古い見張りを終わらせる
     }
 
     private class Pool
@@ -166,8 +169,24 @@ public class VfxHub : MonoBehaviour
         item.go.SetActive(true);
         foreach (var p in item.systems)
             if (p != null) p.Play(false);    // 子も含めて、全系統を個別に再生する
-        instance.StartCoroutine(instance.ReturnWhenDone(item, pool.entry.maxLifetime));
+        item.gen++;
+        // ループの登録は、時間の安全弁を使わない(0以下 = 無制限。Stop で止める)
+        float safety = pool.entry.loop ? 0f : pool.entry.maxLifetime;
+        instance.StartCoroutine(instance.ReturnWhenDone(item, safety, item.gen));
         return item.go;
+    }
+
+    /// <summary>
+    /// 再生中の演出の、新しい発生を止める。残った粒子が消えたら、自動でプールへ戻る。
+    /// ループする演出を止めるときに使う。Play が返した GameObject を渡す。
+    /// 呼ぶ側は、その演出が、まだ自分のものか(再利用されていないか)を確かめてから呼ぶこと。
+    /// </summary>
+    public static void Stop(GameObject effect, bool clear = false)
+    {
+        if (effect == null) return;
+        var mode = clear ? ParticleSystemStopBehavior.StopEmittingAndClear : ParticleSystemStopBehavior.StopEmitting;
+        foreach (var p in effect.GetComponentsInChildren<ParticleSystem>(true))
+            if (p != null) p.Stop(false, mode);
     }
 
     private static bool AnyAlive(ParticleSystem[] systems)
@@ -177,15 +196,16 @@ public class VfxHub : MonoBehaviour
         return false;
     }
 
-    private System.Collections.IEnumerator ReturnWhenDone(Item item, float maxLifetime)
+    private System.Collections.IEnumerator ReturnWhenDone(Item item, float maxLifetime, int gen)
     {
         // 全系統の再生が終わり、粒子が消えるまで待ってから、非アクティブへ戻す
+        // maxLifetime が 0 以下なら、時間の安全弁は使わない(ループ用。Stop で止める)
         float elapsed = 0f;
         bool stopped = false;
-        while (item.go != null && AnyAlive(item.systems))
+        while (item.go != null && item.gen == gen && AnyAlive(item.systems))
         {
             elapsed += Time.deltaTime;
-            if (!stopped && elapsed >= maxLifetime)
+            if (!stopped && maxLifetime > 0f && elapsed >= maxLifetime)
             {
                 stopped = true;    // ループ設定などで終わらないものは、新しい発生だけ止める
                 foreach (var p in item.systems)
@@ -193,7 +213,7 @@ public class VfxHub : MonoBehaviour
             }
             yield return null;
         }
-        if (item.go == null) yield break;
+        if (item.go == null || item.gen != gen) yield break;    // 再利用された場合は、新しい見張りに任せる
         item.go.SetActive(false);
         item.go.transform.SetParent(transform, false);
     }
